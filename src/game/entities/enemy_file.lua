@@ -9,38 +9,49 @@ function Enemy:new (screen_x_size, screen_y_size)
         x = 0,
         y = 0,
 
-        vx = math.random(0, 8),
-        vy = math.random(0, 8),
+        vx = math.random(-8, 8),
+        vy = math.random(-8, 8),
 
-        speed = 300,
-        movement = "straight",
+        max_speed = 300,
         size = 12
     }
-
-    if math.random(1, 2) == 1 then
+    local spawn_rng = math.random(1, 4)
+    if spawn_rng == 1 then
         obj.x = math.random(0, screen_x_size)
         obj.y = 0
-    else
+    elseif spawn_rng == 2 then
         obj.x = 0
         obj.y = math.random(0, screen_y_size)
+    elseif spawn_rng == 3 then
+        obj.x = screen_x_size
+        obj.y = math.random(0, screen_y_size)
+    else
+        obj.x = math.random(0, screen_x_size)
+        obj.y = screen_y_size
     end
 
     setmetatable(obj, self)
     return obj
 end
 
-function Enemy:update_pos (dt)
-    if self.movement == "straight" then
-        self.x, self.y = require("ai.straight").straight(
-            self.x, self.y, self.vx, self.vy, self.screen_x, self.screen_y
-        )
+function Enemy:update_pos (dt, vx, vy)
+    self.vx = (self.vx + vx) / 2
+    self.vy = (self.vy + vy) / 2
+
+    local current_speed = math.sqrt(self.vx * self.vx + self.vy * self.vy)
+
+    if current_speed > self.max_speed then
+        local ratio = self.max_speed / current_speed
+        self.vx = self.vx * ratio
+        self.vy = self.vy * ratio
     end
 
+    self.x = (self.x + self.vx * dt) % self.screen_x
+    self.y = (self.y + self.vy * dt) % self.screen_y
 end
 
-function Enemy:update_status (speed, movement, size)
-    self.speed = speed
-    self.movement = movement
+function Enemy:update_status (speed, size)
+    self.max_speed = speed
     self.size = size
 end
 

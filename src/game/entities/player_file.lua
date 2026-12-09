@@ -9,7 +9,8 @@ function Player:new (screen_x_size, screen_y_size)
         x = math.floor(screen_x_size / 2),
         y = math.floor(screen_y_size / 2),
 
-        speed = 500
+        speed = 500,
+        life = 100
     }
 
     setmetatable(obj, self)
@@ -38,6 +39,16 @@ function Player:update (dt)
     self.y = math.min(self.screen_y, self.y)
     self.x = math.max(0, self.x)
     self.x = math.min(self.screen_x, self.x)
+end
+
+function Player:hit (damage)
+    self.life = self.life - math.floor(damage)
+
+    if self.life <= 0 then
+        self.life = 0
+        return true
+    end
+    return false
 end
 
 return {

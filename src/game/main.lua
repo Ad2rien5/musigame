@@ -8,6 +8,7 @@ local despawntimer = 0
 
 local player_file = require("src.game.entities.player_file")
 local player = player_file.Player:new(screen_x_size, screen_y_size)
+local invu_timer = 4
 
 local enemy_manager_file = require("src.game.entities.enemy_manager")
 local enemysManager = enemy_manager_file.EnemyManager:new(
@@ -20,9 +21,19 @@ function love.load()
 end
 
 function love.update(dt)
-    print("test")
+    
+    if invu_timer < 3 then
+        invu_timer = invu_timer + dt
+    end
+
     player:update(dt)
-    enemysManager:update_pos(dt)
+    local hit = enemysManager:update_pos(dt, player.x, player.y)
+    if hit and invu_timer >= 3 then
+        if player:hit(enemysManager.size) then
+            --TODO Game Over--
+            invu_timer = 0
+        end
+    end
 
     --- TEMPO ---
     spawntimer = spawntimer + dt
@@ -40,14 +51,22 @@ end
 
 
 function love.draw()
-    love.graphics.setColor(1, 0.2, 0.2)
-
+    --- Player ---
+    if invu_timer < 3 then
+        love.graphics.setColor(0.2, 0.2, 1)
+    else
+        love.graphics.setColor(1, 0.2, 0.2)
+    end
     love.graphics.circle(
         "fill",
         player.x,
         player.y,
         12
     )
+
+    --- Info ---
+    love.graphics.setColor(1, 1, 1)
+    love.graphics.print("Health: "..player.life)
 
     enemysManager:draw()
 end

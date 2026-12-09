@@ -20,6 +20,7 @@ function love.load()
 end
 
 function love.update(dt)
+    print("test")
     player:update(dt)
     enemysManager:update_pos(dt)
 

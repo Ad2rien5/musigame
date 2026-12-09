@@ -2,6 +2,7 @@ EnemyManager = {}
 EnemyManager.__index = EnemyManager
 
 local enemyfile = require("src.game.entities.enemy_file")
+local ai = require("src.game.ai.move_table")
 
 function EnemyManager:new (screen_x_size, screen_y_size)
     local obj = {
@@ -10,7 +11,7 @@ function EnemyManager:new (screen_x_size, screen_y_size)
 
         enemys = {},
 
-        speed = 200,
+        speed = 300,
         movement = "straight",
         size = 12
     }
@@ -31,18 +32,17 @@ function EnemyManager:del ()
     table.remove(self.enemys, 1)
 end
 
-function EnemyManager:update_status (speed, movement, size)
+function EnemyManager:update_status (speed, size)
     if next(self.enemys) == nil then
         return
     end
 
     self.speed = speed or self.speed
-    self.movement = movement or self.movement
     self.size = size or self.size
 
     for i = 1, #self.enemys do
         self.enemys[i]:update_status(
-            self.speed, self.movement, self.size
+            self.speed, self.size
         )
     end
 
@@ -53,8 +53,15 @@ function EnemyManager:update_pos (dt)
         return
     end
 
+    local move = ai[self.movement]
+    if not (move) then
+        print("Error : Unknown movement pattern")
+        return
+    end
+
     for i = 1, #self.enemys do
-        self.enemys[i]:update_pos(dt)
+        local nvx, nvy = move(self.enemys[i], self.screen_x, self.screen_y)
+        self.enemys[i]:update_pos(dt, nvx, nvy)
     end
 
 end

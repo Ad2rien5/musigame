@@ -22,16 +22,15 @@ end
 
 function love.update(dt)
     
-    if invu_timer < 3 then
-        invu_timer = invu_timer + dt
-    end
+    invu_timer = invu_timer + dt
 
     player:update(dt)
     local hit = enemysManager:update_pos(dt, player.x, player.y)
     if hit and invu_timer >= 3 then
+        invu_timer = 0
+        
         if player:hit(enemysManager.size) then
             --TODO Game Over--
-            invu_timer = 0
         end
     end
 

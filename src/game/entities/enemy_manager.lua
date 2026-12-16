@@ -9,6 +9,8 @@ function EnemyManager:new (screen_x_size, screen_y_size)
         screen_x = screen_x_size,
         screen_y = screen_y_size,
 
+        player_size = 12,
+
         enemys = {},
 
         speed = 300,
@@ -48,22 +50,32 @@ function EnemyManager:update_status (speed, size)
 
 end
 
-function EnemyManager:update_pos (dt)
+function EnemyManager:update_pos (dt, player_x, player_y)
     if next(self.enemys) == nil then
-        return
+        return false
     end
 
     local move = ai[self.movement]
     if not (move) then
         print("Error : Unknown movement pattern")
-        return
+        return false
     end
+
+    local hit = false
+    local en_x, en_y = 0, 0
+    local distance = 0.0
 
     for i = 1, #self.enemys do
         local nvx, nvy = move(self.enemys[i], self.screen_x, self.screen_y)
-        self.enemys[i]:update_pos(dt, nvx, nvy)
+        en_x, en_y = self.enemys[i]:update_pos(dt, nvx, nvy)
+        distance = math.sqrt((en_x - player_x)^2 + (en_y - player_y)^2)
+
+        if not (hit) and (distance < (self.player_size + self.size)) then
+            hit = true
+        end
     end
 
+    return hit
 end
 
 function EnemyManager:draw()

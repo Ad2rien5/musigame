@@ -48,6 +48,8 @@ function Enemy:update_pos (dt, vx, vy)
 
     self.x = (self.x + self.vx * dt) % self.screen_x
     self.y = (self.y + self.vy * dt) % self.screen_y
+
+    return self.x, self.y
 end
 
 function Enemy:update_status (speed, size)

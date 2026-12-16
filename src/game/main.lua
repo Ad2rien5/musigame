@@ -1,18 +1,27 @@
+--- CONFIG ---
 local screen_x_size = 1280
 local screen_y_size = 720
+
+--- PLAYER ---
+local player_file = require("src.game.entities.player_file")
+local player = player_file.Player:new(screen_x_size, screen_y_size)
+local invu_timer = 4
+
+--- ENEMY ---
+local enemy_manager_file = require("src.game.entities.enemy_manager")
+local enemysManager = enemy_manager_file.EnemyManager:new(
+    screen_x_size, screen_y_size
+)
+
+--- FRONT ---
+local GameOver = require("src.game.front.game_over")
 
 --- TEMPO ---
 local spawntimer = 0
 local despawntimer = 0
 --- TEMPO ---
 
-local player_file = require("src.game.entities.player_file")
-local player = player_file.Player:new(screen_x_size, screen_y_size)
 
-local enemy_manager_file = require("src.game.entities.enemy_manager")
-local enemysManager = enemy_manager_file.EnemyManager:new(
-    screen_x_size, screen_y_size
-)
 enemysManager:add()
 
 function love.load()
@@ -20,9 +29,22 @@ function love.load()
 end
 
 function love.update(dt)
-    print("test")
+    if GameOver.active then
+        return
+    end
+    
+    invu_timer = invu_timer + dt
+
     player:update(dt)
-    enemysManager:update_pos(dt)
+    local hit = enemysManager:update_pos(dt, player.x, player.y)
+    if hit and invu_timer >= 3 then
+        invu_timer = 0
+
+        if player:hit(enemysManager.size) then
+            GameOver.active = true
+            return
+        end
+    end
 
     --- TEMPO ---
     spawntimer = spawntimer + dt
@@ -40,8 +62,12 @@ end
 
 
 function love.draw()
-    love.graphics.setColor(1, 0.2, 0.2)
-
+    --- Player ---
+    if invu_timer < 3 then
+        love.graphics.setColor(0.2, 0.2, 1)
+    else
+        love.graphics.setColor(1, 0.2, 0.2)
+    end
     love.graphics.circle(
         "fill",
         player.x,
@@ -49,5 +75,20 @@ function love.draw()
         12
     )
 
+    --- Info ---
+    love.graphics.setColor(1, 1, 1)
+    love.graphics.print("Health: "..player.life)
+
+    --- Enemy ---
     enemysManager:draw()
+
+    --- GameOver ---
+    if GameOver.active then
+        GameOver.draw()
+    end
+end
+
+function love.mousepressed(mx, my, button)
+    --- GameOver ---
+    GameOver.mousepressed(mx, my, button)    
 end

@@ -1,19 +1,27 @@
+--- CONFIG ---
 local screen_x_size = 1280
 local screen_y_size = 720
+
+--- PLAYER ---
+local player_file = require("src.game.entities.player_file")
+local player = player_file.Player:new(screen_x_size, screen_y_size)
+local invu_timer = 4
+
+--- ENEMY ---
+local enemy_manager_file = require("src.game.entities.enemy_manager")
+local enemysManager = enemy_manager_file.EnemyManager:new(
+    screen_x_size, screen_y_size
+)
+
+--- FRONT ---
+local GameOver = require("src.game.front.game_over")
 
 --- TEMPO ---
 local spawntimer = 0
 local despawntimer = 0
 --- TEMPO ---
 
-local player_file = require("src.game.entities.player_file")
-local player = player_file.Player:new(screen_x_size, screen_y_size)
-local invu_timer = 4
 
-local enemy_manager_file = require("src.game.entities.enemy_manager")
-local enemysManager = enemy_manager_file.EnemyManager:new(
-    screen_x_size, screen_y_size
-)
 enemysManager:add()
 
 function love.load()
@@ -21,6 +29,9 @@ function love.load()
 end
 
 function love.update(dt)
+    if GameOver.active then
+        return
+    end
     
     invu_timer = invu_timer + dt
 
@@ -28,9 +39,10 @@ function love.update(dt)
     local hit = enemysManager:update_pos(dt, player.x, player.y)
     if hit and invu_timer >= 3 then
         invu_timer = 0
-        
+
         if player:hit(enemysManager.size) then
-            --TODO Game Over--
+            GameOver.active = true
+            return
         end
     end
 
@@ -67,5 +79,16 @@ function love.draw()
     love.graphics.setColor(1, 1, 1)
     love.graphics.print("Health: "..player.life)
 
+    --- Enemy ---
     enemysManager:draw()
+
+    --- GameOver ---
+    if GameOver.active then
+        GameOver.draw()
+    end
+end
+
+function love.mousepressed(mx, my, button)
+    --- GameOver ---
+    GameOver.mousepressed(mx, my, button)    
 end

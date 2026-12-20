@@ -4,9 +4,9 @@ Little game who generate a bullet hell out of a given chosen song
 ## Run the prototype
 
 Requires LÖVE 11.5. Run commands from the repository root; `src/game` is
- the game root. The current prototype supports movement, enemies, health,
- collisions and game over. Song selection and audio analysis are not implemented;
- the architecture below describes the planned project.
+the game root. The current prototype supports movement, enemies, health,
+collisions and game over. Song selection and audio analysis are not implemented;
+the architecture below describes the planned project.
 
 ### macOS
 
@@ -33,6 +33,18 @@ The Windows instructions have not been tested on Windows.
 - Avoid green enemies. After taking damage, the player turns blue and is
   invulnerable for three seconds.
 - On game over, click `Recommencer` to restart or `Quitter` to exit.
+
+### Regression checks
+
+From the repository root, with Lua installed:
+
+```sh
+lua tests/regression.lua
+```
+
+These checks cover player movement, health bar values, damage cooldown and
+game-over/restart logic using LÖVE API stubs. They do not replace a visual
+playtest in LÖVE.
 
 ## Pattern
 | Movements | Usage | Music pattern |  

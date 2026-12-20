@@ -12,7 +12,10 @@ love = {
         rectangle = function(mode, x, y, width, height)
             draws[#draws + 1] = {width = width, color = color}
         end,
-        print = function(text) draws.text = text end,
+        print = function(text)
+            if text:match("^Health:") then draws.text = text
+            elseif text:match("^Movement:") then draws.movement = text end
+        end,
         printf = function() end,
         circle = function(mode, x, y, radius) draws.radius = radius end,
         getWidth = function() return 1280 end,
@@ -116,3 +119,19 @@ manager:update_status()
 manager:add()
 assert(manager.enemys[1].max_speed == 0 and manager.enemys[1].size == 8)
 print('PASS: settings persist through empty arenas, partial updates and later spawns')
+
+
+-- Keyboard selection is visible, ignores unrelated keys and freezes at game over.
+for key, name in ipairs({'straight', 'seek', 'flee', 'arrive'}) do
+    love.keypressed(tostring(key)); draws = {}; love.draw()
+    assert(draws.movement:find('Movement: ' .. name .. ' |', 1, true) == 1)
+end
+love.keypressed('x'); draws = {}; love.draw()
+assert(draws.movement:find('Movement: arrive |', 1, true) == 1)
+require('front.game_over').active = true
+love.keypressed('2'); draws = {}; love.draw()
+assert(draws.movement:find('Movement: arrive |', 1, true) == 1)
+package.loaded['front.game_over'] = nil
+dofile('src/game/main.lua'); love.load(); draws = {}; love.draw()
+assert(draws.movement:find('Movement: straight |', 1, true) == 1)
+print('PASS: movement selection, ignored keys, game over lock and restart default')

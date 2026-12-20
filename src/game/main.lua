@@ -13,6 +13,12 @@ local enemysManager = enemy_manager_file.EnemyManager:new(
     screen_x_size, screen_y_size
 )
 enemysManager.player_size = player.radius
+local movement_keys = {
+    ["1"] = "straight",
+    ["2"] = "seek",
+    ["3"] = "flee",
+    ["4"] = "arrive"
+}
 
 --- FRONT ---
 local GameOver = require("front.game_over")
@@ -83,6 +89,12 @@ function love.draw()
     --- Enemy ---
     enemysManager:draw()
 
+    love.graphics.setColor(1, 1, 1)
+    love.graphics.print(
+        "Movement: " .. enemysManager.movement .. " | 1 Straight  2 Seek  3 Flee  4 Arrive",
+        16, 64
+    )
+
     --- GameOver ---
     if GameOver.active then
         GameOver.draw()
@@ -92,4 +104,10 @@ end
 function love.mousepressed(mx, my, button)
     --- GameOver ---
     GameOver.mousepressed(mx, my, button)    
+end
+
+function love.keypressed(key)
+    if GameOver.active then return end
+    local movement = movement_keys[key]
+    if movement then enemysManager.movement = movement end
 end

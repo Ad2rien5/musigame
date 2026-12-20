@@ -30,6 +30,8 @@ The Windows instructions have not been tested on Windows.
 ### Controls
 
 - Arrow keys: move.
+- 1: straight, 2: seek, 3: flee, 4: arrive. Changes all enemies immediately;
+  the active behaviour is shown below the health bar. Restart defaults to straight.
 - Avoid green enemies. After taking damage, the player turns blue and is
   invulnerable for three seconds.
 - On game over, click `Recommencer` to restart or `Quitter` to exit.
@@ -41,6 +43,7 @@ From the repository root, with Lua installed:
 ```sh
 lua tests/regression.lua
 lua tests/enemy_movement.lua
+lua tests/steering.lua
 ```
 
 These checks cover player movement, health bar values, damage cooldown and
@@ -72,6 +75,21 @@ replaces the old per-frame acceleration, making its displacement independent of
 frame rate. Speed limiting and screen wrapping remain in the enemy entity.
 Future steering behaviours need their own time-step checks; this does not make
 collision detection continuous or remove frame dependence from spawn timers.
+
+### Implemented steering behaviours
+
+- `seek`: moves toward the player's current position at maximum speed, stopping
+  at the target rather than overshooting it within one update.
+- `flee`: moves away from the player at maximum speed. When positions coincide,
+  escapes to the right because no unique away direction exists.
+- `arrive`: moves toward the player and slows proportionally to distance within
+  160 pixels. Stops at exact overlap and caps each step to avoid overshoot.
+  The slowdown is integrated per update; the tested one-second approach differs
+  by less than one pixel between 30, 60 and 144 FPS.
+
+These behaviours use direct screen-space distances to the player. Screen-edge
+wrapping is unchanged; they do not choose a shortest path across wrapped edges.
+This implements part of issue #13; the remaining behaviours are still planned.
 
 ## Pattern
 | Movements | Usage | Music pattern |  

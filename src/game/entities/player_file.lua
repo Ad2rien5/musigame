@@ -22,20 +22,16 @@ function Player:new (screen_x_size, screen_y_size)
 end
 
 function Player:update (dt)
-    if love.keyboard.isDown("left") then
-        self.x = self.x - self.speed * dt
-    end
+    local dx, dy = 0, 0
+    if love.keyboard.isDown("left") then dx = dx - 1 end
+    if love.keyboard.isDown("right") then dx = dx + 1 end
+    if love.keyboard.isDown("up") then dy = dy - 1 end
+    if love.keyboard.isDown("down") then dy = dy + 1 end
 
-    if love.keyboard.isDown("right") then
-        self.x = self.x + self.speed * dt
-    end
-
-    if love.keyboard.isDown("up") then
-        self.y = self.y - self.speed * dt
-    end
-
-    if love.keyboard.isDown("down") then
-        self.y = self.y + self.speed * dt
+    local length = math.sqrt(dx * dx + dy * dy)
+    if length > 0 then
+        self.x = self.x + dx / length * self.speed * dt
+        self.y = self.y + dy / length * self.speed * dt
     end
 
     self.y = math.max(self.radius, self.y)

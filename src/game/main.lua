@@ -12,6 +12,7 @@ local enemy_manager_file = require("entities.enemy_manager")
 local enemysManager = enemy_manager_file.EnemyManager:new(
     screen_x_size, screen_y_size
 )
+enemysManager.player_size = player.radius
 
 --- FRONT ---
 local GameOver = require("front.game_over")
@@ -73,7 +74,7 @@ function love.draw()
         "fill",
         player.x,
         player.y,
-        12
+        player.radius
     )
 
     --- Info ---

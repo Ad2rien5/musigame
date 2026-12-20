@@ -10,6 +10,7 @@ function Player:new (screen_x_size, screen_y_size)
         y = math.floor(screen_y_size / 2),
 
         speed = 500,
+        radius = 12,
         max_life = 100
     }
 
@@ -37,10 +38,10 @@ function Player:update (dt)
         self.y = self.y + self.speed * dt
     end
 
-    self.y = math.max(0, self.y)
-    self.y = math.min(self.screen_y, self.y)
-    self.x = math.max(0, self.x)
-    self.x = math.min(self.screen_x, self.x)
+    self.y = math.max(self.radius, self.y)
+    self.y = math.min(self.screen_y - self.radius, self.y)
+    self.x = math.max(self.radius, self.x)
+    self.x = math.min(self.screen_x - self.radius, self.x)
 end
 
 function Player:hit (damage)

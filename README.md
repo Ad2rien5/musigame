@@ -40,11 +40,38 @@ From the repository root, with Lua installed:
 
 ```sh
 lua tests/regression.lua
+lua tests/enemy_movement.lua
 ```
 
 These checks cover player movement, health bar values, damage cooldown and
 game-over/restart logic using LÖVE API stubs. They do not replace a visual
 playtest in LÖVE.
+
+## AI movement interface
+
+Movement functions are registered in `src/game/ai/move_table.lua` and called as
+`move(enemy, context)`. Return two velocity components, `vx, vy`, in pixels per
+second. The enemy applies its speed limit and integrates position with `dt`;
+behaviours must not multiply their returned velocity by `dt`.
+
+The context contains:
+
+- `dt`: elapsed seconds for the update.
+- `screen_x`, `screen_y`: arena dimensions.
+- `player`: `x`, `y`, and `radius`.
+- `enemies`: all enemies, including the current enemy. Exclude the current enemy
+  by identity when computing neighbour interactions.
+
+Treat the enemy and context as read-only. The manager computes all velocities
+before applying any movement, so every behaviour sees the same pre-update
+positions and velocities. Add a module and register its function in the movement
+table to introduce another behaviour; `manager.movement` selects it.
+
+`straight` moves down-right at the configured maximum speed immediately. It
+replaces the old per-frame acceleration, making its displacement independent of
+frame rate. Speed limiting and screen wrapping remain in the enemy entity.
+Future steering behaviours need their own time-step checks; this does not make
+collision detection continuous or remove frame dependence from spawn timers.
 
 ## Pattern
 | Movements | Usage | Music pattern |  

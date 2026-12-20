@@ -35,8 +35,13 @@ function Enemy:new (screen_x_size, screen_y_size)
 end
 
 function Enemy:update_pos (dt, vx, vy)
-    self.vx = (self.vx + vx) / 2
-    self.vy = (self.vy + vy) / 2
+    if dt <= 0 then
+        return self.x, self.y
+    end
+
+    -- AI returns velocity in pixels per second, not a per-frame increment.
+    self.vx = vx
+    self.vy = vy
 
     local current_speed = math.sqrt(self.vx * self.vx + self.vy * self.vy)
 

@@ -61,9 +61,25 @@ function EnemyManager:update_pos (dt, player_x, player_y)
     local en_x, en_y = 0, 0
     local distance = 0.0
 
+    local context = {
+        dt = dt,
+        screen_x = self.screen_x,
+        screen_y = self.screen_y,
+        player = {x = player_x, y = player_y, radius = self.player_size},
+        enemies = self.enemys
+    }
+
+    -- Calculate every velocity before moving anyone so group behaviours all
+    -- read the same world state. AI functions must not mutate this context.
+    local velocities = {}
     for i = 1, #self.enemys do
-        local nvx, nvy = move(self.enemys[i], self.screen_x, self.screen_y)
-        en_x, en_y = self.enemys[i]:update_pos(dt, nvx, nvy)
+        local vx, vy = move(self.enemys[i], context)
+        velocities[i] = {vx = vx, vy = vy}
+    end
+
+    for i = 1, #self.enemys do
+        local velocity = velocities[i]
+        en_x, en_y = self.enemys[i]:update_pos(dt, velocity.vx, velocity.vy)
         distance = math.sqrt((en_x - player_x)^2 + (en_y - player_y)^2)
 
         if not (hit) and (distance < (self.player_size + self.enemys[i].size)) then

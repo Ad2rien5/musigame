@@ -95,3 +95,24 @@ for _, radius in ipairs({6, 12, 30}) do
     assert(not manager:update_pos(0, 400 + contact + 0.1, 300))
 end
 print('PASS: resized enemy rendering and collision boundaries')
+
+-- Configuration must survive an empty arena and apply to later spawns.
+manager = EnemyManager:new(1280, 720)
+manager:update_status(100, 30)
+assert(manager.speed == 100 and manager.size == 30, 'empty manager must retain settings')
+manager:add()
+assert(manager.enemys[1].max_speed == 100 and manager.enemys[1].size == 30)
+manager:add()
+manager:update_status(150, 20)
+for _, instance in ipairs(manager.enemys) do
+    assert(instance.max_speed == 150 and instance.size == 20)
+end
+manager:del(); manager:del()
+assert(#manager.enemys == 0)
+manager:update_status(0)
+assert(manager.speed == 0 and manager.size == 20)
+manager:update_status(nil, 8)
+manager:update_status()
+manager:add()
+assert(manager.enemys[1].max_speed == 0 and manager.enemys[1].size == 8)
+print('PASS: settings persist through empty arenas, partial updates and later spawns')

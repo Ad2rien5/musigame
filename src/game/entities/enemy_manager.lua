@@ -35,10 +35,6 @@ function EnemyManager:del ()
 end
 
 function EnemyManager:update_status (speed, size)
-    if next(self.enemys) == nil then
-        return
-    end
-
     self.speed = speed or self.speed
     self.size = size or self.size
 

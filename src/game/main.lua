@@ -15,6 +15,7 @@ local enemysManager = enemy_manager_file.EnemyManager:new(
 
 --- FRONT ---
 local GameOver = require("front.game_over")
+local HealthBar = require("front.health_bar")
 
 --- TEMPO ---
 local spawntimer = 0
@@ -76,8 +77,7 @@ function love.draw()
     )
 
     --- Info ---
-    love.graphics.setColor(1, 1, 1)
-    love.graphics.print("Health: "..player.life)
+    HealthBar.draw(player.life, player.max_life)
 
     --- Enemy ---
     enemysManager:draw()

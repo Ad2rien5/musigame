@@ -10,8 +10,10 @@ function Player:new (screen_x_size, screen_y_size)
         y = math.floor(screen_y_size / 2),
 
         speed = 500,
-        life = 100
+        max_life = 100
     }
+
+    obj.life = obj.max_life
 
     setmetatable(obj, self)
 

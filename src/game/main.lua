@@ -3,18 +3,18 @@ local screen_x_size = 1280
 local screen_y_size = 720
 
 --- PLAYER ---
-local player_file = require("src.game.entities.player_file")
+local player_file = require("entities.player_file")
 local player = player_file.Player:new(screen_x_size, screen_y_size)
 local invu_timer = 4
 
 --- ENEMY ---
-local enemy_manager_file = require("src.game.entities.enemy_manager")
+local enemy_manager_file = require("entities.enemy_manager")
 local enemysManager = enemy_manager_file.EnemyManager:new(
     screen_x_size, screen_y_size
 )
 
 --- FRONT ---
-local GameOver = require("src.game.front.game_over")
+local GameOver = require("front.game_over")
 
 --- TEMPO ---
 local spawntimer = 0

@@ -1,6 +1,39 @@
 # musigame
 Little game who generate a bullet hell out of a given chosen song
 
+## Run the prototype
+
+Requires LÖVE 11.5. Run commands from the repository root; `src/game` is
+ the game root. The current prototype supports movement, enemies, health,
+ collisions and game over. Song selection and audio analysis are not implemented;
+ the architecture below describes the planned project.
+
+### macOS
+
+```sh
+/Applications/love.app/Contents/MacOS/love src/game
+```
+
+If `love` is on your PATH, `love src/game` also works.
+
+### Windows
+
+With LÖVE installed in its default Program Files location, run `Musigame.bat`
+from the repository root, or run this command in Command Prompt:
+
+```bat
+"%programfiles%\LOVE\love.exe" src\game
+```
+
+The Windows instructions have not been tested on Windows.
+
+### Controls
+
+- Arrow keys: move.
+- Avoid green enemies. After taking damage, the player turns blue and is
+  invulnerable for three seconds.
+- On game over, click `Recommencer` to restart or `Quitter` to exit.
+
 ## Pattern
 | Movements | Usage | Music pattern |  
 | :-- | :-- | :-- |  

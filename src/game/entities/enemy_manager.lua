@@ -1,8 +1,8 @@
 EnemyManager = {}
 EnemyManager.__index = EnemyManager
 
-local enemyfile = require("src.game.entities.enemy_file")
-local ai = require("src.game.ai.move_table")
+local enemyfile = require("entities.enemy_file")
+local ai = require("ai.move_table")
 
 function EnemyManager:new (screen_x_size, screen_y_size)
     local obj = {

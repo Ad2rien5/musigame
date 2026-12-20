@@ -64,7 +64,7 @@ function Enemy:draw()
         "fill",
         self.x,
         self.y,
-        12
+        self.size
     )
 end
 

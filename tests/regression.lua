@@ -14,7 +14,7 @@ love = {
         end,
         print = function(text) draws.text = text end,
         printf = function() end,
-        circle = function() end,
+        circle = function(mode, x, y, radius) draws.radius = radius end,
         getWidth = function() return 1280 end,
         getHeight = function() return 720 end,
     }
@@ -79,3 +79,19 @@ dofile('src/game/main.lua'); love.load(); draws = {}; love.draw()
 assert(draws.text == 'Health: 100 / 100')
 assert(not require('front.game_over').active)
 print('PASS: damage cooldown, game over freeze, restart/quit requests and fresh health')
+
+-- A resized enemy must collide at the same radius used for rendering.
+local manager = EnemyManager:new(1280, 720)
+manager:add()
+local enemy = manager.enemys[1]
+enemy.x, enemy.y = 400, 300
+for _, radius in ipairs({6, 12, 30}) do
+    enemy:update_status(100, radius)
+    enemy:draw()
+    assert(draws.radius == radius, 'enemy rendering must use its current radius')
+    local contact = manager.player_size + radius
+    assert(manager:update_pos(0, 400 + contact - 0.1, 300))
+    assert(not manager:update_pos(0, 400 + contact, 300))
+    assert(not manager:update_pos(0, 400 + contact + 0.1, 300))
+end
+print('PASS: resized enemy rendering and collision boundaries')

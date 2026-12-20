@@ -70,7 +70,7 @@ function EnemyManager:update_pos (dt, player_x, player_y)
         en_x, en_y = self.enemys[i]:update_pos(dt, nvx, nvy)
         distance = math.sqrt((en_x - player_x)^2 + (en_y - player_y)^2)
 
-        if not (hit) and (distance < (self.player_size + self.size)) then
+        if not (hit) and (distance < (self.player_size + self.enemys[i].size)) then
             hit = true
         end
     end

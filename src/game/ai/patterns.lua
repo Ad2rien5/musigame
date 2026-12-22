@@ -1,3 +1,4 @@
+local seek = require("ai.seek").seek
 local patterns = {}
 
 local function velocity(dx, dy, speed)
@@ -69,7 +70,7 @@ function patterns.explode(e,c)
 end
 
 function patterns.obstacle_avoidance(e,c)
-    local vx,vy = require("ai.seek").seek(e,c)
+    local vx,vy = seek(e,c)
     for _,o in ipairs(c.obstacles) do
         local dx,dy = o.x-e.x,o.y-e.y
         local dist = math.sqrt(dx*dx+dy*dy)

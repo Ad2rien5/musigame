@@ -3,9 +3,10 @@ package.path = './src/game/?.lua;' .. package.path
 local keys, draws, color, savedColor, quit = {}, {}, {}, {}, nil
 love = {
     keyboard = {isDown = function(key) return keys[key] or false end},
-    window = {setMode = function() end},
+    window = {setMode = function() end, setTitle = function() end},
     event = {quit = function(reason) quit = reason or true end},
     graphics = {
+        newFont = function() return {} end, clear = function() end,
         push = function() savedColor = color end,
         pop = function() color = savedColor end,
         setColor = function(...) color = {...} end,
@@ -62,7 +63,7 @@ local EnemyManager = require('entities.enemy_manager').EnemyManager
 local originalUpdate = EnemyManager.update_pos
 EnemyManager.update_pos = function() return true end
 local GameOver = require('front.game_over')
-keys = {}; dofile('src/game/main.lua'); love.load()
+keys = {}; dofile('src/game/main.lua'); love.load(); love.keypressed("p")
 love.update(0); draws = {}; love.draw()
 assert(draws.text == 'Health: 88 / 100')
 love.update(2.99); draws = {}; love.draw()
@@ -78,7 +79,7 @@ love.mousepressed(570, 400, 1); assert(quit == true)
 -- LÖVE restart recreates the Lua state; reload the state module and entrypoint.
 package.loaded['front.game_over'] = nil
 EnemyManager.update_pos = originalUpdate
-dofile('src/game/main.lua'); love.load(); draws = {}; love.draw()
+dofile('src/game/main.lua'); love.load(); love.keypressed("p"); draws = {}; love.draw()
 assert(draws.text == 'Health: 100 / 100')
 assert(not require('front.game_over').active)
 print('PASS: damage cooldown, game over freeze, restart/quit requests and fresh health')
@@ -132,6 +133,6 @@ require('front.game_over').active = true
 love.keypressed('2'); draws = {}; love.draw()
 assert(draws.movement:find('Movement: arrive |', 1, true) == 1)
 package.loaded['front.game_over'] = nil
-dofile('src/game/main.lua'); love.load(); draws = {}; love.draw()
+dofile('src/game/main.lua'); love.load(); love.keypressed("p"); draws = {}; love.draw()
 assert(draws.movement:find('Movement: straight |', 1, true) == 1)
 print('PASS: movement selection, ignored keys, game over lock and restart default')

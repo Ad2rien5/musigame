@@ -1,207 +1,102 @@
-# musigame
-Little game who generate a bullet hell out of a given chosen song
+# Musigame
 
-## Run the prototype
+Survive the song. Dodge green enemies with the arrow keys until the track
+ends. The pink player turns blue for three seconds after a hit. In music
+mode five hits end the run.
 
-Requires LÖVE 11.5. Run commands from the repository root; `src/game` is
-the game root. The current prototype supports movement, enemies, health,
-collisions and game over. Song selection and audio analysis are not implemented;
-the architecture below describes the planned project.
+## Run
 
-### macOS
+Install LÖVE 11.5. From the repository root on macOS run
+`/Applications/love.app/Contents/MacOS/love src/game`.
+On Windows run `Musigame.bat` from the repository root with LÖVE installed
+in Program Files. With LÖVE on PATH use `love src/game`.
+Windows and Linux have not been tested.
 
-```sh
-/Applications/love.app/Contents/MacOS/love src/game
+| Input | Action |
+| --- | --- |
+| Enter / Play track | Play the selected song or replay after winning or losing |
+| O / Choose song | Select local MP3, WAV or OGG audio |
+| Drop audio in the menu | Load and analyze a song |
+| Drop JSON after loading audio | Replace the generated chart for this song |
+| D | Restore the bundled demo |
+| P / Practice | Play the original endless prototype |
+| 1–4 in practice | Straight, seek, flee, arrive |
+| Esc | Stop and return to menu |
+| Q in menu | Quit |
+
+The native chooser uses macOS's file dialog, Windows PowerShell or Linux
+Zenity. If unavailable, drag the file into the menu. Analysis is synchronous
+and may pause the menu. Files are read locally. Limits are 64 MiB, 10 minutes
+and 60 million decoded channel samples. Use standard mono or stereo tracks.
+
+## Music and AI
+
+The bundled 32-second original track **Neon Transit** has a hand-authored
+chart with 16 two-second waves. To compare it with automatic analysis,
+drop `src/game/assets/demo.ogg` into the menu. Press D to restore the
+hand-authored version. Each wave replaces the previous enemies. The playback
+position drives events and the progress bar. Movement uses elapsed frame time.
+
+Custom audio uses a Lua analyzer. It measures RMS energy and sample changes
+in 50 ms windows. Peaks above the recent average trigger waves at least
+1.5 seconds apart, with a fallback after four seconds of sustained sound.
+Intensity scales speed, count and the background flash. This is a simple
+onset heuristic, not a BPM or frequency-band detector.
+
+| Signal or demo cue | Behaviour |
+| --- | --- |
+| Very high energy | Explode in a ring |
+| Bright transients | Wander along changing headings |
+| Elevated energy | Seek the player's current position |
+| Softer attack | Pursuit predicts the player's position |
+| Sustained quieter passage | Arrive slows within 160 pixels |
+| Demo / external chart | Straight moves down-right, flee moves away from the player |
+| Demo / external chart | Evade avoids a nearby enemy's predicted position |
+| Demo / external chart | Separation spreads neighbours, cohesion gathers them, alignment matches headings |
+| Demo / external chart | Obstacle avoidance steers around two marked circles affecting enemies only |
+
+### External analyzer contract
+
+An external analyzer, including a future Python tool, can export a nonempty
+JSON array in ascending time order. See [the demo chart](src/game/assets/demo.json).
+
+```json
+[
+  {"time": 0, "type": "seek", "intensity": 0.6, "parameters": {"bullet_count": 8, "speed": 150}},
+  {"time": 4, "type": "explode", "intensity": 0.9, "parameters": {"bullet_count": 24, "speed": 220}}
+]
 ```
 
-If `love` is on your PATH, `love src/game` also works.
+Time is seconds from the start through the song duration. Intensity is 0–1,
+count is an integer from 1–64 and speed is 1–600 pixels per second.
+Use lowercase names from the table, replacing spaces with underscores.
+`bass_explosion` is accepted as an alias for `explode`.
+Events at the same time run in file order. The last wave remains active.
 
-### Windows
+### Code map
 
-With LÖVE installed in its default Program Files location, run `Musigame.bat`
-from the repository root, or run this command in Command Prompt:
+- `src/game/main.lua` controls menu, music, practice and result states.
+- `audio/` loads tracks, generates charts and dispatches timed waves.
+- `ai/move_table.lua` registers behaviours. Each `move(enemy, context)`
+  returns velocity in pixels per second. Read-only context includes elapsed
+  time, dt, screen dimensions, player position and velocity, enemies and obstacles.
+- `entities/` computes all velocities before applying movement, speed limits,
+  screen wrapping and collision checks. Steering uses direct screen distances.
+- `front/` draws menus, health and practice game over.
+- `vendor/json.lua` is [rxi/json.lua v0.1.2](https://github.com/rxi/json.lua/tree/v0.1.2)
+  with its MIT notice included.
 
-```bat
-"%programfiles%\LOVE\love.exe" src\game
-```
+## Checks
 
-The Windows instructions have not been tested on Windows.
-
-### Controls
-
-- Arrow keys: move.
-- 1: straight, 2: seek, 3: flee, 4: arrive. Changes all enemies immediately;
-  the active behaviour is shown below the health bar. Restart defaults to straight.
-- Avoid green enemies. After taking damage, the player turns blue and is
-  invulnerable for three seconds.
-- On game over, click `Recommencer` to restart or `Quitter` to exit.
-
-### Regression checks
-
-From the repository root, with Lua installed:
+From the repository root run each file in its own Lua process.
 
 ```sh
 lua tests/regression.lua
 lua tests/enemy_movement.lua
 lua tests/steering.lua
+lua tests/music.lua
+lua tests/playback.lua
 ```
 
-These checks cover player movement, health bar values, damage cooldown and
-game-over/restart logic using LÖVE API stubs. They do not replace a visual
-playtest in LÖVE.
-
-## AI movement interface
-
-Movement functions are registered in `src/game/ai/move_table.lua` and called as
-`move(enemy, context)`. Return two velocity components, `vx, vy`, in pixels per
-second. The enemy applies its speed limit and integrates position with `dt`;
-behaviours must not multiply their returned velocity by `dt`.
-
-The context contains:
-
-- `dt`: elapsed seconds for the update.
-- `screen_x`, `screen_y`: arena dimensions.
-- `player`: `x`, `y`, and `radius`.
-- `enemies`: all enemies, including the current enemy. Exclude the current enemy
-  by identity when computing neighbour interactions.
-
-Treat the enemy and context as read-only. The manager computes all velocities
-before applying any movement, so every behaviour sees the same pre-update
-positions and velocities. Add a module and register its function in the movement
-table to introduce another behaviour; `manager.movement` selects it.
-
-`straight` moves down-right at the configured maximum speed immediately. It
-replaces the old per-frame acceleration, making its displacement independent of
-frame rate. Speed limiting and screen wrapping remain in the enemy entity.
-Future steering behaviours need their own time-step checks; this does not make
-collision detection continuous or remove frame dependence from spawn timers.
-
-### Implemented steering behaviours
-
-- `seek`: moves toward the player's current position at maximum speed, stopping
-  at the target rather than overshooting it within one update.
-- `flee`: moves away from the player at maximum speed. When positions coincide,
-  escapes to the right because no unique away direction exists.
-- `arrive`: moves toward the player and slows proportionally to distance within
-  160 pixels. Stops at exact overlap and caps each step to avoid overshoot.
-  The slowdown is integrated per update; the tested one-second approach differs
-  by less than one pixel between 30, 60 and 144 FPS.
-
-These behaviours use direct screen-space distances to the player. Screen-edge
-wrapping is unchanged; they do not choose a shortest path across wrapped edges.
-This implements part of issue #13; the remaining behaviours are still planned.
-
-## Pattern
-| Movements | Usage | Music pattern |  
-| :-- | :-- | :-- |  
-| Seek | A group of bullet group-up toward a specific position | Beat |  
-| Flee | Enemies flee the player | Énergie élevée |  
-| Arrive | Enemies slow down while approching a position | Beat or transition |  
-| Wander | Ennemies have impredictible movements | Spectral Flux |  
-| Pursuit | Bullets follow the player | Mediums |  
-| Evade | Ennemies avoid other enemies | High |  
-| Obstacle | Avoidance	Ennemis évitant des obstacles | Énergie |  
-| Separation | Bullets separate themselves | high |  
-| Alignment | Bullets follow the same path | regular rythme |  
-| Cohesion | Bullets group up | Basses |  
-| Explode | explosion of bullet | Pic d'énergie / beat |  
-
-## Structure
-### Audio analyser
-```
-audio_analyzer/
-│
-├── main.py
-│
-├── audio/
-│   ├── loader.py
-│   └── preprocessing.py
-│
-├── features/
-│   ├── energy.py
-│   ├── frequency.py
-│   ├── tempo.py
-│   └── spectral.py
-│
-├── events/
-│   ├── event_detector.py
-│   └── event_generator.py
-│
-└── exporter/
-    └── json_exporter.py
-```  
-
-### Game Structure
-```
-game/
-│
-├── main.lua
-│
-├── states/
-│   ├── menu.lua
-│   ├── loading.lua
-│   └── gameplay.lua
-│
-├── audio/
-│   ├── music_manager.lua
-│   └── event_manager.lua
-│
-├── entities/
-│   ├── player.lua
-│   ├── enemy.lua
-│   └── bullet.lua
-│
-├── ai/
-│   ├── seek.lua
-│   ├── flee.lua
-│   ├── arrive.lua
-│   ├── wander.lua
-│   ├── pursuit.lua
-│   ├── evade.lua
-│   ├── obstacle_avoidance.lua
-│   ├── separation.lua
-│   ├── alignment.lua
-│   ├── cohesion.lua
-│   └── explode.lua
-│
-├── patterns/
-│   ├── bass_explosion.lua
-│   ├── spiral_pursuit.lua
-│   ├── cohesion_separation.lua
-│   ├── wander_rain.lua
-│   └── alignment_formation.lua
-│
-├── systems/
-│   ├── collision_system.lua
-│   ├── spawn_system.lua
-│   └── difficulty_manager.lua
-│
-├── utils/
-│   ├── vector.lua
-│   └── json.lua
-│
-└── assets/
-```  
-
-### Data Format
-temps : float  
-type : string  
-intensity : float  
-parameters : dict{
-    bullet_count : int,
-    speed : int
-}
-
-
-**Exemple :**
-```json
-{
-  "time": 12.5,
-  "type": "bass_explosion",
-  "intensity": 0.85,
-  "parameters": {
-    "bullet_count": 24,
-    "speed": 180
-  }
-}
-```
+These tests use simulated input and playback. In LÖVE, check the demo,
+a dropped song, replay after both outcomes and the practice controls.

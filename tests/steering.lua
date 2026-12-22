@@ -55,3 +55,28 @@ for _, fps in ipairs({30, 60, 144}) do
     assert(math.abs(x - simulate('arrive', 144, 1100)) < 1)
 end
 print('PASS: manager integration and 30/60/144 FPS steering checks')
+
+local e = {x=100,y=100,vx=0,vy=10,max_speed=100,size=8,phase=0}
+local other = {x=140,y=100,vx=0,vy=50}
+local c = {time=0,dt=0.1,player={x=400,y=100,vx=0,vy=100},
+    enemies={e,other}, obstacles={{x=180,y=100,radius=45}}}
+local x,y = ai.pursuit(e,c)
+assert(x>0 and y>0)
+x,y = ai.evade(e,c)
+assert(x<0 and y<0)
+x,y = ai.separation(e,c)
+assert(x<0 and y==0)
+x,y = ai.cohesion(e,c)
+assert(x>0 and y==0)
+x,y = ai.alignment(e,c)
+near(x,0); near(y,100)
+x,y = ai.obstacle_avoidance(e,c)
+near(x,0); near(math.abs(y),100)
+e.burst_angle=math.pi
+x,y = ai.explode(e,c)
+near(x,-100); near(y,0)
+x,y = ai.wander(e,c)
+c.time=1
+local nx,ny = ai.wander(e,c)
+assert(nx~=x and ny~=y)
+print('PASS: prediction, evasion, group steering, obstacles, bursts and wandering')

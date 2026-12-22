@@ -5,4 +5,5 @@ local ai = {
     ["straight"] = require("ai.straight").straight,
 }
 
+for name, move in pairs(require("ai.patterns")) do ai[name] = move end
 return ai

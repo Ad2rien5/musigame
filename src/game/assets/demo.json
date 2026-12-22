@@ -1,0 +1,18 @@
+[
+  {"time": 0, "type": "straight", "intensity": 0.42, "parameters": {"bullet_count": 10, "speed": 135}},
+  {"time": 2, "type": "wander", "intensity": 0.6, "parameters": {"bullet_count": 11, "speed": 142}},
+  {"time": 4, "type": "arrive", "intensity": 0.78, "parameters": {"bullet_count": 12, "speed": 149}},
+  {"time": 6, "type": "seek", "intensity": 0.96, "parameters": {"bullet_count": 13, "speed": 156}},
+  {"time": 8, "type": "explode", "intensity": 0.42, "parameters": {"bullet_count": 32, "speed": 163}},
+  {"time": 10, "type": "alignment", "intensity": 0.6, "parameters": {"bullet_count": 15, "speed": 170}},
+  {"time": 12, "type": "cohesion", "intensity": 0.78, "parameters": {"bullet_count": 16, "speed": 177}},
+  {"time": 14, "type": "separation", "intensity": 0.96, "parameters": {"bullet_count": 17, "speed": 184}},
+  {"time": 16, "type": "pursuit", "intensity": 0.42, "parameters": {"bullet_count": 18, "speed": 191}},
+  {"time": 18, "type": "evade", "intensity": 0.6, "parameters": {"bullet_count": 19, "speed": 198}},
+  {"time": 20, "type": "obstacle_avoidance", "intensity": 0.78, "parameters": {"bullet_count": 20, "speed": 205}},
+  {"time": 22, "type": "flee", "intensity": 0.96, "parameters": {"bullet_count": 21, "speed": 212}},
+  {"time": 24, "type": "explode", "intensity": 0.42, "parameters": {"bullet_count": 32, "speed": 219}},
+  {"time": 26, "type": "wander", "intensity": 0.6, "parameters": {"bullet_count": 23, "speed": 226}},
+  {"time": 28, "type": "seek", "intensity": 0.78, "parameters": {"bullet_count": 24, "speed": 233}},
+  {"time": 30, "type": "explode", "intensity": 0.96, "parameters": {"bullet_count": 32, "speed": 240}}
+]

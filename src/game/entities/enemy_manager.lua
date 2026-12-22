@@ -12,6 +12,11 @@ function EnemyManager:new (screen_x_size, screen_y_size)
         player_size = 12,
 
         enemys = {},
+        time = 0,
+        obstacles = {
+            {x = screen_x_size*0.3, y = screen_y_size/2, radius = 65},
+            {x = screen_x_size*0.7, y = screen_y_size/2, radius = 65}
+        },
 
         speed = 300,
         movement = "straight",
@@ -26,8 +31,9 @@ function EnemyManager:add ()
     local new_enemy = enemyfile.Enemy:new(self.screen_x, self.screen_y)
 
     table.insert(self.enemys, new_enemy)
-    self:update_status()
-    
+    new_enemy:update_status(self.speed, self.size)
+    new_enemy.phase = math.random()*2*math.pi
+    return new_enemy
 end
 
 function EnemyManager:del ()
@@ -61,11 +67,19 @@ function EnemyManager:update_pos (dt, player_x, player_y)
     local en_x, en_y = 0, 0
     local distance = 0.0
 
+    local vx, vy = 0, 0
+    if self.last_x and dt > 0 then
+        vx, vy = (player_x-self.last_x)/dt, (player_y-self.last_y)/dt
+    end
+    self.last_x, self.last_y = player_x, player_y
+    self.time = self.time + math.max(0,dt)
     local context = {
+        time = self.time,
+        obstacles = self.obstacles,
         dt = dt,
         screen_x = self.screen_x,
         screen_y = self.screen_y,
-        player = {x = player_x, y = player_y, radius = self.player_size},
+        player = {x = player_x, y = player_y, radius = self.player_size, vx = vx, vy = vy},
         enemies = self.enemys
     }
 
@@ -91,6 +105,10 @@ function EnemyManager:update_pos (dt, player_x, player_y)
 end
 
 function EnemyManager:draw()
+    if self.movement == "obstacle_avoidance" then
+        love.graphics.setColor(0.33,0.42,0.65)
+        for _,o in ipairs(self.obstacles) do love.graphics.circle("line",o.x,o.y,o.radius) end
+    end
     for _, instance in ipairs(self.enemys) do
         instance:draw()
     end

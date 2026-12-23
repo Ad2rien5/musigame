@@ -1,90 +1,118 @@
 # Musigame
 
-Survive the song. Dodge green enemies with the arrow keys until the track
-ends. The pink player turns blue for three seconds after a hit. In music
-mode five hits end the run.
+Dodge neon waves until the music ends. The bright centre of the mint player
+is its hitbox (6 px). Pink objects and lit laser beams hurt. Amber previews
+show incoming attacks. Mint brackets indicate openings.
 
-## Run
+## Play
 
-Install LÖVE 11.5. From the repository root on macOS run
-`/Applications/love.app/Contents/MacOS/love src/game`.
-On Windows run `Musigame.bat` from the repository root with LÖVE installed
-in Program Files. With LÖVE on PATH use `love src/game`.
-Windows and Linux have not been tested.
+Use LÖVE 11.5. From the repository root, run `love src/game` or, on macOS,
+`/Applications/love.app/Contents/MacOS/love src/game`. On Windows use
+`Musigame.bat` with LÖVE installed under Program Files. Only macOS has been tested.
 
 | Input | Action |
 | --- | --- |
-| Enter / Play track | Play the selected song or replay after winning or losing |
+| Enter / Play track | Play the selected track |
+| D | Switch between the 64 s Orbit Shift and 32 s Neon Transit demos |
 | O / Choose song | Select local MP3, WAV or OGG audio |
 | Drop audio in the menu | Load and analyze a song |
-| Drop JSON after loading audio | Replace the generated chart for this song |
-| D | Restore the bundled demo |
-| P / Practice | Play the original endless prototype |
-| 1–4 in practice | Straight, seek, flee, arrive |
-| Esc | Stop and return to menu |
+| Drop JSON after loading audio | Replace that song's chart |
+| L / Difficulty | Cycle Normal, Hard, Easy |
+| S / Settings | Toggle adaptation (A), effects (E), shake (S) or cycle volume (V) |
+| WASD or arrows | Move at 500 px/s |
+| Shift | Focus at 45% speed |
+| Space | Dash 150 px in 0.15 s, using the last heading when idle. Cooldown 1.5 s |
+| F1 | Toggle behaviour, FPS and density during play |
+| Esc | Pause or resume. Focus loss also pauses music |
+| R / M while paused | Restart / return to menu |
+| R or Enter / Esc on results | Retry / return to menu |
+| P / AI Lab | Explore steering without damage |
 | Q in menu | Quit |
 
-The native chooser uses macOS's file dialog, Windows PowerShell or Linux
-Zenity. If unavailable, drag the file into the menu. Analysis is synchronous
-and may pause the menu. Files are read locally. Limits are 64 MiB, 10 minutes
-and 60 million decoded channel samples. Use standard mono or stereo tracks.
+### Scoring
 
-## Music and AI
+Five hits end a run. A hit grants 1.5 s of protection and resets combo.
+Each second earns 100 points. Passing within 17 px of collision earns
+50 times the multiplier, once per projectile or beam. The multiplier grows
+by 0.2 per graze up to 5x. Dash and damage immunity suppress grazes.
+Finish for 200 points per remaining life. S means no hits, A one or two,
+B three or four. Losses earn C at halfway or later and D before halfway.
 
-The bundled 32-second original track **Neon Transit** has a hand-authored
-chart with 16 two-second waves. To compare it with automatic analysis,
-drop `src/game/assets/demo.ogg` into the menu. Press D to restore the
-hand-authored version. Each wave replaces the previous enemies. The playback
-position drives events and the progress bar. Movement uses elapsed frame time.
+Best scores are saved in the LÖVE save directory under `musigame/scores.json`,
+keyed by track name, duration and difficulty. Custom charts for the same
+track share the record. Settings last for the current session.
 
-Custom audio uses a Lua analyzer. It measures RMS energy and sample changes
-in 50 ms windows. Peaks above the recent average trigger waves at least
-1.5 seconds apart, with a fallback after four seconds of sustained sound.
-Intensity scales speed, count and the background flash. This is a simple
-onset heuristic, not a BPM or frequency-band detector.
+Easy scales count and speed by 0.75 and 0.82. Hard uses 1.2 and 1.15.
+After 15 seconds adaptive mode gradually changes the next wave's count
+by up to 20%. Zero hits in the previous 15 seconds raises density, one
+returns it to baseline and two or more reduce it. Settings can disable it.
 
-| Signal or demo cue | Behaviour |
+### AI Lab
+
+Use Q/E to cycle all behaviours, 1–9 for shortcuts, brackets for count
+(1–150), minus/equals for speed, V for vectors, B for relevant ranges,
+P to freeze, T for quarter speed, R to reset and Esc for menu.
+Agents wrap in the lab. In music mode they leave the arena permanently.
+
+| Steering | Rule |
 | --- | --- |
-| Very high energy | Explode in a ring |
-| Bright transients | Wander along changing headings |
-| Elevated energy | Seek the player's current position |
-| Softer attack | Pursuit predicts the player's position |
-| Sustained quieter passage | Arrive slows within 160 pixels |
-| Demo / external chart | Straight moves down-right, flee moves away from the player |
-| Demo / external chart | Evade avoids a nearby enemy's predicted position |
-| Demo / external chart | Separation spreads neighbours, cohesion gathers them, alignment matches headings |
-| Demo / external chart | Obstacle avoidance steers around two marked circles affecting enemies only |
+| straight | Constant diagonal velocity |
+| seek / flee | Move toward / away from the player |
+| arrive | Slow down within 160 pixels |
+| wander | Vary heading smoothly over time |
+| pursuit | Intercept the predicted player position |
+| evade | Avoid a nearby enemy's predicted path |
+| obstacle_avoidance | Steer around marked circles toward the player |
+| separation / alignment / cohesion | Repel neighbours / match headings / approach their centre |
+| explode | Travel radially from a shared origin |
+
+Each behaviour returns velocity in pixels per second. The manager computes
+all velocities from the same world state before moving a group.
+
+## Music and charts
+
+Orbit Shift teaches movement, then adds rain, pursuit, spirals, group
+steering and overlapping attacks. Both original demos use hand-authored
+charts. Use D to select the shorter demo or return from a custom song.
+
+The native chooser uses macOS's file dialog, Windows PowerShell or Linux
+Zenity. If unavailable, drag a file into the menu. Local synchronous analysis
+may pause the menu. Limits are 64 MiB, 10 minutes and 60 million decoded
+channel samples. Use standard mono or stereo tracks.
+
+Custom songs use 50 ms RMS windows, sample changes and peaks above the
+recent average. Strong peaks trigger bursts, bright attacks trigger wander,
+medium energy triggers seek, softer attacks trigger pursuit and quieter
+passages trigger arrive. The 1.5 s minimum spacing and four-second fallback
+during sustained audio control density. This heuristic does not estimate BPM.
 
 ### External analyzer contract
 
-An external analyzer, including a future Python tool, can export a nonempty
-JSON array in ascending time order. See [the demo chart](src/game/assets/demo.json).
+Export a nonempty JSON array sorted by time, as in [Orbit Shift](src/game/assets/orbit.json).
+The minimal format remains supported.
 
 ```json
 [
   {"time": 0, "type": "seek", "intensity": 0.6, "parameters": {"bullet_count": 8, "speed": 150}},
-  {"time": 4, "type": "explode", "intensity": 0.9, "parameters": {"bullet_count": 24, "speed": 220}}
+  {"time": 3, "type": "explode", "pattern": "burst", "duration": 4, "warning": 0.6, "direction": 1.57, "intensity": 0.9, "parameters": {"bullet_count": 24, "speed": 220}}
 ]
 ```
 
-Time is seconds from the start through the song duration. Intensity is 0–1,
-count is an integer from 1–64 and speed is 1–600 pixels per second.
-Use lowercase names from the table, replacing spaces with underscores.
-`bass_explosion` is accepted as an alias for `explode`.
-Events at the same time run in file order. The last wave remains active.
+Time is seconds from track start through duration. Use a steering name
+from the table, or `bass_explosion` as an alias for `explode`. Intensity
+is 0–1, count is 1–64 and speed is 1–600 px/s before difficulty scaling.
 
-### Code map
+Optional fields:
 
-- `src/game/main.lua` controls menu, music, practice and result states.
-- `audio/` loads tracks, generates charts and dispatches timed waves.
-- `ai/move_table.lua` registers behaviours. Each `move(enemy, context)`
-  returns velocity in pixels per second. Read-only context includes elapsed
-  time, dt, screen dimensions, player position and velocity, enemies and obstacles.
-- `entities/` computes all velocities before applying movement, speed limits,
-  screen wrapping and collision checks. Steering uses direct screen distances.
-- `front/` draws menus, health and practice game over.
-- `vendor/json.lua` is [rxi/json.lua v0.1.2](https://github.com/rxi/json.lua/tree/v0.1.2)
-  with its MIT notice included.
+- `pattern` selects ai, burst, spiral, laser, rain, wall, crossfire or ring.
+  Explicit patterns override steering. Default is ai except explode uses burst.
+- `duration` is 0.1–30 s (default 4). Laser exposure is capped at 0.4 s.
+- `warning` is 0–5 s (default 0.6), clipped to track start.
+- `direction` sets the initial radial angle in radians.
+
+Waves coexist until expiration. The song clock drives simulation with
+substeps no longer than 1/120 s. [rxi/json.lua v0.1.2](https://github.com/rxi/json.lua/tree/v0.1.2)
+is vendored with its MIT notice.
 
 ## Checks
 
@@ -95,8 +123,9 @@ lua tests/regression.lua
 lua tests/enemy_movement.lua
 lua tests/steering.lua
 lua tests/music.lua
+lua tests/arena.lua
 lua tests/playback.lua
 ```
 
-These tests use simulated input and playback. In LÖVE, check the demo,
-a dropped song, replay after both outcomes and the practice controls.
+For a manual check, try both demos, dodge using Shift and Space, pause,
+resume, retry, switch difficulty and inspect different agents in AI Lab.

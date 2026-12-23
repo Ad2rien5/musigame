@@ -50,11 +50,14 @@ local function rhythm(w,peak)
     if #attacks<4 then return nil,attacks end
     local best,period=0,0
     -- Autocorrelation of onset impulses, allowing one frame of jitter.
-    for lag=33,86 do
+    for lag=33,100 do
         local score=0
         for i,v in pairs(impulses) do
             score=score+v*((impulses[i+lag] or 0)+0.6*((impulses[i+lag-1] or 0)+(impulses[i+lag+1] or 0)))
         end
+        -- A triplet at 180 BPM aligns exactly at 100 frames. Prefer
+        -- its fundamental over the longer lag when both correlate well.
+        score=score/math.sqrt(lag)
         if score>best then best,period=score,lag end
     end
     if best==0 then return nil,attacks end
@@ -65,7 +68,7 @@ local function rhythm(w,peak)
         end
     end
     if gaps<#attacks*0.35 then return nil,attacks end
-    return math.max(70,math.min(180,math.floor(6000*gaps/total+0.5))),attacks
+    return math.max(60,math.min(180,math.floor(6000*gaps/total+0.5))),attacks
 end
 
 local function choices(f,level,attack,bpm)
@@ -80,8 +83,22 @@ local function choices(f,level,attack,bpm)
 end
 
 local patterns={burst=true,ring=true,spiral=true,laser=true,crossfire=true,rain=true,wall=true}
-local function analyze(sound,progress)
+local function analyze(sound,progress,visualOnly)
     local w,peak=features(sound,progress)
+    local levels,bands={},{}
+    local maxima={0.00001,0.00001,0.00001}
+    for _,frame in ipairs(w) do
+        for j=1,3 do maxima[j]=math.max(maxima[j],frame.bands[j]) end
+    end
+    for i=1,#w,4 do
+        local b,level={0,0,0},0
+        for k=i,math.min(i+3,#w) do
+            level=math.max(level,w[k].rms/peak)
+            for j=1,3 do b[j]=math.max(b[j],w[k].bands[j]/maxima[j]) end
+        end
+        levels[#levels+1],bands[#bands+1]=level,b
+    end
+    if visualOnly then return levels,bands end
     local bpm,beats=rhythm(w,peak)
     local events,last,prev={},-10
     local nextBeat=1
@@ -119,7 +136,7 @@ local function analyze(sound,progress)
         end
     end
     assert(#events>0,"No audible events")
-    return events,bpm,beats
+    return events,bpm,beats,levels,bands
 end
 
 return analyze

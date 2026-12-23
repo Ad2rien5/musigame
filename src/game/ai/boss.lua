@@ -18,6 +18,14 @@ function Boss.events(chart)
     end
     local function add(offset,pattern,n,speed,lifetime)
         local at=start+offset
+        if chart.snapBoss then
+            local nearest=math.huge
+            for _,beat in ipairs(chart.beats) do
+                if math.abs(beat-start-offset)<nearest then
+                    at,nearest=beat,math.abs(beat-start-offset)
+                end
+            end
+        end
         local phase=Boss.phase(at,chart.duration)
         local pursuit=pattern=="pursuit"
         list[#list+1]={time=at,type=pursuit and "pursuit" or "straight",

@@ -2,22 +2,6 @@ local Events = require("audio.events")
 local analyze = require("audio.analyze")
 local Tracks = {}
 
-local function envelope(sound)
-    local samples,rate = sound:getSampleCount(),sound:getSampleRate()
-    local step = math.floor(rate/25)
-    local levels,peak = {},0.001
-    for start=0,samples-1,step do
-        local sum,n = 0,0
-        for i=start,math.min(start+step-1,samples-1),40 do
-            sum,n = sum+sound:getSample(i,1)^2,n+1
-        end
-        levels[#levels+1] = math.sqrt(sum/n)
-        peak = math.max(peak,levels[#levels])
-    end
-    for i,v in ipairs(levels) do levels[i] = v/peak end
-    return levels
-end
-
 local json=require("vendor.json")
 local function digest(bytes)
     return love.data.encode("string","hex",love.data.hash("sha256",bytes))
@@ -25,19 +9,25 @@ end
 
 local function build(name,sound,bytes,chart)
     local duration=sound:getDuration()
-    return {name=name,levels=envelope(sound),duration=duration,
+    local levels,bands=analyze(sound,nil,true)
+    return {name=name,levels=levels,bands=bands,duration=duration,
         source=love.audio.newSource(sound,"static"),events=Events.new(chart,duration),
         audioId=digest(bytes),chartId=digest(chart)}
 end
 
 function Tracks.demo(id)
-    id=id or "nova"
+    id=id or "king"
     local file="assets/"..id
     local bytes=assert(love.filesystem.read(file..".ogg"))
     local sound=love.sound.newSoundData(love.filesystem.newFileData(bytes,id..".ogg"))
-    local names={nova="Nova Protocol",orbit="Orbit Shift",demo="Neon Transit"}
+    local names={king="In the Hall of the Mountain King",nova="Nova Protocol",orbit="Orbit Shift",demo="Neon Transit"}
     local track=build(names[id],sound,bytes,assert(love.filesystem.read(file..".json")))
     track.id=id
+    track.events.levels,track.events.bands=track.levels,track.bands
+    if id=="king" then
+        track.events.snapBoss=true
+        return track
+    end
     track.events.bpm=120
     track.events.beats={}
     for i=0,math.floor(track.duration*2) do track.events.beats[i+1]=i/2 end
@@ -64,19 +54,20 @@ function Tracks.decode(path,progress)
     assert(duration*decoder:getSampleRate()*decoder:getChannelCount() <= 60000000,
         "Choose a shorter track")
     local sound = love.sound.newSoundData(decoder)
-    local events,bpm,beats=analyze(sound,progress)
+    local events,bpm,beats,levels,bands=analyze(sound,progress)
     if progress then progress(0.9) end
     local chart=json.encode({events=events,bpm=bpm,beats=beats,director=true})
-    return {name=name,sound=sound,chart=chart,audioId=digest(bytes),levels=envelope(sound)}
+    return {name=name,sound=sound,chart=chart,audioId=digest(bytes),levels=levels,bands=bands}
 end
 
 function Tracks.ready(result)
     local sound=result.sound
-    local track={name=result.name,duration=sound:getDuration(),levels=result.levels,
+    local track={name=result.name,duration=sound:getDuration(),levels=result.levels,bands=result.bands,
         -- Generated charts are deterministic for the same audio and analyzer.
         -- JSON object key order may differ between processes.
-        audioId=result.audioId,chartId="auto-v3",
+        audioId=result.audioId,chartId="auto-v4",
         events=Events.new(result.chart,sound:getDuration()),source=love.audio.newSource(sound,"static")}
+    track.events.levels,track.events.bands=track.levels,track.bands
     return track
 end
 
@@ -90,6 +81,7 @@ end
 function Tracks.chart(path,track)
     local bytes=read(path)
     track.events=Events.new(bytes,track.duration)
+    track.events.levels,track.events.bands=track.levels,track.bands
     track.chartId=digest(bytes)
 end
 

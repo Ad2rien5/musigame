@@ -5,12 +5,12 @@ local Arena=require("arena")
 local Director=require("ai.director")
 local Boss=require("ai.boss")
 love={keyboard={isDown=function() return false end}}
-for _,tempo in ipairs({90,120,150}) do
+for _,tempo in ipairs({60,90,120,150,180}) do
     local events,bpm,beats=analyze({
         getSampleRate=function() return 8000 end,getChannelCount=function() return 1 end,
         getSampleCount=function() return 96000 end,
         getSample=function(_,i) return i%(480000/tempo)<200 and 0.9 or 0 end})
-    assert(bpm==tempo and #beats>=18)
+    assert(bpm==tempo and #beats>=tempo/5, tostring(bpm)..' vs '..tempo)
     local previous,older
     for _,e in ipairs(events) do
         local name=e.pattern=="ai" and e.type or e.pattern

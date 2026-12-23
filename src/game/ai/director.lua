@@ -18,7 +18,7 @@ local function name(e)
     return e.pattern and e.pattern~="ai" and e.pattern or e.type
 end
 
-function Director:choose(event)
+function Director:choose(event,beat)
     local list=self.samples
     local first,last=list[1],list[#list]
     if not first or last.t-first.t<2 then return event end
@@ -32,14 +32,25 @@ function Director:choose(event)
     self.speed=length/(last.t-first.t)
     self.edge,self.center=edge/#list,center/#list
     local target,why="rain","Mixed movement"
-    if last.hits-first.hits>=2 then target,why="arrive","Recovery"
+    self.recovery=last.hits-first.hits>=2
+    if self.recovery then target,why="arrive","Recovery"
     elseif self.edge>0.55 then target,why="wall","Edge camping"
     elseif self.center>0.55 then target,why="ring","Centre camping"
     elseif length>150 and math.sqrt(dx*dx+dy*dy)/length>0.72 then target,why="pursuit","Predictable path"
     elseif last.grazes-first.grazes>=4 or last.perfect-first.perfect>=2 or last.combo>=2 then
         target,why="spiral","Strong run"
     end
+    if beat and target=="rain" then
+        if beat.upcoming>beat.bpm*1.08 and beat.bpm>0 then target,why="gate","Tempo rising"
+        elseif beat.nextBass>0.6 then target,why="burst","Bass accent"
+        elseif beat.nextEnergy>0.68 then target,why="spiral","High energy" end
+    end
     local original=name(event)
+    if original=="gate" then
+        target,why="gate",self.recovery and "Wider opening" or "Beat opening"
+    elseif beat and not self.recovery and self.recent[1]==target then
+        target,why=original,"Chart variation"
+    end
     local best,chosen=-1,original
     for _,kind in ipairs({original,target,"crossfire","rain","burst"}) do
         local fit=kind==original and 1 or 0.6

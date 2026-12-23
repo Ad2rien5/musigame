@@ -1,7 +1,7 @@
 local json = require("vendor.json")
 local ai = require("ai.move_table")
 local patterns = {ai=true,burst=true,spiral=true,laser=true,rain=true,
-    wall=true,crossfire=true,ring=true}
+    gate=true,wall=true,crossfire=true,ring=true}
 local Events = {}
 Events.__index = Events
 

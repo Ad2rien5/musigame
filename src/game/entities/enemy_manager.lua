@@ -52,7 +52,7 @@ function EnemyManager:update_status (speed, size)
 
 end
 
-function EnemyManager:update_pos (dt, player_x, player_y)
+function EnemyManager:update_pos (dt, player_x, player_y, motionDt)
     if next(self.enemys) == nil then
         return false
     end
@@ -95,7 +95,7 @@ function EnemyManager:update_pos (dt, player_x, player_y)
 
     for i = 1, #self.enemys do
         local velocity = velocities[i]
-        en_x, en_y = self.enemys[i]:update_pos(dt, velocity.vx, velocity.vy)
+        en_x, en_y = self.enemys[i]:update_pos(motionDt or dt, velocity.vx, velocity.vy)
         distance = math.sqrt((en_x - player_x)^2 + (en_y - player_y)^2)
 
         if not (hit) and (distance < (self.player_size + self.enemys[i].size)) then

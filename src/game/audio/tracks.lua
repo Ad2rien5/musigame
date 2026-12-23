@@ -3,6 +3,19 @@ local analyze = require("audio.analyze")
 local Tracks = {}
 
 local json=require("vendor.json")
+local catalog
+function Tracks.catalog()
+    catalog=catalog or json.decode(assert(love.filesystem.read("assets/catalog.json")))
+    return catalog
+end
+
+function Tracks.index(id)
+    for i,entry in ipairs(Tracks.catalog()) do
+        if entry.id==id then return i end
+    end
+    return 0
+end
+
 local function digest(bytes)
     return love.data.encode("string","hex",love.data.hash("sha256",bytes))
 end
@@ -20,14 +33,17 @@ function Tracks.demo(id)
     local file="assets/"..id
     local bytes=assert(love.filesystem.read(file..".ogg"))
     local sound=love.sound.newSoundData(love.filesystem.newFileData(bytes,id..".ogg"))
-    local names={king="In the Hall of the Mountain King",nova="Nova Protocol",orbit="Orbit Shift",demo="Neon Transit"}
-    local track=build(names[id],sound,bytes,assert(love.filesystem.read(file..".json")))
-    track.id=id
+    local entry=Tracks.catalog()[Tracks.index(id)]
+    local track=build(entry.name,sound,bytes,assert(love.filesystem.read(file..".json")))
+    track.id,track.preview,track.tempo=id,entry.preview,entry.tempo
     track.events.levels,track.events.bands=track.levels,track.bands
-    if id=="king" then
+    if #track.events.beats>0 and track.events.sections then
         track.events.snapBoss=true
         return track
     end
+    local duration=track.duration
+    track.events.sections={{time=0,kind="intro"},{time=duration*.18,kind="build"},
+        {time=duration*.42,kind="drop"},{time=duration*.64,kind="breakdown"},{time=duration*.78,kind="finale"}}
     track.events.bpm=120
     track.events.beats={}
     for i=0,math.floor(track.duration*2) do track.events.beats[i+1]=i/2 end
@@ -54,9 +70,9 @@ function Tracks.decode(path,progress)
     assert(duration*decoder:getSampleRate()*decoder:getChannelCount() <= 60000000,
         "Choose a shorter track")
     local sound = love.sound.newSoundData(decoder)
-    local events,bpm,beats,levels,bands=analyze(sound,progress)
+    local events,bpm,beats,levels,bands,tempos,sections=analyze(sound,progress)
     if progress then progress(0.9) end
-    local chart=json.encode({events=events,bpm=bpm,beats=beats,director=true})
+    local chart=json.encode({events=events,bpm=bpm,beats=beats,director=true,tempos=tempos,sections=sections})
     return {name=name,sound=sound,chart=chart,audioId=digest(bytes),levels=levels,bands=bands}
 end
 
@@ -65,7 +81,7 @@ function Tracks.ready(result)
     local track={name=result.name,duration=sound:getDuration(),levels=result.levels,bands=result.bands,
         -- Generated charts are deterministic for the same audio and analyzer.
         -- JSON object key order may differ between processes.
-        audioId=result.audioId,chartId="auto-v4",
+        audioId=result.audioId,chartId="auto-v5",
         events=Events.new(result.chart,sound:getDuration()),source=love.audio.newSource(sound,"static")}
     track.events.levels,track.events.bands=track.levels,track.bands
     return track
@@ -82,6 +98,7 @@ function Tracks.chart(path,track)
     local bytes=read(path)
     track.events=Events.new(bytes,track.duration)
     track.events.levels,track.events.bands=track.levels,track.bands
+    track.tempo=nil
     track.chartId=digest(bytes)
 end
 

@@ -13,15 +13,16 @@ Use LÖVE 11.5. From the repository root, run `love src/game` or, on macOS,
 | Input | Action |
 | --- | --- |
 | Enter / Play track | Play the selected track |
-| D | Switch between the 64 s Orbit Shift and 32 s Neon Transit demos |
+| D | Cycle Nova Protocol (90 s), Orbit Shift (64 s) and Neon Transit (32 s) |
 | O / Choose song | Select local MP3, WAV or OGG audio |
 | Drop audio in the menu | Load and analyze a song |
 | Drop JSON after loading audio | Replace that song's chart |
 | L / Difficulty | Cycle Normal, Hard, Easy |
-| S / Settings | Toggle adaptation (A), effects (E), shake (S) or cycle volume (V) |
+| S / Settings | Toggle adaptation (A), Director (D), effects (E), shake (S), music (V) and SFX (X) |
 | WASD or arrows | Move at 500 px/s |
 | Shift | Focus at 45% speed |
 | Space | Dash 150 px in 0.15 s, using the last heading when idle. Cooldown 1.5 s |
+| F11 | Switch fullscreen. The arena scales to fit 16:9 |
 | F1 | Toggle behaviour, FPS and density during play |
 | Esc | Pause or resume. Focus loss also pauses music |
 | R / M while paused | Restart / return to menu |
@@ -29,18 +30,27 @@ Use LÖVE 11.5. From the repository root, run `love src/game` or, on macOS,
 | P / AI Lab | Explore steering without damage |
 | Q in menu | Quit |
 
+On first play, Enter, Space or Esc skips the tutorial. A three-second
+countdown precedes each run. Watch the two dots converge near the bottom
+of the arena. Dash within 120 ms of a marked beat for **Perfect Dash**,
+250 extra points and a 0.75 s cooldown. Without detected beats, the
+standard dash remains available.
+
 ### Scoring
 
 Five hits end a run. A hit grants 1.5 s of protection and resets combo.
-Each second earns 100 points. Passing within 17 px of collision earns
+Each second earns 100 points. Entering and leaving the 17 px danger margin without a hit earns
 50 times the multiplier, once per projectile or beam. The multiplier grows
 by 0.2 per graze up to 5x. Dash and damage immunity suppress grazes.
 Finish for 200 points per remaining life. S means no hits, A one or two,
 B three or four. Losses earn C at halfway or later and D before halfway.
 
 Best scores are saved in the LÖVE save directory under `musigame/scores.json`,
-keyed by track name, duration and difficulty. Custom charts for the same
-track share the record. Settings last for the current session.
+keyed by audio content, chart and difficulty. Previous name-based scores
+remain visible as legacy bests. Settings and achievements persist in
+`preferences.json`. Finish without damage, dash perfectly ten times in
+one run or win on all three difficulties to earn the menu badges.
+The result timeline marks hits in pink.
 
 Easy scales count and speed by 0.75 and 0.82. Hard uses 1.2 and 1.15.
 After 15 seconds adaptive mode gradually changes the next wave's count
@@ -52,7 +62,8 @@ returns it to baseline and two or more reduce it. Settings can disable it.
 Use Q/E to cycle all behaviours, 1–9 for shortcuts, brackets for count
 (1–150), minus/equals for speed, V for vectors, B for relevant ranges,
 P to freeze, T for quarter speed, R to reset and Esc for menu.
-Agents wrap in the lab. In music mode they leave the arena permanently.
+Press I to inspect the Director's response to movement and watch a
+35-second boss state preview. Agents wrap in the lab. In music mode they leave the arena permanently.
 
 | Steering | Rule |
 | --- | --- |
@@ -71,20 +82,36 @@ all velocities from the same world state before moving a group.
 
 ## Music and charts
 
-Orbit Shift teaches movement, then adds rain, pursuit, spirals, group
-steering and overlapping attacks. Both original demos use hand-authored
-charts. Use D to select the shorter demo or return from a custom song.
+Nova Protocol is a 90-second edit of the two original demo recordings.
+The eight short effects are edited excerpts from the same material.
+The demos have a 120 BPM grid. Nova teaches the core patterns before
+the boss takes over the last 35 seconds. Survive through the intro (55 s),
+spirals (60 s), predictive pursuit and lasers (70 s), combined attacks
+(80 s) and core breakup (88 s). The rotating core is decorative. Only
+projectiles and active laser beams deal damage.
 
-The native chooser uses macOS's file dialog, Windows PowerShell or Linux
-Zenity. If unavailable, drag a file into the menu. Local synchronous analysis
-may pause the menu. Limits are 64 MiB, 10 minutes and 60 million decoded
-channel samples. Use standard mono or stereo tracks.
+Use D to cycle demos. For custom audio, use the native picker (macOS
+dialog, Windows PowerShell or Linux Zenity) or drop a file on the menu.
+A worker thread decodes and analyzes audio locally. Esc dismisses loading.
+Limits are 64 MiB, 10 minutes and 60 million decoded channel samples.
 
-Custom songs use 50 ms RMS windows, sample changes and peaks above the
-recent average. Strong peaks trigger bursts, bright attacks trigger wander,
-medium energy triggers seek, softer attacks trigger pursuit and quieter
-passages trigger arrive. The 1.5 s minimum spacing and four-second fallback
-during sustained audio control density. This heuristic does not estimate BPM.
+The analyzer uses 10 ms RMS windows, low and high frequency filters,
+positive changes in three frequency bands and onset autocorrelation
+(70–180 BPM). Uncertain tempo estimates leave only detected attacks
+as timing cues. Bass favours bursts and rings, bright passages favour
+rain, and regular pulses add walls and alignment. The generator penalizes
+recent repetitions. Tempo and beat marks are estimates.
+
+### Utility AI and the boss
+
+The optional Director samples movement over a rolling 15-second window.
+Before a warning, it scores candidate waves using music fit (45%),
+a response to player behaviour (35%) and variety (20%). Edge camping
+favours walls, staying central favours rings and sustained directional
+movement favours pursuit. Recent damage favours slower recovery waves.
+F1 shows the selected action, utility score and player movement statistics.
+Density adaptation remains independent. Hand-authored charts keep their
+patterns unless they opt into the Director. Boss waves are fixed.
 
 ### External analyzer contract
 
@@ -102,7 +129,13 @@ Time is seconds from track start through duration. Use a steering name
 from the table, or `bass_explosion` as an alias for `explode`. Intensity
 is 0–1, count is 1–64 and speed is 1–600 px/s before difficulty scaling.
 
-Optional fields:
+Alternatively wrap the array in an object with an `events` field.
+Optional metadata includes `bpm`, sorted `beats` in seconds, `director`
+and `boss` booleans. Explicit beats enable Perfect Dash. BPM alone is
+display-only. Boss mode requires at least 35 seconds and replaces events
+starting in the final 35 seconds. See [Nova Protocol](src/game/assets/nova.json).
+
+Optional event fields:
 
 - `pattern` selects ai, burst, spiral, laser, rain, wall, crossfire or ring.
   Explicit patterns override steering. Default is ai except explode uses burst.
@@ -125,7 +158,8 @@ lua tests/steering.lua
 lua tests/music.lua
 lua tests/arena.lua
 lua tests/playback.lua
+lua tests/rhythm.lua
 ```
 
-For a manual check, try both demos, dodge using Shift and Space, pause,
+For a manual check, try all three demos, dodge using Shift and Space, pause,
 resume, retry, switch difficulty and inspect different agents in AI Lab.

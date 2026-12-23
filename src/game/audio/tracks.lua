@@ -73,7 +73,9 @@ end
 function Tracks.ready(result)
     local sound=result.sound
     local track={name=result.name,duration=sound:getDuration(),levels=result.levels,
-        audioId=result.audioId,chartId=digest(result.chart),
+        -- Generated charts are deterministic for the same audio and analyzer.
+        -- JSON object key order may differ between processes.
+        audioId=result.audioId,chartId="auto-v3",
         events=Events.new(result.chart,sound:getDuration()),source=love.audio.newSource(sound,"static")}
     return track
 end

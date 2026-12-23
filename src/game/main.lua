@@ -1,32 +1,24 @@
 local Tracks=require("audio.tracks")
+local FX=require("audio.fx")
 local Menu=require("front.menu")
+local Screen=require("front.screen")
 local View=require("front.arena_view")
 local Lab=require("front.lab")
 local Arena=require("arena")
-local json=require("vendor.json")
-local s={state="menu",level="Normal",effects=true,shake=true,adaptive=true,volume=70,records={}}
-
-local function recordKey()
-    return s.track.name.."|"..tostring(s.track.duration).."|"..s.level
-end
-
-local function refresh()
-    s.record=s.records[recordKey()] or 0
-end
+local Profile=require("profile")
+local s={state="menu"}
+local nextDemo={nova="orbit",orbit="demo",demo="nova"}
 
 function love.load()
-    love.window.setMode(1280,720)
-    love.window.setTitle("Musigame")
     love.filesystem.setIdentity("musigame")
+    Profile.load(s)
+    love.window.setMode(1280,720,{resizable=true,minwidth=640,minheight=360})
+    love.window.setTitle("Musigame")
+    if s.fullscreen then s.fullscreen=love.window.setFullscreen(true,"desktop") end
     Menu.load()
-    local ok,data=pcall(json.decode,love.filesystem.read("scores.json") or "{}")
-    if ok and type(data)=="table" then
-        for key,value in pairs(data) do
-            if type(key)=="string" and type(value)=="number" then s.records[key]=value end
-        end
-    end
+    FX.load()
     s.track=Tracks.demo()
-    refresh()
+    Profile.refresh(s)
 end
 
 local function back()
@@ -44,14 +36,12 @@ local function attempt(action)
 end
 
 local function start()
-    s.message=nil
-    s.arena=Arena.new(s.track.events,s.level,s.adaptive)
+    s.arena=Arena.new(s.track.events,s.level,s.adaptive,s.director)
     local source=s.track.source
     source:stop()
     source:setVolume(s.volume/100)
     source:seek(0)
-    assert(source:play(),"Audio playback unavailable")
-    s.state="music"
+    s.state,s.countdown="countdown",3
 end
 
 local function selectFile(path)
@@ -59,11 +49,30 @@ local function selectFile(path)
     if path:lower():match("%.json$") then
         Tracks.chart(path,s.track)
         s.message="Custom chart loaded"
+        Profile.refresh(s)
     else
-        s.track=Tracks.open(path)
-        s.message="Audio analyzed. Drop a JSON chart to override."
+        s.job=Tracks.load(path)
+        s.state="loading"
     end
-    refresh()
+end
+
+local function poll()
+    local job=s.job
+    local result=job.channel:pop()
+    if not result then
+        if job.thread:getError() then error(job.thread:getError()) end
+    elseif type(result)=="number" then job.progress=result
+    elseif type(result)=="string" then error(result)
+    else
+        s.track=Tracks.ready(result)
+        s.job,s.state=nil,"menu"
+        s.message="Audio analyzed. Drop a JSON chart to override."
+        Profile.refresh(s)
+    end
+end
+function love.threaderror(_,err)
+    back()
+    s.message="Analysis error: "..err:sub(1,90)
 end
 
 function love.filedropped(file)
@@ -71,83 +80,142 @@ function love.filedropped(file)
 end
 
 local function action(name)
-    if name=="play" or name=="retry" then attempt(start)
+    if not name then return end
+    FX.play(s,"menu")
+    if name=="play" and not s.taught then s.state="tutorial"
+    elseif name=="play" or name=="retry" or name=="continue" then
+        if not s.taught then s.taught=true;Profile.save(s) end
+        attempt(start)
     elseif name=="choose" then attempt(function() selectFile(Tracks.choose()) end)
     elseif name=="lab" then s.lab=Lab.new();s.state="lab"
     elseif name=="quit" then love.event.quit()
-    elseif name=="demo" then attempt(function() s.track=Tracks.demo(s.track.id=="orbit");refresh() end)
+    elseif name=="demo" then
+        attempt(function()
+            s.track=Tracks.demo(nextDemo[s.track.id] or "nova")
+            Profile.refresh(s)
+        end)
     elseif name=="difficulty" then
         s.level=({Normal="Hard",Hard="Easy",Easy="Normal"})[s.level]
-        refresh()
+        Profile.refresh(s)
+        Profile.save(s)
     elseif name=="settings" then s.state="settings"
-    elseif name=="adaptive" or name=="effects" or name=="shake" then s[name]=not s[name]
-    elseif name=="volume" then s.volume=(s.volume+10)%110
+    elseif name=="adaptive" or name=="effects" or name=="shake" or name=="director" then
+        s[name]=not s[name]
+        Profile.save(s)
+    elseif name=="volume" or name=="sfx" then
+        s[name]=(s[name]+10)%110
+        Profile.save(s)
+    elseif name=="fullscreen" then
+        if love.window.setFullscreen(not s.fullscreen,"desktop") then
+            s.fullscreen=not s.fullscreen
+            Profile.save(s)
+        end
     elseif name=="back" then back()
-    elseif name=="pause" then s.track.source:pause();s.state="paused"
+    elseif name=="pause" then
+        s.resumeState=s.state
+        if s.state=="music" then s.track.source:pause() end
+        s.state="paused"
     elseif name=="resume" then
         attempt(function()
-            assert(s.track.source:play(),"Audio playback unavailable")
-            s.state="music"
+            if s.resumeState=="music" then assert(s.track.source:play(),"Audio playback unavailable") end
+            s.state=s.resumeState
         end)
     end
 end
 
 function love.keypressed(key,_,repeated)
     if repeated and s.state~="lab" then return end
+    if key=="f11" then action("fullscreen");return end
     if key=="f1" then
         if s.state=="lab" then s.lab:key("v") else s.debug=not s.debug end
         return
     end
     if s.state=="menu" then
         action(({["return"]="play",p="lab",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
-    elseif s.state=="music" then
+    elseif s.state=="tutorial" then
+        if key=="return" or key=="space" or key=="escape" then action("continue") end
+    elseif s.state=="music" or s.state=="countdown" then
         if key=="escape" then action("pause")
-        elseif key=="space" then s.arena.player:dash() end
+        elseif key=="space" and s.state=="music" then
+            FX.play(s,s.arena:dash(s.track.source:tell("seconds")))
+        end
     elseif s.state=="paused" then
         action(({escape="resume",["return"]="resume",m="back",r="retry"})[key])
     elseif key=="escape" then back()
     elseif s.state=="lab" then s.lab:key(key)
     elseif s.state=="settings" then
-        action(({a="adaptive",v="volume",e="effects",s="shake"})[key])
-    elseif key=="return" or key=="r" then action("retry") end
+        action(({a="adaptive",v="volume",e="effects",s="shake",d="director",x="sfx"})[key])
+    elseif (s.state=="won" or s.state=="lost") and (key=="return" or key=="r") then action("retry") end
 end
 
 function love.focus(focused)
-    if not focused and s.state=="music" then action("pause") end
+    if not focused and (s.state=="music" or s.state=="countdown") then action("pause") end
 end
 
 function love.mousepressed(x,y,button)
-    if button==1 and s.state~="music" and s.state~="lab" then action(Menu.hit(s,x,y)) end
+    if button~=1 then return end
+    if s.state=="tutorial" then action("continue")
+    elseif s.state=="menu" or s.state=="settings" or s.state=="paused" or s.state=="won" or s.state=="lost" then
+        action(Menu.hit(s,Screen.point(x,y)))
+    end
 end
 
 function love.update(dt)
+    if s.last~=s.state then s.last,s.fade=s.state,0.16 end
+    s.fade=math.max(0,s.fade-dt)
+    if s.state=="loading" then attempt(poll);return end
     if s.state=="lab" then s.lab:update(dt); return end
-    if s.state~="music" then return end
+    if s.state=="dying" then
+        s.death=s.death+dt
+        if s.death>=0.48 then s.state="lost" end
+        return
+    end
     local source=s.track.source
-    local ended=not source:isPlaying()
+    if s.state=="countdown" then
+        s.countdown=s.countdown-dt
+        if s.countdown<=0 then
+            attempt(function()
+                assert(source:play(),"Audio playback unavailable")
+                s.state="music"
+            end)
+        end
+        return
+    end
+    if s.state~="music" then return end
     local a=s.arena
+    local ended=not source:isPlaying()
+    if ended and a.time+dt+0.15<s.track.duration then
+        back()
+        s.message="Playback interrupted. Select Play to try again."
+        return
+    end
+    local hits,grazes,combo=#a.hits,a.grazes,a.combo
     a:update(ended and s.track.duration or source:tell("seconds"))
+    if #a.hits>hits then FX.play(s,"hit")
+    elseif a.grazes>grazes then FX.play(s,math.floor(a.combo)>math.floor(combo) and "combo" or "graze") end
     if ended or a.player.life<=0 then
         source:stop()
         local won=a.player.life>0
-        s.state=won and "won" or "lost"
+        s.state=won and "won" or (s.effects and "dying" or "lost")
+        s.death=0
         a:finish(won,s.track.duration)
-        s.newBest=a.score>s.record
-        if s.newBest then
-            s.records[recordKey()]=a.score
-            refresh()
-            if not love.filesystem.write("scores.json",json.encode(s.records)) then
-                s.message="Could not save your score."
-            end
-        end
+        Profile.finish(s,won)
+        FX.play(s,won and "won" or "lost")
     end
 end
 
-function love.draw()
+local function render()
     if s.state=="menu" or s.state=="settings" then Menu.draw(s)
+    elseif s.state=="loading" or s.state=="tutorial" then Menu.prompt(s)
     elseif s.state=="lab" then s.lab:draw()
     else
         View.draw(s)
-        if s.state~="music" then Menu.overlay(s) end
+        if s.state=="countdown" then Menu.label(74,tostring(math.ceil(s.countdown)),0,235,nil,1280)
+        elseif s.state=="paused" or s.state=="won" or s.state=="lost" then Menu.overlay(s) end
+    end
+    if s.effects and (s.state=="menu" or s.state=="settings") and (s.fade or 0)>0 then
+        love.graphics.setColor(0,0,0,s.fade*3)
+        love.graphics.rectangle("fill",0,0,1280,720)
     end
 end
+function love.draw() Screen.draw(render) end

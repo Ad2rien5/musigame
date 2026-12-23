@@ -83,7 +83,7 @@ local patterns={burst=true,ring=true,spiral=true,laser=true,crossfire=true,rain=
 local function analyze(sound,progress)
     local w,peak=features(sound,progress)
     local bpm,beats=rhythm(w,peak)
-    local events,last,prev,older={},-10
+    local events,last,prev={},-10
     local nextBeat=1
     for _,f in ipairs(w) do
         local attack=beats[nextBeat]==f.time
@@ -91,14 +91,31 @@ local function analyze(sound,progress)
         local level,gap=f.rms/peak,f.time-last
         if level>0.05 and gap>=1.499 and (attack or gap>=4) then
             local options=choices(f,level,attack,bpm)
-            local pick=options[1]
-            if prev==pick then pick=options[2] end
-            if pick==older and prev==options[2] then pick=options[3] end
+            -- Rotate musically compatible alternatives when a section repeats.
+            if bpm then
+                options[#options+1]="alignment"
+                options[#options+1]="wall"
+            end
+            if level>0.65 then
+                options[#options+1]="spiral"
+                options[#options+1]="crossfire"
+            end
+            local pick,best=nil,-math.huge
+            for index,kind in ipairs(options) do
+                local score=-index
+                for back=1,6 do
+                    local prior=events[#events-back+1]
+                    if prior and (prior.pattern=="ai" and prior.type or prior.pattern)==kind then
+                        score=score-(8-back)
+                    end
+                end
+                if kind~=prev and score>best then pick,best=kind,score end
+            end
             local pattern=patterns[pick] and pick or "ai"
             events[#events+1]={time=f.time,type=pattern=="ai" and pick or "straight",
                 pattern=pattern,intensity=level,duration=3.2,
                 parameters={bullet_count=6+math.floor(18*level),speed=105+140*level}}
-            older,prev,last=prev,pick,f.time
+            prev,last=pick,f.time
         end
     end
     assert(#events>0,"No audible events")

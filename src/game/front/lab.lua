@@ -2,6 +2,8 @@ local Manager=require("entities.enemy_manager").EnemyManager
 local Player=require("entities.player_file").Player
 local label=require("front.menu").label
 local View=require("front.arena_view")
+local Director=require("ai.director")
+local Boss=require("ai.boss")
 local Lab={}
 Lab.__index=Lab
 local modes={
@@ -21,7 +23,7 @@ local modes={
 
 function Lab.new()
     local self=setmetatable({manager=Manager:new(1280,720),player=Player:new(1280,720),
-        index=1,vx=0,vy=0,count=14,vectors=true,ranges=false,slow=false,frozen=false},Lab)
+        director=Director.new(),clock=0,index=1,vx=0,vy=0,count=14,vectors=true,ranges=false,slow=false,frozen=false},Lab)
     self:populate()
     return self
 end
@@ -42,7 +44,8 @@ end
 
 function Lab:key(k)
     local m=self.manager
-    if k=="v" then self.vectors=not self.vectors
+    if k=="i" then self.inspect=not self.inspect
+    elseif k=="v" then self.vectors=not self.vectors
     elseif k=="b" then self.ranges=not self.ranges
     elseif k=="t" then self.slow=not self.slow
     elseif k=="p" then self.frozen=not self.frozen
@@ -69,12 +72,18 @@ function Lab:update(dt)
     self.vx,self.vy=0,0
     if dt>0 then self.vx,self.vy=(p.x-x)/dt,(p.y-y)/dt end
     self.manager:update_pos(dt,p.x,p.y)
+    self.clock=self.clock+dt
+    self.director:observe(self.clock,p,0,0,0,0,1)
+    if self.clock>=(self.nextDecision or 2) then
+        self.nextDecision=self.clock+2
+        self.director:choose({type="straight",pattern="rain",parameters={bullet_count=14,speed=200}})
+    end
 end
 
 function Lab:draw()
     local g,m=love.graphics,self.manager
     local mode=modes[self.index]
-    g.clear(0.043,0.043,0.102)
+    g.setColor(0.043,0.043,0.102);g.rectangle("fill",0,0,1280,720)
     local mint={0.33,0.96,0.85}
     g.setColor(0.69,0.54,1,0.6)
     if m.movement=="obstacle_avoidance" then
@@ -105,6 +114,17 @@ function Lab:draw()
     label(24,"AI Lab    /    "..m.movement,32,20,mint)
     label(16,mode[2],32,59)
     label(16,string.format("%d agents    /    %d px/s    /    %s",self.count,m.speed,self.frozen and "Paused" or self.slow and "0.25x" or "1x"),750,26,nil,500,"right")
+    label(14,"I    /    Director + boss timeline",922,59,mint,328,"right")
+    if self.inspect then
+        g.setColor(0.06,0.06,0.14,0.95)
+        g.rectangle("fill",240,492,800,144,14)
+        label(16,"Director    /    "..self.director.reason,0,510,mint,1280)
+        label(14,"Move to change the decision. Boss preview loops every 35 seconds.",0,543,nil,1280)
+        local phase=Boss.phase(55+self.clock%35,90)
+        for i,k in ipairs({"intro","spiral","hunt","final","defeated"}) do
+            label(19,k,265+150*(i-1),584,k==phase and mint or {0.52,0.51,0.7},150)
+        end
+    end
     label(16,"Q / E   Behaviour      [ / ]   Count      - / =   Speed      V   Vectors      B   Ranges      T   Slow      P   Freeze      R   Reset      Esc   Menu",0,668,nil,1280)
 end
 

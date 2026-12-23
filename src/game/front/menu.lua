@@ -24,7 +24,7 @@ function Menu.clock(t)
 end
 
 local function button(b,x,y,w,h,focus)
-    local mx,my=love.mouse.getPosition()
+    local mx,my=require("front.screen").point(love.mouse.getPosition())
     local hot=mx>=x and mx<=x+w and my>=y and my<=y+h
     local c=focus and bg or white
     g.setColor(focus and mint or hot and {0.23,0.21,0.39} or {0.105,0.11,0.21})
@@ -38,7 +38,9 @@ local function rows(s)
     if s.state=="settings" then
         local function flag(x) return x and "On" or "Off" end
         return {{"adaptive","Adaptive difficulty",flag(s.adaptive)},{"effects","Visual effects",flag(s.effects)},
-            {"shake","Screen shake",flag(s.shake)},{"volume","Volume",s.volume.."%"},
+            {"shake","Screen shake",flag(s.shake)},{"volume","Music",s.volume.."%"},
+            {"sfx","Sound effects",s.sfx.."%"},{"director","AI Director",flag(s.director)},
+            {"fullscreen","Fullscreen   /   F11",flag(s.fullscreen)},
             {"back","Back","ESC"}}
     elseif s.state=="paused" then
         return {{"resume","Resume","ESC"},{"retry","Restart","R"},{"back","Main menu","M"}}
@@ -53,6 +55,7 @@ end
 local function layout(s)
     if s.state=="paused" then return 445,315,390 end
     if s.state=="won" or s.state=="lost" then return 445,470,390 end
+    if s.state=="settings" then return 88,189,402 end
     return 88,232,402
 end
 
@@ -71,7 +74,7 @@ local function buttons(s)
 end
 
 function Menu.draw(s)
-    g.clear(bg)
+    g.setColor(bg);g.rectangle("fill",0,0,1280,720)
     local t=s.effects and love.timer.getTime() or 0
     local track=s.track
     local levels=track.levels
@@ -83,7 +86,7 @@ function Menu.draw(s)
     end
     for i=1,160 do
         local a=i*math.pi/80
-        local energy=levels[(i+index)%#levels]
+        local energy=levels[(i+index-1)%#levels+1]
         local r=152+24*math.sin(4*a+t)+36*energy
         g.setColor(0.53+0.38*math.cos(a),0.7-0.26*math.cos(a),1)
         g.line(900+r*math.cos(a),279+r*math.sin(a),900+(r+energy*28)*math.cos(a),279+(r+energy*28)*math.sin(a))
@@ -91,7 +94,7 @@ function Menu.draw(s)
     end
     label(14,"R H Y T H M    /    S U R V I V A L",90,70,mint)
     label(74,s.state=="menu" and "Musigame" or "Settings",84,94)
-    label(16,"Stay alive until the last beat.",90,193,dim)
+    if s.state=="menu" then label(16,"Stay alive until the last beat.",90,193,dim) end
     buttons(s)
     label(14,"T R A C K   L E N G T H",755,222,dim,290)
     label(52,Menu.clock(track.duration),755,245,mint,290)
@@ -102,10 +105,16 @@ function Menu.draw(s)
     local _,lines=fonts[24]:getWrap(title,490)
     if #lines>1 then title=lines[1].."..." end
     label(24,title,630,521,white,540)
+    label(14,(track.events.bpm and track.events.bpm.." BPM" or "Free tempo").."     /     "..s.level,640,556,dim,520)
     if s.state=="menu" then
-        label(16,track.id=="orbit" and "D    /    Switch to Neon Transit" or "D    /    Switch to Orbit Shift",690,579,violet,420)
+        local nextTitle=({nova="Orbit Shift",orbit="Neon Transit"})[track.id] or "Nova Protocol"
+        label(16,"D    /    Switch to "..nextTitle,690,585,violet,420)
+        label(16,"WASD or arrows    /    Shift to focus    /    Space to dash    /    Esc to pause",88,622,white)
     end
-    label(16,"WASD or arrows    /    Shift to focus    /    Space to dash    /    Esc to pause",88,622,white)
+    for i,b in ipairs({{"clean","Flawless"},{"rhythm","10 Perfect"},{"master","All levels"}}) do
+        label(14,(s.badges[b[1]] and "+ " or "- ")..b[2],680+(i-1)*150,621,s.badges[b[1]] and mint or dim,150)
+    end
+    if s.legacy then label(14,"Legacy best   "..s.legacy,750,492,dim,300) end
     label(14,s.message or "Drop MP3, WAV or OGG here. Drop a JSON chart after selecting a track.",88,658,dim)
 end
 
@@ -122,13 +131,37 @@ function Menu.overlay(s)
         label(16,(s.newBest and "NEW RECORD    /    " or "BEST    /    ")..s.record,0,274,mint,1280)
         if s.message then label(14,s.message,0,309,pink,1280) end
         local stats={{"PROGRESS",math.floor(100*a.time/s.track.duration).."%"},
-            {"GRAZE",a.grazes},{"MAX COMBO",string.format("%.1fx",a.best)},{"HITS",#a.hits}}
+            {"PERFECT",a.perfect},{"GRAZE",a.grazes},{"MAX COMBO",string.format("%.1fx",a.best)},{"HITS",#a.hits}}
         for i,v in ipairs(stats) do
-            local x=230+(i-1)*205
+            local x=140+(i-1)*200
             label(14,v[1],x,350,dim,205)
             label(24,tostring(v[2]),x,377,white,205)
         end
+        g.setColor(0.2,0.2,0.35)
+        g.rectangle("fill",235,436,810,4)
+        g.setColor(mint)
+        g.rectangle("fill",235,436,810*a.time/s.track.duration,4)
+        g.setColor(pink)
+        for _,t in ipairs(a.hits) do g.circle("fill",235+810*t/s.track.duration,438,6) end
     end
     buttons(s)
+end
+
+function Menu.prompt(s)
+    g.setColor(bg);g.rectangle("fill",0,0,1280,720)
+    if s.state=="loading" then
+        label(36,"Analyzing track",0,298,mint,1280)
+        g.setColor(dim);g.rectangle("line",390,375,500,8)
+        g.setColor(mint);g.rectangle("fill",390,375,500*s.job.progress,8)
+        label(16,"Esc to cancel",0,416,dim,1280)
+        return
+    end
+    label(14,"F I R S T   F L I G H T",0,148,mint,1280)
+    label(52,"Ride the beat",0,196,white,1280)
+    label(19,"Move with WASD or arrows. Hold Shift to slow down.",0,308,dim,1280)
+    label(19,"Protect the bright core. Slip past pink shots to build combo.",0,350,white,1280)
+    label(19,"Dash with Space on the beat for +250 and a faster recharge.",0,392,mint,1280)
+    label(16,"Amber means incoming. Mint marks openings.",0,444,dim,1280)
+    label(19,"Enter to start    /    Esc to skip",0,536,violet,1280)
 end
 return Menu

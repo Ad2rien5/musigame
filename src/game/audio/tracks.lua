@@ -18,13 +18,30 @@ local function envelope(sound)
     return levels
 end
 
-function Tracks.demo(short)
-    local id = short and "demo" or "orbit"
-    local sound = love.sound.newSoundData("assets/"..id..".ogg")
-    local source = love.audio.newSource(sound,"static")
-    return {name=short and "Neon Transit" or "Orbit Shift",id=id,source=source,
-        levels=envelope(sound),duration=source:getDuration(),
-        events=Events.new(assert(love.filesystem.read("assets/"..id..".json")),source:getDuration())}
+local json=require("vendor.json")
+local function digest(bytes)
+    return love.data.encode("string","hex",love.data.hash("sha256",bytes))
+end
+
+local function build(name,sound,bytes,chart)
+    local duration=sound:getDuration()
+    return {name=name,levels=envelope(sound),duration=duration,
+        source=love.audio.newSource(sound,"static"),events=Events.new(chart,duration),
+        audioId=digest(bytes),chartId=digest(chart)}
+end
+
+function Tracks.demo(id)
+    id=id or "nova"
+    local file="assets/"..id
+    local bytes=assert(love.filesystem.read(file..".ogg"))
+    local sound=love.sound.newSoundData(love.filesystem.newFileData(bytes,id..".ogg"))
+    local names={nova="Nova Protocol",orbit="Orbit Shift",demo="Neon Transit"}
+    local track=build(names[id],sound,bytes,assert(love.filesystem.read(file..".json")))
+    track.id=id
+    track.events.bpm=120
+    track.events.beats={}
+    for i=0,math.floor(track.duration*2) do track.events.beats[i+1]=i/2 end
+    return track
 end
 
 local function read(path)
@@ -35,24 +52,43 @@ local function read(path)
     return bytes
 end
 
-function Tracks.open(path,chart)
+function Tracks.decode(path,progress)
     local name = path:match("[^/\\]+$")
     local ext = name:lower():match("%.(%w+)$")
     assert(ext=="wav" or ext=="mp3" or ext=="ogg","Choose MP3, WAV or OGG")
-    local data = love.filesystem.newFileData(read(path),name)
+    local bytes=read(path)
+    local data = love.filesystem.newFileData(bytes,name)
     local decoder = love.sound.newDecoder(data)
     local duration = decoder:getDuration()
     assert(duration > 0 and duration <= 600,"Choose a track up to 10 minutes")
     assert(duration*decoder:getSampleRate()*decoder:getChannelCount() <= 60000000,
         "Choose a shorter track")
     local sound = love.sound.newSoundData(decoder)
-    local events = Events.new(chart or analyze(sound),sound:getDuration())
-    return {name=name,levels=envelope(sound),duration=sound:getDuration(),
-        source=love.audio.newSource(sound,"static"),events=events}
+    local events,bpm,beats=analyze(sound,progress)
+    if progress then progress(0.9) end
+    local chart=json.encode({events=events,bpm=bpm,beats=beats,director=true})
+    return {name=name,sound=sound,chart=chart,audioId=digest(bytes),levels=envelope(sound)}
+end
+
+function Tracks.ready(result)
+    local sound=result.sound
+    local track={name=result.name,duration=sound:getDuration(),levels=result.levels,
+        audioId=result.audioId,chartId=digest(result.chart),
+        events=Events.new(result.chart,sound:getDuration()),source=love.audio.newSource(sound,"static")}
+    return track
+end
+
+function Tracks.load(path)
+    local channel=love.thread.newChannel()
+    local thread=love.thread.newThread("audio/worker.lua")
+    thread:start(path,channel)
+    return {thread=thread,channel=channel,progress=0}
 end
 
 function Tracks.chart(path,track)
-    track.events = Events.new(read(path),track.source:getDuration())
+    local bytes=read(path)
+    track.events=Events.new(bytes,track.duration)
+    track.chartId=digest(bytes)
 end
 
 -- Only fixed commands are executed. Selected paths are read as data.

@@ -27,8 +27,8 @@ function Boss.events(chart)
     end
     for t=5,13,2 do add(t,"spiral",30,180+t*3,3.8) end
     for t=15,23,4 do
-        add(t,"pursuit",6,185,3.2)
-        add(t+1,"laser",1,200,0.4)
+        add(t,"pursuit",5,160,2.9)
+        add(t+1.5,"laser",1,200,0.4)
     end
     add(25,"burst",28,195,4)
     add(26,"wall",19,270,5)

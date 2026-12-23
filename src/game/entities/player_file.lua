@@ -10,7 +10,8 @@ function Player:new (screen_x_size, screen_y_size)
         y = math.floor(screen_y_size / 2),
 
         speed = 500,
-        radius = 12,
+        radius = 12, hitbox = 6,
+        cooldown = 0, dashTime = 0, facingX = 1, facingY = 0,
         max_life = 100
     }
 
@@ -21,18 +22,33 @@ function Player:new (screen_x_size, screen_y_size)
     return obj
 end
 
-function Player:update (dt)
-    local dx, dy = 0, 0
-    if love.keyboard.isDown("left") then dx = dx - 1 end
-    if love.keyboard.isDown("right") then dx = dx + 1 end
-    if love.keyboard.isDown("up") then dy = dy - 1 end
-    if love.keyboard.isDown("down") then dy = dy + 1 end
+local function direction()
+    local down = love.keyboard.isDown
+    local x = ((down("right") or down("d")) and 1 or 0) - ((down("left") or down("a")) and 1 or 0)
+    local y = ((down("down") or down("s")) and 1 or 0) - ((down("up") or down("w")) and 1 or 0)
+    local length = math.max(1,math.sqrt(x*x+y*y))
+    return x/length,y/length
+end
 
-    local length = math.sqrt(dx * dx + dy * dy)
-    if length > 0 then
-        self.x = self.x + dx / length * self.speed * dt
-        self.y = self.y + dy / length * self.speed * dt
-    end
+function Player:dash()
+    if self.cooldown > 0 then return end
+    local x,y = direction()
+    if x == 0 and y == 0 then x,y = self.facingX,self.facingY end
+    self.dashX,self.dashY = x,y
+    self.cooldown,self.dashTime = 1.5,0.15
+end
+
+function Player:update(dt)
+    local dx,dy = direction()
+    if dx ~= 0 or dy ~= 0 then self.facingX,self.facingY = dx,dy end
+    self.focus = love.keyboard.isDown("lshift") or love.keyboard.isDown("rshift")
+    local burst = math.min(self.dashTime,dt)
+    self.dashing = burst > 0
+    self.dashTime = self.dashTime-burst
+    self.cooldown = math.max(0,self.cooldown-dt)
+    local walk = (dt-burst)*self.speed*(self.focus and 0.45 or 1)
+    self.x = self.x + dx*walk + (self.dashX or 0)*1000*burst
+    self.y = self.y + dy*walk + (self.dashY or 0)*1000*burst
 
     self.y = math.max(self.radius, self.y)
     self.y = math.min(self.screen_y - self.radius, self.y)

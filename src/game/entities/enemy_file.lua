@@ -51,8 +51,12 @@ function Enemy:update_pos (dt, vx, vy)
         self.vy = self.vy * ratio
     end
 
-    self.x = (self.x + self.vx * dt) % self.screen_x
-    self.y = (self.y + self.vy * dt) % self.screen_y
+    self.x = self.x + self.vx * dt
+    self.y = self.y + self.vy * dt
+    if not self.noWrap then
+        self.x = self.x % self.screen_x
+        self.y = self.y % self.screen_y
+    end
 
     return self.x, self.y
 end

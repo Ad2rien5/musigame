@@ -85,10 +85,12 @@ function EnemyManager:update_pos (dt, player_x, player_y)
 
     -- Calculate every velocity before moving anyone so group behaviours all
     -- read the same world state. AI functions must not mutate this context.
-    local velocities = {}
+    local velocities = self.velocities or {}
+    self.velocities = velocities
     for i = 1, #self.enemys do
         local vx, vy = move(self.enemys[i], context)
-        velocities[i] = {vx = vx, vy = vy}
+        velocities[i] = velocities[i] or {}
+        velocities[i].vx, velocities[i].vy = vx, vy
     end
 
     for i = 1, #self.enemys do

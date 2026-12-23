@@ -1,5 +1,7 @@
 local json = require("vendor.json")
 local ai = require("ai.move_table")
+local patterns = {ai=true,burst=true,spiral=true,laser=true,rain=true,
+    wall=true,crossfire=true,ring=true}
 local Events = {}
 Events.__index = Events
 
@@ -18,6 +20,10 @@ function Events.new(list,duration)
         assert(within(event.intensity,0,1), "Invalid intensity")
         assert(p and within(p.bullet_count,1,64) and p.bullet_count%1 == 0
             and within(p.speed,1,600), "Invalid wave parameters")
+        assert(event.pattern == nil or patterns[event.pattern], "Invalid pattern")
+        assert(within(event.duration or 4,0.1,30), "Invalid duration")
+        assert(within(event.warning or 0.6,0,5), "Invalid warning")
+        assert(within(event.direction or 0,-100,100), "Invalid direction")
         last = event.time
     end
     return setmetatable({list=list,index=1},Events)

@@ -1,150 +1,153 @@
-local Player = require("entities.player_file").Player
-local Manager = require("entities.enemy_manager").EnemyManager
-local GameOver = require("front.game_over")
-local HealthBar = require("front.health_bar")
-local Menu = require("front.menu")
-local Tracks = require("audio.tracks")
-local Events = require("audio.events")
+local Tracks=require("audio.tracks")
+local Menu=require("front.menu")
+local View=require("front.arena_view")
+local Lab=require("front.lab")
+local Arena=require("arena")
+local json=require("vendor.json")
+local s={state="menu",level="Normal",effects=true,shake=true,adaptive=true,volume=70,records={}}
 
-local state, track, message = "menu"
-local player, manager, invu, spawn, despawn, position, pulse
-local keys = {["1"]="straight",["2"]="seek",["3"]="flee",["4"]="arrive"}
+local function recordKey()
+    return s.track.name.."|"..tostring(s.track.duration).."|"..s.level
+end
+
+local function refresh()
+    s.record=s.records[recordKey()] or 0
+end
 
 function love.load()
     love.window.setMode(1280,720)
     love.window.setTitle("Musigame")
+    love.filesystem.setIdentity("musigame")
     Menu.load()
+    local ok,data=pcall(json.decode,love.filesystem.read("scores.json") or "{}")
+    if ok and type(data)=="table" then
+        for key,value in pairs(data) do
+            if type(key)=="string" and type(value)=="number" then s.records[key]=value end
+        end
+    end
+    s.track=Tracks.demo()
+    refresh()
 end
 
-local function reset()
-    player = Player:new(1280,720)
-    manager = Manager:new(1280,720)
-    manager.player_size = player.radius
-    GameOver.hide()
-    invu,spawn,despawn,position,pulse = 4,0,0,0,0
-end
-
-local function start()
-    track = track or Tracks.demo()
-    reset()
-    track.events.index = 1
-    track.source:stop()
-    track.source:seek(0)
-    assert(track.source:play(),"Audio playback unavailable")
-    state = "music"
+local function back()
+    s.track.source:stop()
+    s.state,s.message,s.arena,s.lab="menu",nil,nil,nil
 end
 
 local function attempt(action)
-    message = nil
-    local ok,err = pcall(action)
+    s.message=nil
+    local ok,err=pcall(action)
     if not ok then
-        state = "menu"
-        message = "Could not load. "..tostring(err):gsub("^.-:%d+: ",""):sub(1,105)
+        back()
+        s.message="Could not load. "..tostring(err):gsub("^.-:%d+: ",""):sub(1,105)
     end
+end
+
+local function start()
+    s.message=nil
+    s.arena=Arena.new(s.track.events,s.level,s.adaptive)
+    local source=s.track.source
+    source:stop()
+    source:setVolume(s.volume/100)
+    source:seek(0)
+    assert(source:play(),"Audio playback unavailable")
+    s.state="music"
 end
 
 local function selectFile(path)
     if not path or path=="" then return end
     if path:lower():match("%.json$") then
-        track = track or Tracks.demo()
-        Tracks.chart(path,track)
-        message = "Custom chart loaded"
+        Tracks.chart(path,s.track)
+        s.message="Custom chart loaded"
     else
-        track = Tracks.open(path)
-        message = "Audio analyzed. Drop a JSON chart to override."
+        s.track=Tracks.open(path)
+        s.message="Audio analyzed. Drop a JSON chart to override."
     end
+    refresh()
 end
 
 function love.filedropped(file)
-    if state=="menu" then attempt(function() selectFile(file:getFilename()) end) end
+    if s.state=="menu" then attempt(function() selectFile(file:getFilename()) end) end
 end
 
 local function action(name)
-    if name=="play" then attempt(start)
+    if name=="play" or name=="retry" then attempt(start)
     elseif name=="choose" then attempt(function() selectFile(Tracks.choose()) end)
-    elseif name=="practice" then
-        reset()
-        manager:add()
-        state = "practice"
+    elseif name=="lab" then s.lab=Lab.new();s.state="lab"
     elseif name=="quit" then love.event.quit()
-    elseif name=="demo" then track,message = nil,nil end
+    elseif name=="demo" then attempt(function() s.track=Tracks.demo(s.track.id=="orbit");refresh() end)
+    elseif name=="difficulty" then
+        s.level=({Normal="Hard",Hard="Easy",Easy="Normal"})[s.level]
+        refresh()
+    elseif name=="settings" then s.state="settings"
+    elseif name=="adaptive" or name=="effects" or name=="shake" then s[name]=not s[name]
+    elseif name=="volume" then s.volume=(s.volume+10)%110
+    elseif name=="back" then back()
+    elseif name=="pause" then s.track.source:pause();s.state="paused"
+    elseif name=="resume" then
+        attempt(function()
+            assert(s.track.source:play(),"Audio playback unavailable")
+            s.state="music"
+        end)
+    end
 end
 
-function love.keypressed(key)
-    if key=="escape" then
-        if track then track.source:stop() end
-        state,message = "menu",nil
-        GameOver.hide()
-    elseif state=="menu" then
-        action(({["return"]="play",p="practice",q="quit",o="choose",d="demo"})[key])
-    elseif state=="practice" and not GameOver.active and keys[key] then
-        manager.movement = keys[key]
-    elseif (state=="won" or state=="lost") and key=="return" then
-        attempt(start)
+function love.keypressed(key,_,repeated)
+    if repeated and s.state~="lab" then return end
+    if key=="f1" then
+        if s.state=="lab" then s.lab:key("v") else s.debug=not s.debug end
+        return
     end
+    if s.state=="menu" then
+        action(({["return"]="play",p="lab",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
+    elseif s.state=="music" then
+        if key=="escape" then action("pause")
+        elseif key=="space" then s.arena.player:dash() end
+    elseif s.state=="paused" then
+        action(({escape="resume",["return"]="resume",m="back",r="retry"})[key])
+    elseif key=="escape" then back()
+    elseif s.state=="lab" then s.lab:key(key)
+    elseif s.state=="settings" then
+        action(({a="adaptive",v="volume",e="effects",s="shake"})[key])
+    elseif key=="return" or key=="r" then action("retry") end
+end
+
+function love.focus(focused)
+    if not focused and s.state=="music" then action("pause") end
 end
 
 function love.mousepressed(x,y,button)
-    if state=="menu" and button==1 then action(Menu.hit(x,y))
-    elseif state=="practice" then GameOver.mousepressed(x,y,button) end
-end
-
-local function wave(event)
-    Events.wave(manager,event,player)
-    pulse = event.intensity
+    if button==1 and s.state~="music" and s.state~="lab" then action(Menu.hit(s,x,y)) end
 end
 
 function love.update(dt)
-    if GameOver.active or (state~="music" and state~="practice") then return end
-    if state=="music" then
-        pulse = math.max(0,pulse-dt*1.6)
-        position = track.source:tell("seconds")
-        if not track.source:isPlaying() then
-            position = track.source:getDuration()
-            track.events:advance(position,wave)
-            state = "won"
-            return
-        end
-        track.events:advance(position,wave)
-    else
-        spawn,despawn = spawn+dt,despawn+dt
-        if spawn>3 then manager:add(); spawn=0 end
-        if despawn>5 then manager:del(); despawn=0 end
-    end
-    invu = invu+dt
-    player:update(dt)
-    if manager:update_pos(dt,player.x,player.y) and invu>=3 then
-        invu = 0
-        local damage = state=="music" and 20 or manager.size
-        if player:hit(damage) then
-            if state=="music" then
-                track.source:stop()
-                state = "lost"
-            else GameOver.show() end
+    if s.state=="lab" then s.lab:update(dt); return end
+    if s.state~="music" then return end
+    local source=s.track.source
+    local ended=not source:isPlaying()
+    local a=s.arena
+    a:update(ended and s.track.duration or source:tell("seconds"))
+    if ended or a.player.life<=0 then
+        source:stop()
+        local won=a.player.life>0
+        s.state=won and "won" or "lost"
+        a:finish(won,s.track.duration)
+        s.newBest=a.score>s.record
+        if s.newBest then
+            s.records[recordKey()]=a.score
+            refresh()
+            if not love.filesystem.write("scores.json",json.encode(s.records)) then
+                s.message="Could not save your score."
+            end
         end
     end
 end
 
 function love.draw()
-    if state=="menu" then Menu.draw(track,message); return end
-    local g = love.graphics
-    g.clear(0.035+pulse*0.08,0.043,0.095+pulse*0.13)
-    manager:draw()
-    if invu<3 then g.setColor(0.3,0.6,1) else g.setColor(1,0.25,0.36) end
-    g.circle("fill",player.x,player.y,player.radius)
-    g.setColor(1,1,1)
-    g.circle("line",player.x,player.y,player.radius+2)
-    HealthBar.draw(player.life,player.max_life)
-    local hint = "1 Straight  2 Seek  3 Flee  4 Arrive"
-    if state~="practice" then
-        local duration = track.source:getDuration()
-        hint = string.format("%.1f / %.1f s",position,duration)
-        g.setColor(0.37,0.97,0.79)
-        g.rectangle("fill",0,715,1280*position/duration,5)
+    if s.state=="menu" or s.state=="settings" then Menu.draw(s)
+    elseif s.state=="lab" then s.lab:draw()
+    else
+        View.draw(s)
+        if s.state~="music" then Menu.overlay(s) end
     end
-    g.setColor(1,1,1)
-    g.print("Movement: "..manager.movement.." | "..hint,16,64)
-    g.print("ESC   /   Menu",1150,18)
-    if state=="lost" or state=="won" then Menu.result(state=="won")
-    elseif GameOver.active then GameOver.draw() end
 end

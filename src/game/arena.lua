@@ -72,7 +72,7 @@ function Arena:activate(g)
     m.player_size,m.movement = p.hitbox,e.type=="bass_explosion" and "explode" or e.type
     m:update_status(g.speed,7)
     if g.pattern=="laser" then
-        if math.abs((g.vertical and p.x or p.y)-g.line)<42 and g.start==g.warn then return end
+        if g.start==g.warn then g.line=g.line+((g.line>320) and -150 or 150) end
         g.stop=math.min(g.stop,g.start+0.4)
     else
         for i=1,count do
@@ -92,6 +92,11 @@ local function advanceGroup(g,dt,p,time)
         local e=m.enemys[i]
         if g.pattern~="ai" then
             local age=time-g.start-(e.delay or 0)
+            -- A delayed spiral shot may have become unsafe since its warning.
+            if e.delay and e.delay>0 and age>=0 and not e.launched then
+                e.launched=true
+                if (e.x-p.x)^2+(e.y-p.y)^2 < 75^2 then e.cancelled=true end
+            end
             if g.pattern=="ring" then
                 local r=26+260*(1-math.cos(age*g.speed/130))/2
                 local a=e.angle+age*0.42
@@ -101,7 +106,7 @@ local function advanceGroup(g,dt,p,time)
                 e.x,e.y=e.x+e.vx*step,e.y+e.vy*step
             end
         end
-        if e.x < -8 or e.x > 1288 or e.y > 728 or
+        if e.cancelled or e.x < -8 or e.x > 1288 or e.y > 728 or
             (e.y < -8 and g.pattern~="rain") then table.remove(m.enemys,i) end
     end
 end
@@ -190,7 +195,7 @@ function Arena:update(seconds)
 end
 
 function Arena:finish(won,duration)
-    self.score=math.floor(self.score+(won and self.player.life*10 or 0))
+    self.score=math.floor(self.score+(won and self.player.life*10 or 0)+0.5)
     local ratio=self.time/duration
     self.rank=won and (#self.hits==0 and "S" or #self.hits<=2 and "A" or "B")
         or (ratio>=0.5 and "C" or "D")

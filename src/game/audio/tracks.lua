@@ -2,10 +2,29 @@ local Events = require("audio.events")
 local analyze = require("audio.analyze")
 local Tracks = {}
 
-function Tracks.demo()
-    local source = love.audio.newSource("assets/demo.ogg","static")
-    return {name="Neon Transit",source=source,
-        events=Events.new(assert(love.filesystem.read("assets/demo.json")),source:getDuration())}
+local function envelope(sound)
+    local samples,rate = sound:getSampleCount(),sound:getSampleRate()
+    local step = math.floor(rate/25)
+    local levels,peak = {},0.001
+    for start=0,samples-1,step do
+        local sum,n = 0,0
+        for i=start,math.min(start+step-1,samples-1),40 do
+            sum,n = sum+sound:getSample(i,1)^2,n+1
+        end
+        levels[#levels+1] = math.sqrt(sum/n)
+        peak = math.max(peak,levels[#levels])
+    end
+    for i,v in ipairs(levels) do levels[i] = v/peak end
+    return levels
+end
+
+function Tracks.demo(short)
+    local id = short and "demo" or "orbit"
+    local sound = love.sound.newSoundData("assets/"..id..".ogg")
+    local source = love.audio.newSource(sound,"static")
+    return {name=short and "Neon Transit" or "Orbit Shift",id=id,source=source,
+        levels=envelope(sound),duration=source:getDuration(),
+        events=Events.new(assert(love.filesystem.read("assets/"..id..".json")),source:getDuration())}
 end
 
 local function read(path)
@@ -28,7 +47,8 @@ function Tracks.open(path,chart)
         "Choose a shorter track")
     local sound = love.sound.newSoundData(decoder)
     local events = Events.new(chart or analyze(sound),sound:getDuration())
-    return {name=name,source=love.audio.newSource(sound,"static"),events=events}
+    return {name=name,levels=envelope(sound),duration=sound:getDuration(),
+        source=love.audio.newSource(sound,"static"),events=events}
 end
 
 function Tracks.chart(path,track)

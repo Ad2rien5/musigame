@@ -1,0 +1,111 @@
+local Manager=require("entities.enemy_manager").EnemyManager
+local Player=require("entities.player_file").Player
+local label=require("front.menu").label
+local View=require("front.arena_view")
+local Lab={}
+Lab.__index=Lab
+local modes={
+    {"straight","Constant diagonal velocity."},
+    {"seek","Steer toward the player at full speed."},
+    {"flee","Move away from the player."},
+    {"arrive","Slow down within 160 pixels of the target.",160},
+    {"wander","Follow a gradually changing heading."},
+    {"pursuit","Intercept the predicted player position."},
+    {"evade","Avoid a nearby enemy's predicted path.",150},
+    {"obstacle_avoidance","Steer around the marked circles toward the player."},
+    {"separation","Keep neighbours at a distance.",100},
+    {"alignment","Match the heading of nearby enemies.",250},
+    {"cohesion","Approach the local group centre.",250},
+    {"explode","Move radially away from a shared origin."}
+}
+
+function Lab.new()
+    local self=setmetatable({manager=Manager:new(1280,720),player=Player:new(1280,720),
+        index=1,vx=0,vy=0,count=14,vectors=true,ranges=false,slow=false,frozen=false},Lab)
+    self:populate()
+    return self
+end
+
+function Lab:populate()
+    local m=self.manager
+    m.enemys={}
+    m.movement=modes[self.index][1]
+    m.last_x=nil
+    for i=1,self.count do
+        local e=m:add()
+        local a=i*math.pi*2/self.count
+        local r=m.movement=="explode" and 30 or 200
+        e.x,e.y=640+r*math.cos(a),380+r*math.sin(a)
+        e.burst_angle=a
+    end
+end
+
+function Lab:key(k)
+    local m=self.manager
+    if k=="v" then self.vectors=not self.vectors
+    elseif k=="b" then self.ranges=not self.ranges
+    elseif k=="t" then self.slow=not self.slow
+    elseif k=="p" then self.frozen=not self.frozen
+    elseif k=="-" or k=="=" then m:update_status(math.max(25,math.min(600,m.speed+(k=="-" and -25 or 25))))
+    elseif k=="[" or k=="]" then
+        self.count=math.min(150,math.max(1,self.count+(k=="[" and -1 or 1)))
+        self:populate()
+    elseif k=="tab" or k=="q" or k=="e" then
+        self.index=(self.index-1+(k=="q" and -1 or 1))%#modes+1
+        self:populate()
+    elseif tonumber(k) and tonumber(k)>0 then
+        self.index=tonumber(k)
+        self:populate()
+    elseif k=="r" then self:populate()
+    elseif k=="space" and not self.frozen then self.player:dash() end
+end
+
+function Lab:update(dt)
+    if self.frozen then return end
+    dt=dt*(self.slow and 0.25 or 1)
+    local p=self.player
+    local x,y=p.x,p.y
+    p:update(dt)
+    self.vx,self.vy=0,0
+    if dt>0 then self.vx,self.vy=(p.x-x)/dt,(p.y-y)/dt end
+    self.manager:update_pos(dt,p.x,p.y)
+end
+
+function Lab:draw()
+    local g,m=love.graphics,self.manager
+    local mode=modes[self.index]
+    g.clear(0.043,0.043,0.102)
+    local mint={0.33,0.96,0.85}
+    g.setColor(0.69,0.54,1,0.6)
+    if m.movement=="obstacle_avoidance" then
+        for _,o in ipairs(m.obstacles) do g.circle("line",o.x,o.y,o.radius) end
+    end
+    if self.ranges and mode[3] and self.index==4 then g.circle("line",self.player.x,self.player.y,160) end
+    for _,e in ipairs(m.enemys) do
+        if self.ranges and mode[3] and self.index~=4 then
+            g.setColor(0.69,0.54,1,0.22)
+            g.circle("line",e.x,e.y,mode[3])
+        end
+        if self.vectors then
+            g.setColor(1,0.72,0.3)
+            local x,y=e.x+e.vx*0.19,e.y+e.vy*0.19
+            g.line(e.x,e.y,x,y)
+            g.circle("fill",x,y,3)
+            if m.movement=="pursuit" then
+                local dx,dy=self.player.x-e.x,self.player.y-e.y
+                local lead=math.min(0.45,math.sqrt(dx*dx+dy*dy)/m.speed)
+                g.setColor(mint)
+                g.circle("line",self.player.x+self.vx*lead,self.player.y+self.vy*lead,5)
+            end
+        end
+        g.setColor(1,0.29,0.49)
+        g.circle("fill",e.x,e.y,7)
+    end
+    View.player(self.player,0)
+    label(24,"AI Lab    /    "..m.movement,32,20,mint)
+    label(16,mode[2],32,59)
+    label(16,string.format("%d agents    /    %d px/s    /    %s",self.count,m.speed,self.frozen and "Paused" or self.slow and "0.25x" or "1x"),750,26,nil,500,"right")
+    label(16,"Q / E   Behaviour      [ / ]   Count      - / =   Speed      V   Vectors      B   Ranges      T   Slow      P   Freeze      R   Reset      Esc   Menu",0,668,nil,1280)
+end
+
+return Lab

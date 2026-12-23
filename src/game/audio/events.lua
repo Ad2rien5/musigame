@@ -36,23 +36,4 @@ function Events:advance(seconds,fire)
     end
 end
 
-function Events.wave(manager,event,player)
-    local p = event.parameters
-    manager.enemys = {}
-    manager.movement = event.type == "bass_explosion" and "explode" or event.type
-    manager:update_status(p.speed,8)
-    local x,y = manager.screen_x/2,manager.screen_y/2
-    if (player.x-x)^2+(player.y-y)^2 < 180^2 then x = x/2 end
-    for i=1,p.bullet_count do
-        local enemy = manager:add()
-        local a = 2*math.pi*(i-1)/p.bullet_count
-        enemy.burst_angle = a
-        if manager.movement == "explode" then
-            enemy.x,enemy.y = x+24*math.cos(a),y+24*math.sin(a)
-        elseif (player.x-enemy.x)^2+(player.y-enemy.y)^2 < 110^2 then
-            enemy.x = (enemy.x+manager.screen_x/2)%manager.screen_x
-        end
-    end
-end
-
 return Events

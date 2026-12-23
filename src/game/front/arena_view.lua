@@ -8,12 +8,13 @@ local View={}
 local function background(t,levels,effects,b)
     local idx=math.floor(t*25)
     local v=effects and levels[idx%#levels+1] or 0
-    g.setColor(0.036+0.093*v*v+(effects and b.rising and 0.06 or 0),0.043+0.025*(1-v),0.102+0.09*v)
+    local heat=effects and math.max(0,math.min(1,(b.base-0.65)/0.85)) or 0
+    g.setColor(0.032+0.12*heat+0.04*v,0.045+0.032*(1-heat),0.16-0.086*heat+0.04*v)
     g.rectangle("fill",0,0,1280,720)
     if not effects then return end
     g.setColor(0.45,0.37,0.75,0.12+0.26*b.bands[1])
     if b.pulse>0 then g.circle("line",640,360,122+310*(1-b.pulse)) end
-    g.setColor(0.32,0.28,0.55,0.14+0.30*b.bands[1])
+    g.setColor(0.24+0.7*heat,0.34,0.95-0.65*heat,0.14+0.30*b.bands[1])
     for x=0,1280,64 do g.line(x,0,x,720) end
     for y=0,720,64 do g.line(0,y+t*16%64,1280,y+t*16%64) end
     g.setColor(0.7,0.65,1,0.36)
@@ -211,9 +212,9 @@ function View.draw(s)
     if a.flash and t-a.flash<0.48 then
         if s.effects then
             g.setColor(0.33,1,0.84,1-(t-a.flash)*2)
-            g.circle("line",p.x,p.y,25+135*(t-a.flash))
+            g.circle("line",a.wave.x,a.wave.y,a.wave.radius*math.min(1,(t-a.flash)/0.22))
         end
-        label(16,"PERFECT  +"..a.flashBonus,math.max(0,math.min(1080,p.x-100)),math.max(84,p.y-55),mint,200)
+        label(16,(a.wave.plus and "PERFECT+  +" or "PERFECT  +")..a.flashBonus,math.max(0,math.min(1080,p.x-100)),math.max(84,p.y-55),mint,200)
     end
     g.pop()
     g.setColor(0.14,0.15,0.26)
@@ -241,6 +242,11 @@ function View.draw(s)
     label(14,Menu.clock(t).."    /    "..Menu.clock(s.track.duration),400,41,dim,480)
     label(24,string.format("%07d",math.floor(a.score)),970,14,nil,255,"right")
     label(14,string.format("%.1fx COMBO   /   %d GRAZE",a.combo,a.grazes),900,47,purple,325,"right")
+    local section=b.section:upper()
+    if b.dropSoon then section="DROP IN "..math.ceil(b.untilNext*math.max(60,b.bpm)/60)
+    elseif b.nextSection then section=section.."  >  "..b.nextSection:upper() end
+    label(14,section,54,677,b.dropSoon and amber or mint)
+    label(14,"STREAK   "..a.streak,986,677,mint,238,"right")
     if s.debug then label(14,string.format("%s    %d FPS    density %.2f",a.mode,love.timer.getFPS(),a.scale),54,76,mint) end
     if s.debug and a.director then
         local d=a.director

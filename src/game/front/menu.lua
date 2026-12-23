@@ -66,6 +66,7 @@ function Menu.hit(s,mx,my)
         if mx>=x and mx<=x+w and my>=top and my<=top+48 then return b[1] end
     end
     if s.state=="menu" and mx>=780 and mx<=1020 and my>=345 and my<=390 then return "preview" end
+    if s.state=="menu" and mx>=88 and mx<=490 and my>=576 and my<=614 then return "library" end
     if s.state=="menu" and mx>=690 and mx<=1110 and my>=568 and my<=612 then return "demo" end
 end
 
@@ -103,6 +104,7 @@ function Menu.draw(s)
     g.setColor(0.33,0.96,0.85,0.15+power*0.4)
     g.circle("line",900,279,107+power*14)
     if s.state=="menu" then
+        label(16,"B    /    Browse all 8 tracks",90,584,mint)
         label(14,s.preview and "M    /    Stop preview" or "M    /    Preview",780,350,mint,240)
         local pos=s.preview and s.track.source:tell("seconds")/track.duration or 0
         for i=0,119 do
@@ -116,10 +118,9 @@ function Menu.draw(s)
     local _,lines=fonts[24]:getWrap(title,490)
     if #lines>1 then title=lines[1].."..." end
     label(24,title,630,521,white,540)
-    label(14,(track.events.snapBoss and "Accelerando" or track.events.bpm and track.events.bpm.." BPM" or "Free tempo").."     /     "..s.level,640,556,dim,520)
+    label(14,(track.tempo and track.tempo.." BPM" or track.events.bpm and track.events.bpm.." BPM" or "Free tempo").."     /     "..s.level,640,556,dim,520)
     if s.state=="menu" then
-        local nextTitle=({nova="Orbit Shift",orbit="Neon Transit",demo="Mountain King"})[track.id] or "Nova Protocol"
-        label(16,"D    /    Switch to "..nextTitle,690,585,violet,420)
+        label(16,"D    /    Next track",690,585,violet,420)
         label(16,"WASD    /    Shift focus    /    Space dash    /    E Overdrive    /    Esc pause",88,622,white)
     end
     for i,b in ipairs({{"clean","Flawless"},{"rhythm","10 Perfect"},{"master","All levels"}}) do
@@ -127,6 +128,44 @@ function Menu.draw(s)
     end
     if s.legacy then label(14,"Legacy best   "..s.legacy,750,501,dim,300) end
     label(14,s.message or "Drop MP3, WAV or OGG here. Drop a JSON chart after selecting a track.",88,658,dim)
+end
+
+local function cardPosition(i)
+    return 66+(i-1)%2*582,120+math.floor((i-1)/2)*128
+end
+
+function Menu.cardAt(mx,my)
+    for i=1,8 do
+        local x,y=cardPosition(i)
+        if mx>=x and mx<=x+564 and my>=y and my<=y+114 then return i end
+    end
+end
+
+function Menu.library(s)
+    local Profile=require("profile")
+    g.setColor(bg)
+    g.rectangle("fill",0,0,1280,720)
+    label(36,"Track library",66,36)
+    label(16,s.level:upper().."     /     "..(s.preview and "PREVIEW   15s" or "PREVIEW OFF"),710,54,mint,500,"right")
+    for i,entry in ipairs(s.catalog) do
+        local x,y=cardPosition(i)
+        local selected=i==s.cursor
+        local color=selected and mint or violet
+        g.setColor(selected and {0.08,0.19,0.23} or {0.095,0.098,0.18})
+        g.rectangle("fill",x,y,564,114,12)
+        if selected then g.setColor(mint);g.rectangle("line",x,y,564,114,12) end
+        label(19,entry.name,x+20,y+13,white)
+        label(14,Menu.clock(entry.duration),x+430,y+16,color,112,"right")
+        label(14,entry.artist.."   /   "..entry.tempo.." BPM   /   "..entry.level,x+20,y+44,dim)
+        label(14,"BEST   "..Profile.best(s,entry),x+366,y+44,color,176,"right")
+        local pos=selected and s.preview and s.preview:tell("seconds")/entry.duration or -1
+        for j,v in ipairs(entry.wave) do
+            local h=1+v*0.14
+            g.setColor((j-1)/#entry.wave<pos and white or color)
+            g.rectangle("fill",x+22+(j-1)*6,y+85-h,3,2*h,1)
+        end
+    end
+    label(16,"Arrows   Browse      /      M   Preview      /      Enter or click selected card   Choose      /      Esc   Back",0,656,dim,1280)
 end
 
 function Menu.overlay(s)
@@ -144,6 +183,7 @@ function Menu.overlay(s)
         local rate=a.dashes>0 and string.format("%.0f%%",100*a.perfect/a.dashes) or "-"
         local err=a.timed>0 and string.format("%.0f ms",1000*a.errorSum/a.timed) or "-"
         label(16,string.format("Perfect rate   %s      /      Best streak   %d      /      Mean error   %s      /      Early   %d      Late   %d",rate,a.bestStreak,err,a.early,a.late),0,610,mint,1280)
+        label(16,string.format("Perfect+   %d       /       Shots cleared   %d       /       Peak speed   %.2fx",a.perfectPlus,a.cleared,a.peakSpeed),0,642,violet,1280)
         local stats={{"PROGRESS",math.floor(100*a.time/s.track.duration).."%"},
             {"PERFECT",a.perfect},{"GRAZE",a.grazes},{"MAX COMBO",string.format("%.1fx",a.best)},{"HITS",#a.hits}}
         for i,v in ipairs(stats) do
@@ -174,7 +214,7 @@ function Menu.prompt(s)
     label(52,"Ride the beat",0,196,white,1280)
     label(19,"Move with WASD or arrows. Hold Shift to slow down.",0,308,dim,1280)
     label(19,"Protect the bright core. Slip past pink shots to build combo.",0,350,white,1280)
-    label(19,"Dash with Space on the beat for +250 and a faster recharge.",0,392,mint,1280)
+    label(19,"Space on beat clears nearby shots. Within 60 ms, Perfect+ clears a wider area.",0,392,mint,1280)
     label(16,"Shots surge on the beat. Follow the mint openings through gates.",0,440,dim,1280)
     label(16,"Charge with grazes and Perfect Dashes. Press E at 100% for slow shots and double points.",0,476,mint,1280)
     label(19,"Enter to start    /    Esc to skip",0,536,violet,1280)
@@ -182,10 +222,14 @@ end
 function Menu.credits()
     g.setColor(bg)
     g.rectangle("fill",0,0,1280,720)
-    label(52,"Rhythm Overdrive",0,148,mint,1280)
-    label(24,"Edvard Grieg   /   In the Hall of the Mountain King",0,266,white,1280)
-    label(19,"Czech National Symphony Orchestra   /   Musopen   /   Public domain",0,316,dim,1280)
-    label(19,"Electronic cues generated with OpenAI Sound",0,380,violet,1280)
+    label(52,"Rhythm Rush",0,86,mint,1280)
+    label(19,"Grieg   /   Mountain King   /   Czech National Symphony Orchestra, Musopen",0,194,white,1280)
+    label(19,"Mozart   /   Turkish March   /   Romuald Greiss",0,232,white,1280)
+    label(19,"Offenbach   /   Can Can   /   Musopen",0,270,white,1280)
+    label(16,"Public domain recordings via Wikimedia Commons",0,307,dim,1280)
+    label(19,"Cipher and The Complex   /   Kevin MacLeod (incompetech.com)",0,356,white,1280)
+    label(16,"Converted to OGG, endings trimmed   /   https://creativecommons.org/licenses/by/4.0/",0,393,dim,1280)
+    label(19,"Electronic cues generated with OpenAI Sound",0,452,violet,1280)
     label(16,"Esc    /    Main menu",0,535,mint,1280)
 end
 return Menu

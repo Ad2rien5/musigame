@@ -28,8 +28,13 @@ function Profile.save(s)
     if not love.filesystem.write("preferences.json",json.encode(prefs)) then s.message="Settings not saved" end
 end
 
-local function key(s)
-    return table.concat({s.track.audioId,s.track.chartId,s.level},"|")
+local function key(s,track)
+    track=track or s.track
+    return table.concat({track.audioId,track.chartId,s.level},"|")
+end
+
+function Profile.best(s,track)
+    return s.records[key(s,track)] or 0
 end
 
 function Profile.refresh(s)

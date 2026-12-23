@@ -7,7 +7,19 @@ local Lab=require("front.lab")
 local Arena=require("arena")
 local Profile=require("profile")
 local s={state="menu"}
-local nextDemo={nova="orbit",orbit="demo",demo="king",king="nova"}
+local function stopPreview()
+    if s.preview then s.preview:stop() end
+    s.preview=nil
+end
+
+local function preview(entry)
+    stopPreview()
+    local source=entry and love.audio.newSource("assets/"..entry.id..".ogg","stream") or s.track.source
+    local start=entry and entry.preview or s.track.preview or s.track.duration*0.3
+    source:setVolume(s.volume/150)
+    source:seek(start)
+    if source:play() then s.preview,s.previewEnd=source,start+15 end
+end
 
 function love.load()
     love.filesystem.setIdentity("musigame")
@@ -22,7 +34,7 @@ function love.load()
 end
 
 local function back()
-    s.preview=false
+    stopPreview()
     s.track.source:stop()
     s.state,s.message,s.arena,s.lab="menu",nil,nil,nil
 end
@@ -47,7 +59,7 @@ end
 
 local function selectFile(path)
     if not path or path=="" then return end
-    s.preview=false
+    stopPreview()
     s.track.source:stop()
     if path:lower():match("%.json$") then
         Tracks.chart(path,s.track)
@@ -86,15 +98,16 @@ local function action(name)
     if not name then return end
     FX.play(s,"menu")
     if s.preview and name~="difficulty" then
-        s.track.source:stop()
-        s.preview=false
+        stopPreview()
         if name=="preview" then return end
     end
     if name=="preview" then
-        local source=s.track.source
-        source:setVolume(s.volume/150)
-        source:seek(s.track.id=="king" and 88 or s.track.duration*0.3)
-        s.preview=source:play()
+        attempt(function() preview(s.state=="library" and s.catalog[s.cursor] or nil) end)
+    elseif name=="library" then
+        s.catalog=Tracks.catalog()
+        s.cursor=math.max(1,Tracks.index(s.track.id))
+        s.state="library"
+        attempt(function() preview(s.catalog[s.cursor]) end)
     elseif name=="credits" then s.state="credits"
     elseif name=="play" and not s.taught then s.state="tutorial"
     elseif name=="play" or name=="retry" or name=="continue" then
@@ -103,9 +116,12 @@ local function action(name)
     elseif name=="choose" then attempt(function() selectFile(Tracks.choose()) end)
     elseif name=="lab" then s.lab=Lab.new(s.track,s.volume);s.state="lab"
     elseif name=="quit" then love.event.quit()
-    elseif name=="demo" then
+    elseif name=="demo" or name=="select" then
         attempt(function()
-            s.track=Tracks.demo(nextDemo[s.track.id] or "nova")
+            local entries=Tracks.catalog()
+            local index=name=="select" and s.cursor or Tracks.index(s.track.id)%#entries+1
+            s.track=Tracks.demo(entries[index].id)
+            s.state="menu"
             Profile.refresh(s)
         end)
     elseif name=="difficulty" then
@@ -145,7 +161,13 @@ function love.keypressed(key,_,repeated)
         return
     end
     if s.state=="menu" then
-        action(({["return"]="play",p="lab",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
+        action(({["return"]="play",p="lab",b="library",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
+    elseif s.state=="library" then
+        local move=({left=-1,right=1,up=-2,down=2})[key]
+        if move then
+            s.cursor=(s.cursor-1+move)%#s.catalog+1
+            attempt(function() preview(s.catalog[s.cursor]) end)
+        else action(({escape="back",["return"]="select",m="preview"})[key]) end
     elseif s.state=="tutorial" then
         if key=="return" or key=="space" or key=="escape" then action("continue") end
     elseif s.state=="music" or s.state=="countdown" then
@@ -169,7 +191,14 @@ end
 
 function love.mousepressed(x,y,button)
     if button~=1 then return end
-    if s.state=="tutorial" then action("continue")
+    if s.state=="library" then
+        local index=Menu.cardAt(Screen.point(x,y))
+        if index==s.cursor then action("select")
+        elseif index then
+            s.cursor=index
+            attempt(function() preview(s.catalog[index]) end)
+        end
+    elseif s.state=="tutorial" then action("continue")
     elseif s.state=="menu" or s.state=="settings" or s.state=="paused" or s.state=="won" or s.state=="lost" then
         action(Menu.hit(s,Screen.point(x,y)))
     end
@@ -178,7 +207,8 @@ end
 function love.update(dt)
     if s.last~=s.state then s.last,s.fade=s.state,0.16 end
     s.fade=math.max(0,s.fade-dt)
-    if s.preview and not s.track.source:isPlaying() then s.preview=false end
+    if s.preview and (not s.preview:isPlaying() or s.preview:tell("seconds")>=s.previewEnd) then stopPreview() end
+    if FX.motor then FX.motor(s) end
     if s.state=="loading" then attempt(poll);return end
     if s.state=="lab" then s.lab:update(dt); return end
     if s.state=="dying" then
@@ -226,6 +256,7 @@ end
 
 local function render()
     if s.state=="menu" or s.state=="settings" then Menu.draw(s)
+    elseif s.state=="library" then Menu.library(s)
     elseif s.state=="credits" then Menu.credits()
     elseif s.state=="loading" or s.state=="tutorial" then Menu.prompt(s)
     elseif s.state=="lab" then s.lab:draw()

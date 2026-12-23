@@ -1,4 +1,4 @@
-# Musigame 4.0 · Rhythm Overdrive
+# Musigame 5.0 · Rhythm Rush
 
 Dodge neon waves until the music ends. The bright centre of the mint player
 is its hitbox (6 px). Pink objects and lit laser beams hurt. Amber previews
@@ -13,7 +13,8 @@ Use LÖVE 11.5. From the repository root, run `love src/game` or, on macOS,
 | Input | Action |
 | --- | --- |
 | Enter / Play track | Play the selected track |
-| D | Cycle Mountain King (154 s), Nova Protocol (90 s), Orbit Shift (64 s) and Neon Transit (32 s) |
+| B | Browse eight tracks. Move with arrows or click a card to preview 15 seconds. Enter or click the selected card to choose it |
+| D | Cycle to the next track |
 | M / C in menu | Preview the selected track / view credits |
 | E during play | Activate Overdrive at full charge |
 | M in AI Lab | Toggle Music Lab with live tempo, energy, frequency bands, speed and Director decisions |
@@ -36,16 +37,23 @@ Use LÖVE 11.5. From the repository root, run `love src/game` or, on macOS,
 On first play, Enter, Space or Esc skips the tutorial. A three-second
 countdown precedes each run. Watch the two dots converge near the bottom
 of the arena. Dash within 120 ms of a marked beat for **Perfect Dash**,
-250 extra points and a 0.75 s cooldown. Without detected beats, the
+250 extra points and a 0.75 s cooldown. The shockwave clears active shots within 90 px. Perfect+ (within 60 ms) expands the radius to 150 px. Lasers and delayed shots are immune. Without detected beats, the
 standard dash remains available.
 
 The shrinking circle around the player predicts the next beat. Shots
-accelerate on each beat and ease off between beats. Typical speed targets
-range from 0.55× in quiet breaks to 1.75× on accents. Gates widen on
+follow local tempo and energy. Before energy scaling, 80, 100, 120, 150 and
+180 BPM correspond to 0.65×, 0.85×, 1×, 1.3× and 1.6× speed. A change
+settles to within 5% in 0.8 seconds. Beats add a 20% kick or 35% on accents.
+The combined multiplier is capped at 2× and quiet breaks can reach 0.45×.
+The engine sound tracks sustained speed. Gates widen on
 the pulse. Player speed, dash cooldowns and laser timing use song seconds.
 Turn visual effects off to hide the extra rings, trails and spectrum.
 
 ### Scoring
+
+Each cleared shot earns 25 points. Consecutive Perfect or Perfect+ dashes
+award 500, 1000 and 2500 points at streaks of 3, 5 and 10. The latter two
+also add 10 and 25 charge. Missing the beat or taking damage resets the streak.
 
 Grazes charge Overdrive by 3 points and Perfect Dashes by 15. Hits
 cost 20 charge. Press E at 100 to slow shots by 35% and double survival,
@@ -103,7 +111,15 @@ performed by the Czech National Symphony Orchestra. The
 [Musopen recording on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Musopen_-_In_the_Hall_Of_The_Mountain_King.ogg)
 is marked public domain. The chart follows the accelerando with 324
 beat marks, including the irregular ending. Boss attacks snap to these marks.
-Nine electronic cues were generated with OpenAI Sound and edited for play.
+The two other classical recordings are marked public domain on Wikimedia Commons.
+* [Turkish March](https://commons.wikimedia.org/wiki/File:Mozart-Marsz_turecki-(Romuald_Greiss).ogg) by Wolfgang Amadeus Mozart, performed by Romuald Greiss.
+* [Can Can](https://commons.wikimedia.org/wiki/File:Offenbach_-_Orpheus_in_the_Underworld_-_Overture,_Can_Can_section.ogg) by Jacques Offenbach, recorded by Musopen.
+
+[Cipher](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100844) and [The Complex](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300025)
+by Kevin MacLeod (incompetech.com) are licensed under
+[Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
+Both were converted to OGG Vorbis with a one-second fade and trimmed tails.
+Fourteen electronic cues were generated with OpenAI Sound and edited for play.
 Their pitch and gain follow shot speed.
 
 Nova Protocol is a 90-second edit of the two original demo recordings.
@@ -121,7 +137,7 @@ Limits are 64 MiB, 10 minutes and 60 million decoded channel samples.
 
 The analyzer uses 10 ms RMS windows, low and high frequency filters,
 positive changes in three frequency bands and onset autocorrelation
-(60–180 BPM). Uncertain tempo estimates leave only detected attacks
+(60–180 BPM). Eight-second windows update every two seconds. Uncertain tempo estimates use energy for speed and detected attacks
 as timing cues. Bass favours bursts and rings, bright passages favour
 rain, and regular pulses add walls and alignment. The generator penalizes
 recent repetitions. Tempo and beat marks are estimates.
@@ -156,8 +172,7 @@ is 0–1, count is 1–64 and speed is 1–600 px/s before difficulty scaling.
 
 Alternatively wrap the array in an object with an `events` field.
 Optional metadata includes `bpm`, sorted `beats` in seconds, `director`
-and `boss` booleans. Explicit beats enable Perfect Dash. BPM alone is
-display-only. Boss mode requires at least 35 seconds and replaces events
+and `boss` booleans. Explicit beats enable Perfect Dash. BPM alone sets cruising speed. Optional sorted arrays `tempos` and `sections` describe local changes. Each entry has a `time` in seconds and either a `bpm` (0 for energy only) or a `kind` (intro, build, drop, breakdown or finale). Boss mode requires at least 35 seconds and replaces events
 starting in the final 35 seconds. See [Nova Protocol](src/game/assets/nova.json).
 
 Optional event fields:
@@ -185,7 +200,8 @@ lua tests/arena.lua
 lua tests/playback.lua
 lua tests/rhythm.lua
 lua tests/overdrive.lua
+lua tests/rush.lua
 ```
 
-For a manual check, try all four demos, dodge using Shift and Space, pause,
+For a manual check, try all eight demos, dodge using Shift and Space, pause,
 resume, retry, switch difficulty and inspect different agents in AI Lab.

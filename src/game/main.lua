@@ -7,7 +7,7 @@ local Lab=require("front.lab")
 local Arena=require("arena")
 local Profile=require("profile")
 local s={state="menu"}
-local nextDemo={nova="orbit",orbit="demo",demo="nova"}
+local nextDemo={nova="orbit",orbit="demo",demo="king",king="nova"}
 
 function love.load()
     love.filesystem.setIdentity("musigame")
@@ -22,6 +22,7 @@ function love.load()
 end
 
 local function back()
+    s.preview=false
     s.track.source:stop()
     s.state,s.message,s.arena,s.lab="menu",nil,nil,nil
 end
@@ -46,6 +47,8 @@ end
 
 local function selectFile(path)
     if not path or path=="" then return end
+    s.preview=false
+    s.track.source:stop()
     if path:lower():match("%.json$") then
         Tracks.chart(path,s.track)
         s.message="Custom chart loaded"
@@ -82,12 +85,23 @@ end
 local function action(name)
     if not name then return end
     FX.play(s,"menu")
-    if name=="play" and not s.taught then s.state="tutorial"
+    if s.preview and name~="difficulty" then
+        s.track.source:stop()
+        s.preview=false
+        if name=="preview" then return end
+    end
+    if name=="preview" then
+        local source=s.track.source
+        source:setVolume(s.volume/150)
+        source:seek(s.track.id=="king" and 88 or s.track.duration*0.3)
+        s.preview=source:play()
+    elseif name=="credits" then s.state="credits"
+    elseif name=="play" and not s.taught then s.state="tutorial"
     elseif name=="play" or name=="retry" or name=="continue" then
         if not s.taught then s.taught=true;Profile.save(s) end
         attempt(start)
     elseif name=="choose" then attempt(function() selectFile(Tracks.choose()) end)
-    elseif name=="lab" then s.lab=Lab.new();s.state="lab"
+    elseif name=="lab" then s.lab=Lab.new(s.track,s.volume);s.state="lab"
     elseif name=="quit" then love.event.quit()
     elseif name=="demo" then
         attempt(function()
@@ -102,7 +116,7 @@ local function action(name)
     elseif name=="adaptive" or name=="effects" or name=="shake" or name=="director" then
         s[name]=not s[name]
         Profile.save(s)
-    elseif name=="volume" or name=="sfx" then
+    elseif name=="volume" or name=="sfx" or name=="rhythmVolume" then
         s[name]=(s[name]+10)%110
         Profile.save(s)
     elseif name=="fullscreen" then
@@ -131,11 +145,12 @@ function love.keypressed(key,_,repeated)
         return
     end
     if s.state=="menu" then
-        action(({["return"]="play",p="lab",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
+        action(({["return"]="play",p="lab",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
     elseif s.state=="tutorial" then
         if key=="return" or key=="space" or key=="escape" then action("continue") end
     elseif s.state=="music" or s.state=="countdown" then
         if key=="escape" then action("pause")
+        elseif key=="e" and s.state=="music" and s.arena:overdrive() then FX.play(s,"drive")
         elseif key=="space" and s.state=="music" then
             FX.play(s,s.arena:dash(s.track.source:tell("seconds")))
         end
@@ -144,7 +159,7 @@ function love.keypressed(key,_,repeated)
     elseif key=="escape" then back()
     elseif s.state=="lab" then s.lab:key(key)
     elseif s.state=="settings" then
-        action(({a="adaptive",v="volume",e="effects",s="shake",d="director",x="sfx"})[key])
+        action(({a="adaptive",v="volume",e="effects",s="shake",d="director",x="sfx",h="rhythmVolume"})[key])
     elseif (s.state=="won" or s.state=="lost") and (key=="return" or key=="r") then action("retry") end
 end
 
@@ -163,6 +178,7 @@ end
 function love.update(dt)
     if s.last~=s.state then s.last,s.fade=s.state,0.16 end
     s.fade=math.max(0,s.fade-dt)
+    if s.preview and not s.track.source:isPlaying() then s.preview=false end
     if s.state=="loading" then attempt(poll);return end
     if s.state=="lab" then s.lab:update(dt); return end
     if s.state=="dying" then
@@ -191,6 +207,10 @@ function love.update(dt)
     end
     local hits,grazes,combo=#a.hits,a.grazes,a.combo
     a:update(ended and s.track.duration or source:tell("seconds"))
+    for cue in pairs(a.cues) do
+        FX.play(s,cue)
+        a.cues[cue]=nil
+    end
     if #a.hits>hits then FX.play(s,"hit")
     elseif a.grazes>grazes then FX.play(s,math.floor(a.combo)>math.floor(combo) and "combo" or "graze") end
     if ended or a.player.life<=0 then
@@ -206,6 +226,7 @@ end
 
 local function render()
     if s.state=="menu" or s.state=="settings" then Menu.draw(s)
+    elseif s.state=="credits" then Menu.credits()
     elseif s.state=="loading" or s.state=="tutorial" then Menu.prompt(s)
     elseif s.state=="lab" then s.lab:draw()
     else

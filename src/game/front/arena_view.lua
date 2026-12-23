@@ -5,13 +5,15 @@ local mint,rose,amber,purple={0.33,0.96,0.85},{1,0.29,0.49},{1,0.71,0.28},{0.66,
 local dim={0.67,0.71,0.83}
 local View={}
 
-local function background(t,levels,effects)
+local function background(t,levels,effects,b)
     local idx=math.floor(t*25)
     local v=effects and levels[idx%#levels+1] or 0
-    g.setColor(0.036+0.093*v*v,0.043+0.025*(1-v),0.102+0.09*v)
+    g.setColor(0.036+0.093*v*v+(effects and b.rising and 0.06 or 0),0.043+0.025*(1-v),0.102+0.09*v)
     g.rectangle("fill",0,0,1280,720)
     if not effects then return end
-    g.setColor(0.32,0.28,0.55,0.19)
+    g.setColor(0.45,0.37,0.75,0.12+0.26*b.bands[1])
+    if b.pulse>0 then g.circle("line",640,360,122+310*(1-b.pulse)) end
+    g.setColor(0.32,0.28,0.55,0.14+0.30*b.bands[1])
     for x=0,1280,64 do g.line(x,0,x,720) end
     for y=0,720,64 do g.line(0,y+t*16%64,1280,y+t*16%64) end
     g.setColor(0.7,0.65,1,0.36)
@@ -23,7 +25,7 @@ local function background(t,levels,effects)
     g.setColor(0.36,0.95,0.89,0.4)
     for i=1,36 do g.circle("fill",(i*137)%1280,(i*211+32*t)%720,1.3) end
     for i=0,59 do
-        local h=levels[(i+idx)%#levels+1]*26
+        local h=b.bands[3-math.floor(i/20)]*(12+22*math.sin(math.pi*(i%20)/20))
         g.setColor(0.33+0.67*v,0.96-0.65*v,0.9,0.46)
         g.rectangle("fill",0,i*12,h,5)
         g.rectangle("fill",1280-h,i*12,h,5)
@@ -43,14 +45,14 @@ local function warning(w,time)
         beam(w,2)
         g.setColor(1,0.7,0.2,0.22)
         beam(w,28)
-    elseif kind=="wall" or kind=="crossfire" then
+    elseif kind=="wall" or kind=="crossfire" or kind=="gate" then
         for _,x in ipairs({10,1270}) do
             if kind=="crossfire" or (x==10)==w.vertical then
-                g.line(x,0,x,w.gap-70)
-                g.line(x,w.gap+70,x,720)
+                g.line(x,0,x,w.gap-w.half)
+                g.line(x,w.gap+w.half,x,720)
                 g.setColor(mint)
                 local sign=x==10 and 1 or -1
-                for _,dy in ipairs({-62,62}) do
+                for _,dy in ipairs({8-w.half,w.half-8}) do
                     g.line(x,w.gap+dy,x+sign*64,w.gap+dy)
                 end
                 g.polygon("fill",x,w.gap-8,x,w.gap+8,x+sign*18,w.gap)
@@ -93,12 +95,14 @@ function View.player(p,inv)
     if p.focus then g.circle("line",x,y,23) end
 end
 
-local function projectile(e,kind,age,effects)
+local function projectile(e,kind,age,effects,speed)
     local x,y,r=e.x,e.y,e.size
     if effects then
         g.setColor(1,0.29,0.49,0.32)
         if e.vx*e.vx+e.vy*e.vy>900 then
-            g.circle("fill",x-e.vx*0.05,y-e.vy*0.05,3,6)
+            local tail=speed*0.085
+            g.line(x,y,x-e.vx*tail,y-e.vy*tail)
+            g.circle("fill",x-e.vx*tail*0.55,y-e.vy*tail*0.55,3,6)
         end
         if age<0.22 then g.circle("line",x,y,r+18*(1-age/0.22)) end
     end
@@ -138,10 +142,11 @@ local function boss(a,effects)
     g.translate(640,162)
     for layer=1,3 do
         g.setColor(color)
-        local r=layer*12+11
+        local r=layer*12+11+(effects and a.beat.pulse*layer*4 or 0)
         g.rotate(spin*(layer==2 and -1.6 or 0.72))
-        for i=1,6 do
-            g.rotate(math.pi/3)
+        local sides=phase=='hunt' and 4 or phase=='final' and 8 or 6
+        for i=1,sides do
+            g.rotate(2*math.pi/sides)
             g.line(-r*0.44,-r,r*0.44,-r)
             g.polygon("fill",0,-r-6,-4,-r+2,4,-r+2)
         end
@@ -155,7 +160,8 @@ end
 function View.draw(s)
     local a=s.arena
     local p,t=a.player,a.time
-    background(t,s.track.levels,s.effects)
+    local b=a.beat
+    background(t,s.track.levels,s.effects,b)
     g.push("all")
     if s.shake and a.shake>0 then g.translate(24*a.shake*math.sin(111*t),22*a.shake*math.cos(94*t)) end
     if s.effects then
@@ -169,6 +175,14 @@ function View.draw(s)
     if a.phase then boss(a,s.effects) end
     for _,w in ipairs(a.warnings) do warning(w,t) end
     for _,w in ipairs(a.groups) do
+        if w.pattern=="gate" and w.manager.enemys[1] then
+            local x=w.manager.enemys[1].x
+            local h=w.half+42*b.pulse-9
+            g.setColor(mint)
+            for _,dy in ipairs({-h,h}) do
+                g.line(x-18,w.gap+dy,x+18,w.gap+dy)
+            end
+        end
         if w.pattern=="laser" then
             g.setColor(rose); beam(w,14)
             g.setColor(1,0.8,0.9); beam(w,4)
@@ -178,7 +192,7 @@ function View.draw(s)
             for _,o in ipairs(w.manager.obstacles) do g.circle("line",o.x,o.y,o.radius) end
         end
         for _,e in ipairs(w.manager.enemys) do
-            if t>=w.start+(e.delay or 0) then projectile(e,w.pattern,t-w.start-(e.delay or 0),s.effects) end
+            if t>=w.start+(e.delay or 0) then projectile(e,w.pattern,t-w.start-(e.delay or 0),s.effects,a.speed) end
         end
     end
     if s.effects then
@@ -188,6 +202,10 @@ function View.draw(s)
             if v.bonus then label(14,"+"..v.bonus,v.x+12,v.y-30-65*v.age,mint) end
         end
     end
+    if s.effects and b.eta<0.5 then
+        g.setColor(b.eta<=0.12 and mint or purple)
+        g.circle("line",p.x,p.y,19+b.eta*73)
+    end
     if s.state=="dying" then shatter(p.x,p.y,s.death*2)
     else View.player(p,a.invulnerable) end
     if a.flash and t-a.flash<0.48 then
@@ -195,13 +213,26 @@ function View.draw(s)
             g.setColor(0.33,1,0.84,1-(t-a.flash)*2)
             g.circle("line",p.x,p.y,25+135*(t-a.flash))
         end
-        label(16,"PERFECT  +250",math.max(0,math.min(1080,p.x-100)),math.max(84,p.y-55),mint,200)
+        label(16,"PERFECT  +"..a.flashBonus,math.max(0,math.min(1080,p.x-100)),math.max(84,p.y-55),mint,200)
     end
     g.pop()
+    g.setColor(0.14,0.15,0.26)
+    g.rectangle("fill",49,21,154,19,6)
     for i=1,5 do
-        g.setColor(i<=p.life/20 and mint or {0.24,0.23,0.35})
+        g.setColor(i<=p.life/20 and (p.life<=20 and rose or mint) or {0.24,0.23,0.35})
         g.rectangle("fill",24+i*30,26,24,9,3)
     end
+    local active=a.drive>0
+    local ready=a.charge>=100
+    local text=active and string.format("2x SCORE   %.1fs",a.drive) or ready and "E   /   READY" or "E   /   "..a.charge.."%"
+    label(14,"OVERDRIVE",232,20,active and mint or purple)
+    g.setColor(0.24,0.23,0.35)
+    g.rectangle("fill",232,44,124,5,2)
+    g.setColor((active or ready) and mint or purple)
+    g.rectangle("fill",232,44,124*(active and a.drive/4 or a.charge/100),5,2)
+    label(14,text,232,54,mint)
+    label(14,string.format("%s   /   %.2fx",b.bpm>0 and string.format("%.0f BPM",b.bpm) or "FREE",a.speed),888,20,b.rising and amber or mint)
+    label(14,active and "TIME SLOW" or b.rising and "RISING" or "SHOT SPEED",888,44,dim)
     label(14,"DASH",54,44,dim)
     g.setColor(p.cooldown>0 and purple or mint)
     g.rectangle("fill",104,50,94*(1-p.cooldown/1.5),4)

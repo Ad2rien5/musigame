@@ -21,8 +21,8 @@ local modes={
     {"explode","Move radially away from a shared origin."}
 }
 
-function Lab.new()
-    local self=setmetatable({manager=Manager:new(1280,720),player=Player:new(1280,720),
+function Lab.new(track,volume)
+    local self=setmetatable({track=track,volume=volume,manager=Manager:new(1280,720),player=Player:new(1280,720),
         director=Director.new(),clock=0,index=1,vx=0,vy=0,count=14,vectors=true,ranges=false,slow=false,frozen=false},Lab)
     self:populate()
     return self
@@ -44,11 +44,24 @@ end
 
 function Lab:key(k)
     local m=self.manager
-    if k=="i" then self.inspect=not self.inspect
+    if k=="m" and self.track then
+        local source=self.track.source
+        source:stop()
+        if self.beat then self.beat=nil
+        else
+            self.beat=require("audio.beat").new(self.track.events)
+            source:setVolume(self.volume/100)
+            if not self.frozen then source:play() end
+        end
+    elseif k=="i" then self.inspect=not self.inspect
     elseif k=="v" then self.vectors=not self.vectors
     elseif k=="b" then self.ranges=not self.ranges
     elseif k=="t" then self.slow=not self.slow
-    elseif k=="p" then self.frozen=not self.frozen
+    elseif k=="p" then
+        self.frozen=not self.frozen
+        if self.beat then
+            if self.frozen then self.track.source:pause() else self.track.source:play() end
+        end
     elseif k=="-" or k=="=" then m:update_status(math.max(25,math.min(600,m.speed+(k=="-" and -25 or 25))))
     elseif k=="[" or k=="]" then
         self.count=math.min(150,math.max(1,self.count+(k=="[" and -1 or 1)))
@@ -65,18 +78,23 @@ end
 
 function Lab:update(dt)
     if self.frozen then return end
+    if self.beat then
+        local source=self.track.source
+        if not source:isPlaying() then source:play() end
+        self.beat:update(source:tell("seconds"),dt)
+    end
     dt=dt*(self.slow and 0.25 or 1)
     local p=self.player
     local x,y=p.x,p.y
     p:update(dt)
     self.vx,self.vy=0,0
     if dt>0 then self.vx,self.vy=(p.x-x)/dt,(p.y-y)/dt end
-    self.manager:update_pos(dt,p.x,p.y)
+    self.manager:update_pos(dt,p.x,p.y,self.beat and self.beat.speed*dt)
     self.clock=self.clock+dt
     self.director:observe(self.clock,p,0,0,0,0,1)
     if self.clock>=(self.nextDecision or 2) then
         self.nextDecision=self.clock+2
-        self.director:choose({type="straight",pattern="rain",parameters={bullet_count=14,speed=200}})
+        self.director:choose({type="straight",pattern="rain",parameters={bullet_count=14,speed=200}},self.beat)
     end
 end
 
@@ -114,8 +132,20 @@ function Lab:draw()
     label(24,"AI Lab    /    "..m.movement,32,20,mint)
     label(16,mode[2],32,59)
     label(16,string.format("%d agents    /    %d px/s    /    %s",self.count,m.speed,self.frozen and "Paused" or self.slow and "0.25x" or "1x"),750,26,nil,500,"right")
-    label(14,"I    /    Director + boss timeline",922,59,mint,328,"right")
-    if self.inspect then
+    label(14,"M   Music Lab      /      I   Director + boss timeline",750,59,mint,500,"right")
+    if self.beat then
+        local b=self.beat
+        g.setColor(0.06,0.06,0.14,0.96)
+        g.rectangle("fill",240,492,800,144,14)
+        label(19,string.format("MUSIC LAB      %.0f BPM      /      %.2fx speed      /      %s",b.bpm,b.speed,b.rising and "RISING" or "LIVE"),0,506,mint,1280)
+        for i,name in ipairs({"Energy","Bass","Mid","High"}) do
+            local x=286+180*(i-1)
+            label(14,name,x,544)
+            g.setColor(mint)
+            g.rectangle("fill",x,568,150*(i==1 and b.energy or b.bands[i-1]),6)
+        end
+        label(16,"Director    /    "..self.director.reason,0,594,mint,1280)
+    elseif self.inspect then
         g.setColor(0.06,0.06,0.14,0.95)
         g.rectangle("fill",240,492,800,144,14)
         label(16,"Director    /    "..self.director.reason,0,510,mint,1280)

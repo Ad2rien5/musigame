@@ -1,4 +1,4 @@
-# Musigame
+# Musigame 4.0 · Rhythm Overdrive
 
 Dodge neon waves until the music ends. The bright centre of the mint player
 is its hitbox (6 px). Pink objects and lit laser beams hurt. Amber previews
@@ -13,12 +13,15 @@ Use LÖVE 11.5. From the repository root, run `love src/game` or, on macOS,
 | Input | Action |
 | --- | --- |
 | Enter / Play track | Play the selected track |
-| D | Cycle Nova Protocol (90 s), Orbit Shift (64 s) and Neon Transit (32 s) |
+| D | Cycle Mountain King (154 s), Nova Protocol (90 s), Orbit Shift (64 s) and Neon Transit (32 s) |
+| M / C in menu | Preview the selected track / view credits |
+| E during play | Activate Overdrive at full charge |
+| M in AI Lab | Toggle Music Lab with live tempo, energy, frequency bands, speed and Director decisions |
 | O / Choose song | Select local MP3, WAV or OGG audio |
 | Drop audio in the menu | Load and analyze a song |
 | Drop JSON after loading audio | Replace that song's chart |
 | L / Difficulty | Cycle Normal, Hard, Easy |
-| S / Settings | Toggle adaptation (A), Director (D), effects (E), shake (S), music (V) and SFX (X) |
+| S / Settings | Toggle adaptation (A), Director (D), effects (E), shake (S), music (V), rhythm cues (H) and other SFX (X) |
 | WASD or arrows | Move at 500 px/s |
 | Shift | Focus at 45% speed |
 | Space | Dash 150 px in 0.15 s, using the last heading when idle. Cooldown 1.5 s |
@@ -36,7 +39,20 @@ of the arena. Dash within 120 ms of a marked beat for **Perfect Dash**,
 250 extra points and a 0.75 s cooldown. Without detected beats, the
 standard dash remains available.
 
+The shrinking circle around the player predicts the next beat. Shots
+accelerate on each beat and ease off between beats. Typical speed targets
+range from 0.55× in quiet breaks to 1.75× on accents. Gates widen on
+the pulse. Player speed, dash cooldowns and laser timing use song seconds.
+Turn visual effects off to hide the extra rings, trails and spectrum.
+
 ### Scoring
+
+Grazes charge Overdrive by 3 points and Perfect Dashes by 15. Hits
+cost 20 charge. Press E at 100 to slow shots by 35% and double survival,
+graze and dash points for four seconds. The music keeps its original speed.
+Results report consecutive Perfect Dashes and absolute timing error against
+the closest marked beat for each accepted dash, including missed beats.
+
 
 Five hits end a run. A hit grants 1.5 s of protection and resets combo.
 Each second earns 100 points. Entering and leaving the 17 px danger margin without a hit earns
@@ -82,9 +98,17 @@ all velocities from the same world state before moving a group.
 
 ## Music and charts
 
+The default demo uses Edvard Grieg's *In the Hall of the Mountain King*,
+performed by the Czech National Symphony Orchestra. The
+[Musopen recording on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Musopen_-_In_the_Hall_Of_The_Mountain_King.ogg)
+is marked public domain. The chart follows the accelerando with 324
+beat marks, including the irregular ending. Boss attacks snap to these marks.
+Nine electronic cues were generated with OpenAI Sound and edited for play.
+Their pitch and gain follow shot speed.
+
 Nova Protocol is a 90-second edit of the two original demo recordings.
-The eight short effects are edited excerpts from the same material.
-The demos have a 120 BPM grid. Nova teaches the core patterns before
+The original effects use excerpts from the same material.
+The three earlier demos have a 120 BPM grid. Nova teaches the core patterns before
 the boss takes over the last 35 seconds. Survive through the intro (55 s),
 spirals (60 s), predictive pursuit and lasers (70 s), combined attacks
 (80 s) and core breakup (88 s). The rotating core is decorative. Only
@@ -97,7 +121,7 @@ Limits are 64 MiB, 10 minutes and 60 million decoded channel samples.
 
 The analyzer uses 10 ms RMS windows, low and high frequency filters,
 positive changes in three frequency bands and onset autocorrelation
-(70–180 BPM). Uncertain tempo estimates leave only detected attacks
+(60–180 BPM). Uncertain tempo estimates leave only detected attacks
 as timing cues. Bass favours bursts and rings, bright passages favour
 rain, and regular pulses add walls and alignment. The generator penalizes
 recent repetitions. Tempo and beat marks are estimates.
@@ -109,6 +133,7 @@ Before a warning, it scores candidate waves using music fit (45%),
 a response to player behaviour (35%) and variety (20%). Edge camping
 favours walls, staying central favours rings and sustained directional
 movement favours pursuit. Recent damage favours slower recovery waves.
+The Director also looks ahead at tempo, bass and energy. Gates widen after repeated hits.
 F1 shows the selected action, utility score and player movement statistics.
 Density adaptation remains independent. Hand-authored charts keep their
 patterns unless they opt into the Director. Boss waves are fixed.
@@ -137,7 +162,7 @@ starting in the final 35 seconds. See [Nova Protocol](src/game/assets/nova.json)
 
 Optional event fields:
 
-- `pattern` selects ai, burst, spiral, laser, rain, wall, crossfire or ring.
+- `pattern` selects ai, burst, spiral, laser, rain, wall, gate, crossfire or ring.
   Explicit patterns override steering. Default is ai except explode uses burst.
 - `duration` is 0.1–30 s (default 4). Laser exposure is capped at 0.4 s.
 - `warning` is 0–5 s (default 0.6), clipped to track start.
@@ -159,7 +184,8 @@ lua tests/music.lua
 lua tests/arena.lua
 lua tests/playback.lua
 lua tests/rhythm.lua
+lua tests/overdrive.lua
 ```
 
-For a manual check, try all three demos, dodge using Shift and Space, pause,
+For a manual check, try all four demos, dodge using Shift and Space, pause,
 resume, retry, switch difficulty and inspect different agents in AI Lab.

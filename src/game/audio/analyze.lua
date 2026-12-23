@@ -71,6 +71,37 @@ local function rhythm(w,peak)
     return math.max(60,math.min(180,math.floor(6000*gaps/total+0.5))),attacks
 end
 
+-- Estimate local tempo every two seconds from overlapping eight-second windows.
+local function timeline(w,peak)
+    local tempos,sections={},{}
+    local last,previous
+    for i=1,#w,200 do
+        local window,sum={},0
+        for j=math.max(1,i-400),math.min(#w,i+399) do window[#window+1]=w[j] end
+        local bpm=rhythm(window,peak)
+        local endAt=math.min(i+199,#w)
+        for j=i,endAt do sum=sum+w[j].rms end
+        local energy=sum/(endAt-i+1)/peak
+        local t=w[i].time
+        if not bpm then bpm=0 end
+        if not last or math.abs(bpm-last)>2 then
+            tempos[#tempos+1]={time=t,bpm=bpm}
+            last=bpm
+        end
+        local kind
+        if t<6 then kind="intro"
+        elseif t>#w/100-12 then kind="finale"
+        elseif energy<0.18 then kind="breakdown"
+        elseif energy>0.52 or (energy>0.32 and energy>previous*1.6) then kind="drop"
+        else kind="build" end
+        if not sections[1] or sections[#sections].kind~=kind then
+            sections[#sections+1]={time=t,kind=kind}
+        end
+        previous=energy
+    end
+    return tempos,sections
+end
+
 local function choices(f,level,attack,bpm)
     local b=f.bands
     if not attack or level<0.24 then return {"arrive","cohesion","rain"} end
@@ -136,7 +167,8 @@ local function analyze(sound,progress,visualOnly)
         end
     end
     assert(#events>0,"No audible events")
-    return events,bpm,beats,levels,bands
+    local tempos,sections=timeline(w,peak)
+    return events,bpm,beats,levels,bands,tempos,sections
 end
 
 return analyze

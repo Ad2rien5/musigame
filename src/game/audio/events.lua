@@ -15,6 +15,19 @@ function Events.new(list,duration)
     list=meta.events or list
     assert(not meta.bpm or within(meta.bpm,1,400),"Invalid BPM")
     assert(not meta.boss or (meta.boss==true and duration>=35),"Boss needs 35 seconds")
+    for _,field in ipairs({"tempos","sections"}) do
+        local last=-1
+        assert(type(meta[field] or {})=="table","Invalid timeline")
+        for _,point in ipairs(meta[field] or {}) do
+            assert(within(point.time,0,duration) and point.time>last,"Invalid timeline time")
+            if field=="tempos" then
+                assert(within(point.bpm,0,400),"Invalid local tempo")
+            else
+                assert(({intro=true,build=true,drop=true,breakdown=true,finale=true})[point.kind],"Invalid section")
+            end
+            last=point.time
+        end
+    end
     local beats=meta.beats or {}
     assert(type(beats)=="table","Invalid beats")
     local previous=-1
@@ -37,7 +50,7 @@ function Events.new(list,duration)
         assert(within(event.direction or 0,-100,100), "Invalid direction")
         last = event.time
     end
-    return setmetatable({list=list,index=1,duration=duration,bpm=meta.bpm,beats=beats,boss=meta.boss,director=meta.director==true},Events)
+    return setmetatable({list=list,tempos=meta.tempos,sections=meta.sections,index=1,duration=duration,bpm=meta.bpm,beats=beats,boss=meta.boss,director=meta.director==true},Events)
 end
 
 function Events:advance(seconds,fire)

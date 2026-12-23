@@ -40,8 +40,13 @@ function Director:choose(event,beat)
     elseif last.grazes-first.grazes>=4 or last.perfect-first.perfect>=2 or last.combo>=2 then
         target,why="spiral","Strong run"
     end
-    if beat and target=="rain" then
-        if beat.upcoming>beat.bpm*1.08 and beat.bpm>0 then target,why="gate","Tempo rising"
+    if beat and not self.recovery and beat.section=="breakdown" then
+        target,why="arrive","Quiet section"
+    elseif beat and target=="rain" then
+        if beat.dropSoon or beat.section=="drop" then target,why="crossfire","Drop"
+        elseif beat.section=="intro" then target,why="rain","Intro"
+        elseif beat.section=="build" then target,why="spiral","Build"
+        elseif beat.upcoming>beat.bpm*1.08 and beat.bpm>0 then target,why="gate","Tempo rising"
         elseif beat.nextBass>0.6 then target,why="burst","Bass accent"
         elseif beat.nextEnergy>0.68 then target,why="spiral","High energy" end
     end

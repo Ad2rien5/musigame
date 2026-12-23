@@ -11,8 +11,8 @@ for _,fps in ipairs({30,60,144}) do
     local x=a.player.x
     for i=1,fps do
         a:update(i/fps)
-        if i==math.floor(fps*0.08) then assert(a.speed>1.45) end
-        if i==math.floor(fps*0.46) then assert(a.speed<0.76) end
+        if i==math.floor(fps*0.08) then assert(a.speed>1.25 and a.speed<=1.35) end
+        if i==math.floor(fps*0.46) then assert(math.abs(a.speed-1)<0.001) end
     end
     assert(math.abs(a.player.x-x-500)<0.001)
     local y=a.groups[1].manager.enemys[1].y
@@ -39,7 +39,7 @@ local score=a.score
 a:update(1)
 assert(math.abs(a.speed-0.65*a.beat.speed)<0.001)
 a:dash(1.05)
-assert(a.bestStreak==2 and a.late==1 and math.abs(a.score-score-700)<0.01)
+assert(a.bestStreak==1 and a.late==1 and math.abs(a.score-score-700)<0.01)
 a:update(4.01)
 assert(a.drive==0 and a.speed==a.beat.speed)
 local file=assert(io.open("src/game/assets/king.json"))

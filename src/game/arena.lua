@@ -11,7 +11,7 @@ local difficulty = {Easy={0.75,0.82}, Normal={1,1}, Hard={1.2,1.15}}
 function Arena.new(chart,level,adaptive,enabled)
     local self = setmetatable({
         player=Player:new(1280,720), time=0, groups={}, warnings={}, queue={}, index=1,
-        beat=Beat.new(chart), speed=1, charge=0, drive=0, streak=0, bestStreak=0,
+        beat=Beat.new(chart), speed=1, cleared=0, perfectPlus=0, peakSpeed=0, charge=0, drive=0, streak=0, bestStreak=0,
         errorSum=0, timed=0, early=0, late=0, cues={},
         score=0, combo=1, best=1, grazes=0, hits={}, invulnerable=0,
         level=level, adaptive=adaptive, scale=1, pulse=0, sparks={}, trail={},
@@ -38,6 +38,30 @@ function Arena:overdrive()
     return true
 end
 
+local rewards={[3]={500,0},[5]={1000,10},[10]={2500,25}}
+
+function Arena:shockwave(plus)
+    local radius=plus and 150 or 90
+    local x,y=self.player.x,self.player.y
+    self.wave={x=x,y=y,radius=radius,plus=plus}
+    local cleared=0
+    for _,g in ipairs(self.groups) do
+        local shots=g.manager.enemys
+        for i=#shots,1,-1 do
+            local e=shots[i]
+            if g.pattern~="laser" and self.time>=g.start+(e.delay or 0)
+                and (x-e.x)^2+(y-e.y)^2<=radius^2 then
+                table.remove(shots,i)
+                cleared=cleared+1
+                self.sparks[#self.sparks+1]={x=e.x,y=e.y,age=0}
+            end
+        end
+    end
+    self.cleared=self.cleared+cleared
+    if cleared>0 then self.cues.clear=true end
+    return cleared
+end
+
 function Arena:dash(time)
     if self.player.cooldown>0 then return end
     self.player:dash()
@@ -54,7 +78,15 @@ function Arena:dash(time)
         self.bestStreak=math.max(self.streak,self.bestStreak)
         self.player.cooldown=0.75
         self.perfect=self.perfect+1
-        self.flashBonus=self.drive>0 and 500 or 250
+        local plus=math.abs(offset)<=0.060001
+        if plus then self.perfectPlus=self.perfectPlus+1 end
+        local cleared=self:shockwave(plus)
+        local reward=rewards[self.streak]
+        if reward then
+            self.charge=math.min(100,self.charge+reward[2])
+            self.cues.streak=true
+        end
+        self.flashBonus=(250+cleared*25+(reward and reward[1] or 0))*(self.drive>0 and 2 or 1)
         self.score=self.score+self.flashBonus
         self.flash=self.time
         return "perfect"
@@ -106,6 +138,9 @@ function Arena:activate(g)
     local e,p = g.event,self.player
     local factors = difficulty[self.level]
     local count = math.min(80,math.max(1,math.floor(e.parameters.bullet_count*factors[1]*self.scale+0.5)))
+    if self.director and self.beat.base>1.2 then
+        count=math.max(1,math.floor(count*math.max(0.68,1.6-self.beat.base/2)))
+    end
     g.speed = e.parameters.speed*factors[2]
     self.mode,self.pulse = g.pattern=="ai" and e.type or g.pattern,e.intensity
     if e.intensity>=0.78 and g.pattern~="laser" then self.cues.impact=true end
@@ -164,6 +199,7 @@ function Arena:contact(e,distance)
     local p=self.player
     if p.dashing or self.invulnerable>0 then e.near=false; return end
     if distance < p.hitbox then
+        self.streak=0
         self.charge=math.max(0,self.charge-20)
         p:hit(20)
         self.hits[#self.hits+1]=self.time
@@ -192,15 +228,25 @@ function Arena:step(dt)
     self.shake=math.max(0,self.shake-dt)
     self.pulse=math.max(0,self.pulse-1.6*dt)
     local b=self.beat
-    local previous=b.index
+    local previous,dropSoon,section=b.index,b.dropSoon,b.section
     b:update(t,dt)
     self.beatIndex=math.max(1,b.index)
     if previous~=b.index and b.strong then self.cues.pulse=true end
-    if b.rising and t>(self.nextRise or 0) then
+    if b.dropSoon and not dropSoon then self.cues.rise=true end
+    if self.lastBase and b.base<self.lastBase-0.24 and t>(self.nextFall or 0) then
+        self.cues.fall,self.nextFall=true,t+3
+    end
+    if t>=(self.sampleAt or 0) then self.lastBase,self.sampleAt=b.base,t+1 end
+    if section~=b.section then
+        if b.section=="drop" then self.cues.impact=true end
+        if b.section=="breakdown" then self.cues.fall,self.nextFall=true,t+3 end
+    end
+    if b.rising and not b.dropSoon and t>(self.nextRise or 0) then
         self.cues.rise,self.nextRise=true,t+4
     end
     self.score=self.score+100*(dt+math.min(dt,self.drive))
     self.speed=b.speed*(self.drive>0 and 0.65 or 1)
+    self.peakSpeed=math.max(self.peakSpeed,self.speed)
     self.drive=math.max(0,self.drive-dt)
     if self.drive<1e-8 then self.drive=0 end
     for _,list in ipairs({self.sparks,self.trail}) do
@@ -233,7 +279,7 @@ function Arena:step(dt)
             local selected=self.director:choose(g.event,b)
             if selected~=g.event then g.event,g.pattern=selected,selected.pattern end
         end
-        g.half=self.director and self.director.recovery and 105 or 70
+        g.half=self.director and (self.director.recovery or b.base>1.25) and 105 or 70
         if g.pattern=="laser" then self.cues.laser=true end
         prepare(g,p)
         self.warnings[#self.warnings+1]=g

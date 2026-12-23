@@ -19,7 +19,7 @@ function Boss.events(chart)
     local function add(offset,pattern,n,speed,lifetime)
         local at=start+offset
         if chart.snapBoss then
-            local nearest=math.huge
+            local nearest=0.45
             for _,beat in ipairs(chart.beats) do
                 if math.abs(beat-start-offset)<nearest then
                     at,nearest=beat,math.abs(beat-start-offset)

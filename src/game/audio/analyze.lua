@@ -1,38 +1,108 @@
--- Sample short windows to identify loud attacks and changes in brightness.
-return function(sound)
-    local rate,channels = sound:getSampleRate(),sound:getChannelCount()
-    local frames = sound:getSampleCount()
-    local windows, peak = {},0
-    local stride = math.max(1,math.floor(rate/8000))
-    local width = math.floor(rate*0.05)
-    for start=0,frames-1,width do
-        local sum,delta,prev,n = 0,0,0,0
-        for i=start,math.min(start+width,frames)-1,stride do
-            local sample = sound:getSample(i,1)
-            if channels == 2 then sample = (sample+sound:getSample(i,2))/2 end
-            sum,delta = sum+sample*sample,delta+math.abs(sample-prev)
-            prev,n = sample,n+1
+-- Ten millisecond energy envelopes. Separate bass and treble with two
+-- one-pole filters before tracking positive energy changes in each band.
+local function features(sound,progress)
+    local rate,channels=sound:getSampleRate(),sound:getChannelCount()
+    local frames=sound:getSampleCount()
+    local stride=math.max(1,math.floor(rate/12000))
+    local bass=1-math.exp(-2*math.pi*180*stride/rate)
+    local mid=1-math.exp(-2*math.pi*2300*stride/rate)
+    local windows,peak={},0
+    local low,body=0,0
+    local prev={0,0,0}
+    for k=0,math.ceil(frames*100/rate)-1 do
+        local first,last=math.floor(k*rate/100),math.min(frames,math.floor((k+1)*rate/100))
+        local l,m,h,n,energy=0,0,0,0,0
+        for i=first,last-1,stride do
+            local x=sound:getSample(i,1)
+            if channels==2 then
+                local y=sound:getSample(i,2)
+                if math.abs(y)>math.abs(x) then x=y end
+            end
+            low=low+bass*(x-low)
+            body=body+mid*(x-body)
+            l,m,h=l+low^2,m+(body-low)^2,h+(x-body)^2
+            energy,n=energy+x*x,n+1
         end
-        local rms = math.sqrt(sum/n)
-        peak = math.max(peak,rms)
-        windows[#windows+1] = {time=start/rate,rms=rms,bright=delta/n/(rms+0.00001)}
+        local b={math.sqrt(l/n),math.sqrt(m/n),math.sqrt(h/n)}
+        local flux=0
+        for j=1,3 do flux=flux+math.max(0,b[j]-prev[j]) end
+        prev=b
+        local rms=math.sqrt(energy/n)
+        peak=math.max(peak,rms)
+        windows[k+1]={time=k/100,rms=rms,flux=flux,bands=b}
+        if progress and k%500==0 then progress(0.1+0.7*first/frames) end
     end
-    assert(peak > 0.00001, "Silent track")
-    local list,last,average = {},-10,0
-    for _,w in ipairs(windows) do
-        local level,gap = w.rms/peak,w.time-last
-        local attack = w.rms > 1.4*average
-        if level > 0.05 and gap >= 1.5 and (attack or gap >= 4) then
-            local mode = "arrive"
-            if level > 0.8 then mode = "explode"
-            elseif w.bright > 0.65 then mode = "wander"
-            elseif level > 0.48 then mode = "seek"
-            elseif attack then mode = "pursuit" end
-            list[#list+1] = {time=w.time,type=mode,intensity=level,
-                parameters={bullet_count=5+math.floor(21*level),speed=100+160*level}}
-            last = w.time
-        end
-        average = 0.85*average+0.15*w.rms
-    end
-    return list
+    assert(peak>0.00001,"Silent track")
+    return windows,peak
 end
+
+local function rhythm(w,peak)
+    local attacks,impulses={},{}
+    local avg,last=0,-1
+    for i,f in ipairs(w) do
+        if f.flux>math.max(peak*0.08,avg*2.2) and f.time-last>=0.15 then
+            attacks[#attacks+1]=f.time
+            impulses[i]=f.flux
+            last=f.time
+        end
+        avg=avg*0.95+f.flux*0.05
+    end
+    if #attacks<4 then return nil,attacks end
+    local best,period=0,0
+    -- Autocorrelation of onset impulses, allowing one frame of jitter.
+    for lag=33,86 do
+        local score=0
+        for i,v in pairs(impulses) do
+            score=score+v*((impulses[i+lag] or 0)+0.6*((impulses[i+lag-1] or 0)+(impulses[i+lag+1] or 0)))
+        end
+        if score>best then best,period=score,lag end
+    end
+    if best==0 then return nil,attacks end
+    local gaps,total=0,0
+    for i in pairs(impulses) do
+        for j=period-1,period+1 do
+            if impulses[i+j] then total,gaps=total+j,gaps+1 end
+        end
+    end
+    if gaps<#attacks*0.35 then return nil,attacks end
+    return math.max(70,math.min(180,math.floor(6000*gaps/total+0.5))),attacks
+end
+
+local function choices(f,level,attack,bpm)
+    local b=f.bands
+    if not attack or level<0.24 then return {"arrive","cohesion","rain"} end
+    if b[3]>b[1] and b[3]>b[2] then return {"rain","wander","spiral"} end
+    if f.flux>f.rms*1.1 and level>0.55 then return {"pursuit","laser","burst"} end
+    if b[1]>b[2] then return {"burst","ring","crossfire"} end
+    if level>0.65 then return {"spiral","crossfire","seek"} end
+    if bpm then return {"alignment","wall","rain"} end
+    return {"seek","arrive","wander"}
+end
+
+local patterns={burst=true,ring=true,spiral=true,laser=true,crossfire=true,rain=true,wall=true}
+local function analyze(sound,progress)
+    local w,peak=features(sound,progress)
+    local bpm,beats=rhythm(w,peak)
+    local events,last,prev,older={},-10
+    local nextBeat=1
+    for _,f in ipairs(w) do
+        local attack=beats[nextBeat]==f.time
+        if attack then nextBeat=nextBeat+1 end
+        local level,gap=f.rms/peak,f.time-last
+        if level>0.05 and gap>=1.499 and (attack or gap>=4) then
+            local options=choices(f,level,attack,bpm)
+            local pick=options[1]
+            if prev==pick then pick=options[2] end
+            if pick==older and prev==options[2] then pick=options[3] end
+            local pattern=patterns[pick] and pick or "ai"
+            events[#events+1]={time=f.time,type=pattern=="ai" and pick or "straight",
+                pattern=pattern,intensity=level,duration=3.2,
+                parameters={bullet_count=6+math.floor(18*level),speed=105+140*level}}
+            older,prev,last=prev,pick,f.time
+        end
+    end
+    assert(#events>0,"No audible events")
+    return events,bpm,beats
+end
+
+return analyze

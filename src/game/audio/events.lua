@@ -11,6 +11,17 @@ end
 
 function Events.new(list,duration)
     if type(list) == "string" then list = json.decode(list) end
+    local meta = type(list)=="table" and list.events and list or {}
+    list=meta.events or list
+    assert(not meta.bpm or within(meta.bpm,1,400),"Invalid BPM")
+    assert(not meta.boss or (meta.boss==true and duration>=35),"Boss needs 35 seconds")
+    local beats=meta.beats or {}
+    assert(type(beats)=="table","Invalid beats")
+    local previous=-1
+    for _,beat in ipairs(beats) do
+        assert(within(beat,0,duration) and beat>previous,"Invalid beat")
+        previous=beat
+    end
     assert(type(list) == "table" and #list > 0, "Empty chart")
     local last = 0
     for _,event in ipairs(list) do
@@ -26,7 +37,7 @@ function Events.new(list,duration)
         assert(within(event.direction or 0,-100,100), "Invalid direction")
         last = event.time
     end
-    return setmetatable({list=list,index=1},Events)
+    return setmetatable({list=list,index=1,duration=duration,bpm=meta.bpm,beats=beats,boss=meta.boss,director=meta.director==true},Events)
 end
 
 function Events:advance(seconds,fire)

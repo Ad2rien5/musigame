@@ -1,3 +1,5 @@
+local Director=require("ai.director")
+local Boss=require("ai.boss")
 local Manager = require("entities.enemy_manager").EnemyManager
 local Player = require("entities.player_file").Player
 local Arena = {}
@@ -5,14 +7,16 @@ Arena.__index = Arena
 local tau = 2*math.pi
 local difficulty = {Easy={0.75,0.82}, Normal={1,1}, Hard={1.2,1.15}}
 
-function Arena.new(chart,level,adaptive)
+function Arena.new(chart,level,adaptive,enabled)
     local self = setmetatable({
         player=Player:new(1280,720), time=0, groups={}, warnings={}, queue={}, index=1,
         score=0, combo=1, best=1, grazes=0, hits={}, invulnerable=0,
         level=level, adaptive=adaptive, scale=1, pulse=0, sparks={}, trail={},
-        mode="intro", shake=0
+        mode="intro", shake=0, perfect=0, dashes=0, beats=chart.beats or {},beatIndex=1,
+        director=chart.director and enabled~=false and Director.new() or nil,
+        boss=chart.boss, duration=chart.duration
     },Arena)
-    for i,e in ipairs(chart.list) do
+    for i,e in ipairs(chart.boss and Boss.events(chart) or chart.list) do
         local group = {event=e,id=i,pattern=e.pattern or
             ((e.type=="explode" or e.type=="bass_explosion") and "burst" or "ai"),
             angle=e.direction or i*2.4, start=e.time, stop=e.time+(e.duration or 4)}
@@ -25,9 +29,28 @@ function Arena.new(chart,level,adaptive)
     return self
 end
 
+function Arena:dash(time)
+    if self.player.cooldown>0 then return end
+    self.player:dash()
+    self.dashes=self.dashes+1
+    while self.beats[self.beatIndex] and self.beats[self.beatIndex]<time-0.120001 do
+        self.beatIndex=self.beatIndex+1
+    end
+    local beat=self.beats[self.beatIndex]
+    if beat and math.abs(beat-time)<=0.120001 then
+        self.player.cooldown=0.75
+        self.perfect=self.perfect+1
+        self.score=self.score+250
+        self.flash=self.time
+        return "perfect"
+    end
+    return "dash"
+end
+
 local function prepare(g,p)
     g.x,g.y = 640,360
     if (p.x-640)^2+(p.y-360)^2 < 210^2 then g.x = 320 end
+    if g.event.phase then g.x,g.y=640,162 end
     g.gap = 160+(g.id*157)%400
     g.vertical = g.id%2==0
     g.line = g.vertical and p.x or p.y
@@ -113,7 +136,7 @@ end
 
 function Arena:contact(e,distance)
     local p=self.player
-    if p.dashing or self.invulnerable>0 then return end
+    if p.dashing or self.invulnerable>0 then e.near=false; return end
     if distance < p.hitbox then
         p:hit(20)
         self.hits[#self.hits+1]=self.time
@@ -121,6 +144,8 @@ function Arena:contact(e,distance)
         self.sparks[#self.sparks+1]={x=p.x,y=p.y,age=0,hit=true}
         e.grazed=true
     elseif distance < p.hitbox+17 and not e.grazed then
+        e.near=true
+    elseif e.near and not e.grazed then
         e.grazed=true
         self.grazes=self.grazes+1
         self.combo=math.min(5,self.combo+0.2)
@@ -147,6 +172,8 @@ function Arena:step(dt)
         end
     end
     p:update(dt)
+    if self.boss then self.phase,self.remaining=Boss.phase(t,self.duration) end
+    if self.director then self.director:observe(t,p,#self.hits,self.grazes,self.dashes,self.perfect,self.combo) end
     if not self.lastTrail or t-self.lastTrail>0.016 then
         self.trail[#self.trail+1]={x=p.x,y=p.y,age=0,life=p.dashing and 0.25 or 0.11}
         self.lastTrail=t
@@ -159,6 +186,10 @@ function Arena:step(dt)
     end
     while self.queue[self.index] and self.queue[self.index].warn<=t do
         local g=self.queue[self.index]
+        if self.director and not g.event.phase then
+            local selected=self.director:choose(g.event)
+            if selected~=g.event then g.event,g.pattern=selected,selected.pattern end
+        end
         prepare(g,p)
         self.warnings[#self.warnings+1]=g
         self.index=self.index+1

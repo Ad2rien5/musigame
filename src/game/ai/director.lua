@@ -1,0 +1,67 @@
+local Director={}
+Director.__index=Director
+function Director.new()
+    return setmetatable({samples={},lastTime=-1,recent={},reason="Observing",speed=0},Director)
+end
+
+function Director:observe(t,p,hits,grazes,dashes,perfect,combo)
+    if t-self.lastTime<0.1 then return end
+    local list=self.samples
+    local last=list[#list] or p
+    list[#list+1]={t=t,x=p.x,y=p.y,dx=p.x-last.x,dy=p.y-last.y,hits=hits,
+        grazes=grazes,dashes=dashes,perfect=perfect,combo=combo}
+    self.lastTime=t
+    while list[1].t<t-15 do table.remove(list,1) end
+end
+
+local function name(e)
+    return e.pattern and e.pattern~="ai" and e.pattern or e.type
+end
+
+function Director:choose(event)
+    local list=self.samples
+    local first,last=list[1],list[#list]
+    if not first or last.t-first.t<2 then return event end
+    local edge,center,length,dx,dy=0,0,0,0,0
+    for _,v in ipairs(list) do
+        if math.min(v.x,1280-v.x,v.y,720-v.y)<115 then edge=edge+1 end
+        if (v.x-640)^2+(v.y-360)^2<170^2 then center=center+1 end
+        dx,dy=dx+v.dx,dy+v.dy
+        length=length+math.sqrt(v.dx^2+v.dy^2)
+    end
+    self.speed=length/(last.t-first.t)
+    self.edge,self.center=edge/#list,center/#list
+    local target,why="rain","Mixed movement"
+    if last.hits-first.hits>=2 then target,why="arrive","Recovery"
+    elseif self.edge>0.55 then target,why="wall","Edge camping"
+    elseif self.center>0.55 then target,why="ring","Centre camping"
+    elseif length>150 and math.sqrt(dx*dx+dy*dy)/length>0.72 then target,why="pursuit","Predictable path"
+    elseif last.grazes-first.grazes>=4 or last.perfect-first.perfect>=2 or last.combo>=2 then
+        target,why="spiral","Strong run"
+    end
+    local original=name(event)
+    local best,chosen=-1,original
+    for _,kind in ipairs({original,target,"crossfire","rain","burst"}) do
+        local fit=kind==original and 1 or 0.6
+        local counter=kind==target and 1 or 0.1
+        local variety=kind==self.recent[1] and 0 or kind==self.recent[2] and 0.5 or 1
+        local score=0.45*fit+0.35*counter+0.20*variety
+        if score>best and not (kind==self.recent[1] and kind==self.recent[2]) then
+            best,chosen=score,kind
+        end
+    end
+    self.recent={chosen,self.recent[1]}
+    self.reason=string.format("%s / %s %.2f",chosen,chosen==target and why or "Music & variety",best)
+    if chosen==original then return event end
+    local copy={}
+    for k,v in pairs(event) do copy[k]=v end
+    local ai=chosen=="arrive" or chosen=="pursuit"
+    copy.type=ai and chosen or "straight"
+    copy.pattern=ai and "ai" or chosen
+    if ai then
+        copy.parameters={bullet_count=math.min(7,event.parameters.bullet_count),
+            speed=math.min(chosen=="arrive" and 135 or 190,event.parameters.speed)}
+    end
+    return copy
+end
+return Director

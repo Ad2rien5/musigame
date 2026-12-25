@@ -8,6 +8,7 @@ local Arena=require("arena")
 local Library=require("library")
 local Lesson=require("tutorial")
 local Profile=require("profile")
+local Run=require('music_run.controller')
 local s={state="menu"}
 local function stopPreview()
     if s.preview then s.preview:stop() end
@@ -114,6 +115,7 @@ local function poll()
     elseif type(result)=="string" then error(result)
     else
         s.track=Tracks.ready(result)
+        s.track.path=job.path
         if job.demo then
             local e=job.demo
             s.track.id,s.track.name,s.track.tempo=e.id,e.name,e.tempo
@@ -162,7 +164,8 @@ local function action(name)
         stopPreview()
         if name=="preview" then return end
     end
-    if name=="preview" then
+    if name=="run" then FX.motor(s);attempt(function() Run.open(s) end)
+    elseif name=="preview" then
         attempt(function() preview(s.state=="library" and s.catalog[s.cursor] or nil) end)
     elseif name=="challenge" then
         local from=math.max(0,math.min(s.track.preview or 0,s.track.duration-30))
@@ -234,6 +237,10 @@ function love.keypressed(key,_,repeated)
         if key=="escape" and s.track then back() end
         return
     end
+    if s.state=='run' then
+        if not repeated or key=='left' or key=='right' then Run.key(s,key) end
+        return
+    end
     if repeated and s.state~="lab" then return end
     if key=="f2" then s.inspect=not s.inspect;return end
     if key=="f11" then action("fullscreen");return end
@@ -242,7 +249,7 @@ function love.keypressed(key,_,repeated)
         return
     end
     if s.state=="menu" then
-        action(({["return"]="play",p="lab",b="library",h="popular",r="practice",j="challenge",t="tutorial",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
+        action(({["return"]="play",n="run",p="lab",b="library",h="popular",r="practice",j="challenge",t="tutorial",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
     elseif s.state=="practice" then
         local p=s.practice
         if key=="escape" then back()
@@ -286,6 +293,7 @@ function love.keypressed(key,_,repeated)
 end
 
 function love.focus(focused)
+    if not focused and s.state=='run' then Run.pause(s) end
     if not focused and (s.state=="music" or s.state=="countdown") then action("pause") end
 end
 
@@ -295,6 +303,11 @@ end
 
 function love.mousepressed(x,y,button)
     if button~=1 then return end
+    if s.state=='run' and s.run.mode=='ready' then
+        local u,v=Screen.point(x,y)
+        if u>=200 and u<=1172 and v>=197 and v<=489 then Run.seek(s,math.floor((u-200)/972*s.track.duration-30+.5)) end
+        return
+    end
     if s.state=="library" then
         local index=Menu.cardAt(Screen.point(x,y))
         if index then index=index+math.floor((s.cursor-1)/8)*8 end
@@ -311,6 +324,7 @@ function love.mousepressed(x,y,button)
 end
 
 function love.update(dt)
+    if s.state=='run' then Run.update(s,dt);return end
     if s.last~=s.state then s.last,s.fade=s.state,0.16 end
     s.fade=math.max(0,s.fade-dt)
     if s.preview and (not s.preview:isPlaying() or s.preview:tell("seconds")>=s.previewEnd) then stopPreview() end
@@ -367,6 +381,7 @@ function love.update(dt)
 end
 
 local function render()
+    if s.state=='run' then require('music_run.view')(s);return end
     if s.state=="menu" or s.state=="settings" then Menu.draw(s)
     elseif s.state=="practice" then Menu.practice(s)
     elseif s.state=="library" then Menu.library(s)

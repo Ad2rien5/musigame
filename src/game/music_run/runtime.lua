@@ -1,0 +1,312 @@
+-- Simulation uses the audio clock and a 1152 x 576 field in screen coordinates.
+local M = {}
+local function limit(x, a, b)
+    return math.max(a, math.min(b, x))
+end
+function M.value(c, k, t)
+    local v = c.features[k]
+    if not v then
+        return 0
+    end
+    local i = math.max(0, t * c.fps)
+    local n = math.floor(i)
+    local a = v[n + 1] or 0
+    return a + ((v[n + 2] or a) - a) * (i - n)
+end
+
+function M.basic(track)
+    local e = track.events
+    local f = {
+        energy = track.levels,
+        drums = {},
+        bass = {},
+        vocals = {},
+        other = {},
+        pitch = {},
+        timbre = {},
+        kick = {},
+        hat = {},
+        snare = {},
+    }
+    for i, b in ipairs(track.bands) do
+        f.bass[i], f.other[i], f.timbre[i] = b[1], b[2], b[3]
+        f.drums[i], f.kick[i], f.hat[i], f.snare[i] = b[1], b[1], b[3], b[2]
+        f.pitch[i], f.vocals[i] = 0.5 + b[2] * 0.35 - b[1] * 0.35, 0
+    end
+    local events = {}
+    for i, v in ipairs(e.list) do
+        local b = track.bands[1 + math.floor(v.time * 25)] or { 0, 0, 0 }
+        local kind = b[1] > 0.62 and "ring"
+            or b[3] > 0.65 and "tiles"
+            or b[2] > 0.5 and "flow"
+            or i % 2 == 0 and "beam"
+            or "gate"
+        events[#events + 1] = { kind = kind, time = v.time, phrase = i, power = v.intensity }
+    end
+    return {
+        basic = true,
+        features = f,
+        fps = 25,
+        bpm = e.bpm or 0,
+        confidence = 0,
+        gameplayEvents = events,
+        selectedStart = track.preview or 0,
+        beats = e.beats,
+        duration = track.duration,
+    }
+end
+
+--- Move only as fast as an unassisted player can follow.
+function M.prepare(c)
+    c.rest = {}
+    local first
+    for i = 1, #c.features.energy + 1 do
+        if (c.features.energy[i] or 1) < 0.008 then
+            first = first or i
+        elseif first then
+            if i - first >= math.ceil(0.25 * c.fps) then
+                for j = first, i - 1 do
+                    c.rest[j] = true
+                end
+            end
+            first = nil
+        end
+    end
+    c.motion = { 0 }
+    c.route = { 360 }
+    for i = 2, #c.features.energy do
+        local t = (i - 1) / c.fps
+        local target = 360 + (0.5 - M.value(c, "pitch", t)) * 368
+        local prev = c.route[i - 1]
+        c.route[i] = prev + limit(target - prev, -175 / c.fps, 175 / c.fps)
+        -- Smooth motion between accents and a brief, audible drum impulse.
+        local kick = math.max(M.value(c, "kick", t), 0.65 * M.value(c, "kick", t - 0.04))
+        c.motion[i] = c.motion[i - 1]
+            + (0.4 + 0.65 * M.value(c, "bass", t) + 1.55 * kick + 0.6 * M.value(c, "snare", t)) / c.fps
+    end
+    c.features.motion, c.features.route = c.motion, c.route
+    return c
+end
+
+-- One geometry definition for previews, the route filter and contact tests.
+function M.shape(c, e, t)
+    local v = M.value
+    local u = limit((t - e.time) / e.life, 0, 1)
+    local d = e.span
+    local phase = d > 0.001 and limit((v(c, "motion", t) - e.origin) / d, 0, 1) or u
+    local gap = e.gap
+    local y =
+        limit(v(c, "route", e.kind == "gate" and e.time + e.life * 0.5 or t) + e.offset, 100 + gap, 620 - gap)
+    if e.kind == "gate" then
+        return { x = e.flip and 64 + 1152 * phase or 1216 - 1152 * phase, y = y, gap = gap }
+    elseif e.kind == "flow" then
+        return { y = y, gap = gap + 40 * (1 - v(c, "bass", t)) + 260 * math.max(0, 1 - u * 4) }
+    elseif e.kind == "ring" then
+        return { r = math.max(1, 740 * (1 - phase)), angle = e.angle + e.spin * phase, arc = 0.91 + gap / 360 }
+    elseif e.kind == "beam" then
+        return { angle = e.angle + e.spin * phase }
+    end
+    return { col = e.col, row = e.row, shift = e.shift }
+end
+
+local function danger(kind, h, x, y, pad)
+    if kind == "gate" then
+        return math.abs(x - h.x) < 14 + pad and math.abs(y - h.y) > h.gap - pad
+    end
+    if kind == "flow" then
+        return math.abs(y - h.y) > h.gap - pad
+    end
+    if kind == "ring" then
+        local dx, dy = x - 640, y - 360
+        local r = math.sqrt(dx * dx + dy * dy)
+        return math.abs(r - h.r) < 12 + pad
+            and dx * math.cos(h.angle) + dy * math.sin(h.angle) < r * math.cos(h.arc) + pad
+    end
+    if kind == "beam" then
+        return math.abs((x - 640) * math.sin(h.angle) - (y - 360) * math.cos(h.angle)) < 9 + pad
+    end
+    local col, row = math.floor((x - 64) / 144), math.floor((y - 72) / 144)
+    return (col + 2 * row + h.shift) % 4 == 0 or (row == h.row and col == h.col)
+end
+M.danger = danger
+
+--- A diagonal grid step is 48.2 px. The player can walk 53.75 px per slice.
+local directions =
+    { { 0, 0 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
+local function safe(a, candidate)
+    local p = a.player
+    local list = { candidate }
+    for _, e in ipairs(a.active) do
+        list[#list + 1] = e
+    end
+    local frames, dead = {}, {}
+    for k = 1, 96 do
+        local t = a.time + k / 32
+        local frame = {}
+        for _, e in ipairs(list) do
+            if t >= e.time and t <= e.stop then
+                frame[#frame + 1] = { kind = e.kind, h = M.shape(a.chart, e, t) }
+            end
+        end
+        frames[k] = frame
+    end
+
+    -- Test intermediate points on each edge. A complete route ends the search.
+    local function clear(k, x, y, dx, dy)
+        for sub = 1, 4 do
+            for _, g in ipairs(frames[4 * k + sub]) do
+                if danger(g.kind, g.h, x + dx * sub / 4, y + dy * sub / 4, 15) then
+                    return false
+                end
+            end
+        end
+        return true
+    end
+    local budget = 4000
+    local function visit(k, col, row, x, y)
+        if k == 24 then
+            return true
+        end
+        local key = k * 576 + row * 32 + col
+        if dead[key] or budget <= 0 then
+            return false
+        end
+        budget = budget - 1
+        dead[key] = true
+        for _, d in ipairs(directions) do
+            local i, j = col + d[1], row + d[2]
+            if i >= 0 and i < 32 and j >= 0 and j < 18 then
+                local u, v = 82 + i * 36, 88 + j * 32
+                local dx, dy = u - x, v - y
+                if
+                    dx * dx + dy * dy <= (430 / 8) ^ 2
+                    and clear(k, x, y, dx, dy)
+                    and visit(k + 1, i, j, u, v)
+                then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+    return visit(0, math.floor((p.x - 64) / 36), math.floor((p.y - 72) / 32), p.x, p.y)
+end
+M.safe = safe
+
+local lifetime = { gate = 2.65, flow = 3.65, ring = 2.15, beam = 1.85, tiles = 0.31 }
+local function schedule(a, item)
+    local c, p, t = a.chart, a.player, item.time
+    if t >= a.finish or t - a.time < 0.748 or M.value(c, "energy", t) < 0.025 then
+        return
+    end
+    local overlap = 0
+    for _, e in ipairs(a.active) do
+        if e.stop >= t then
+            if e.kind == item.kind or item.kind == "flow" or e.kind == "flow" then
+                return
+            end
+            overlap = overlap + 1
+        end
+    end
+    if overlap >= 2 then
+        return
+    end
+    local phase = item.phrase or 0
+    local intensity = M.value(c, "energy", t)
+    if overlap > 0 and intensity < 0.5 then
+        return
+    end
+    local sign = phase % 2 == 0 and 1 or -1
+    local e = {
+        kind = item.kind,
+        time = t,
+        life = lifetime[item.kind],
+        origin = M.value(c, "motion", t),
+        gap = 136 - 36 * intensity,
+        offset = limit((360 - p.y) * 0.45, -90, 90),
+        angle = math.atan2 and math.atan2(p.y - 360, p.x - 640) or math.atan(p.y - 360, p.x - 640),
+        spin = sign * (0.7 + M.value(c, "timbre", t) * 1.3),
+        flip = p.x < 640,
+        row = math.floor((p.y - 72) / 144),
+        col = math.floor((p.x - 64) / 144),
+        shift = phase % 4,
+    }
+    if e.kind == "ring" then
+        e.angle = e.angle + sign * 1.12
+    end
+    if e.kind == "beam" then
+        e.angle = e.angle - 0.45 * e.spin
+    end
+    if e.kind == "gate" then
+        e.offset = p.y < 360 and 128 or -128
+    elseif e.kind == "flow" then
+        e.offset = p.y < 360 and 58 or -58
+    end
+    e.stop = e.time + e.life
+    e.span = M.value(c, "motion", math.min(c.duration - 0.04, e.stop)) - e.origin
+    if e.stop > c.duration then
+        e.span = 0
+    end
+    for attempt = 1, 3 do
+        if safe(a, e) then
+            a.active[#a.active + 1] = e
+            a.decision = e.kind .. " / route " .. attempt
+            return
+        end
+        e.gap = e.gap + 32
+        e.spin = e.spin * 0.65
+        e.angle = e.angle + 1
+    end
+    a.decision = "No route / skipped"
+end
+
+function M.new(c, start, duration)
+    local a = {
+        chart = c,
+        time = start,
+        from = start,
+        finish = math.min(duration, start + 60),
+        player = { x = 640, y = 360 },
+        hp = 5,
+        immune = 0,
+        index = 1,
+        active = {},
+        decision = "Listening",
+    }
+    while c.gameplayEvents[a.index] and c.gameplayEvents[a.index].time < start + 0.8 do
+        a.index = a.index + 1
+    end
+    return a
+end
+
+function M.update(a, at, dx, dy)
+    local c = a.chart
+    at = math.min(a.finish, at)
+    while a.time < at and a.hp > 0 do
+        local dt = math.min(1 / 120, at - a.time)
+        a.time = a.time + dt
+        local t, p = a.time, a.player
+        local step = 430 * dt / math.max(1, math.sqrt(dx * dx + dy * dy))
+        p.x, p.y = limit(p.x + dx * step, 72, 1208), limit(p.y + dy * step, 80, 640)
+        local item = c.gameplayEvents[a.index]
+        while item and item.time <= t + 0.95 do
+            schedule(a, item)
+            a.index = a.index + 1
+            item = c.gameplayEvents[a.index]
+        end
+        a.silent = c.rest[1 + math.floor(t * c.fps)]
+        for i = #a.active, 1, -1 do
+            local e = a.active[i]
+            if t > e.stop then
+                table.remove(a.active, i)
+            elseif a.silent and t >= e.time then
+                e.held = e.held or t
+            elseif e.held then
+                table.remove(a.active, i)
+            elseif t >= e.time and t >= a.immune and danger(e.kind, M.shape(c, e, t), p.x, p.y, 7) then
+                a.hp, a.immune = a.hp - 1, t + 1.5
+            end
+        end
+    end
+end
+return M

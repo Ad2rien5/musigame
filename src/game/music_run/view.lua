@@ -1,0 +1,311 @@
+local g = love.graphics
+local menu = require("front.menu")
+local label = menu.label
+local sim = require("music_run.runtime")
+local mint = { 0.3, 1, 0.84 }
+local violet = { 0.65, 0.53, 1 }
+local gold = { 1, 0.76, 0.26 }
+local pink = { 1, 0.19, 0.4 }
+local dim = { 0.63, 0.69, 0.83 }
+local colors = { pink, violet, mint, gold }
+local layers = { "drums", "bass", "vocals", "other" }
+local tips = {
+    gate = "Find the opening",
+    ring = "Exit through the break",
+    tiles = "Leave the marked tiles",
+    flow = "Follow the melody",
+    beam = "Step clear of the sweep",
+}
+
+local function card(x, y, w, h)
+    g.setColor(0.075, 0.085, 0.16)
+    g.rectangle("fill", x, y, w, h, 10)
+end
+local function selection(s, r)
+    local c = r.chart
+    label(16, "M U S I C    R U N     /     01    SELECT A PASSAGE", 75, 47, mint)
+    local _, lines = g.getFont():getWrap(s.track.name, 460)
+    label(36, lines[1], 75, 82)
+    if not c then
+        local info = {
+            loading = "Separating audio   /   " .. r.progress .. "%",
+            busy = "Finishing previous recording",
+            error = "Stem analysis unavailable. Run scripts/setup-music-run.sh on macOS.",
+        }
+        label(24, info[r.mode], 0, 299, nil, 1280)
+        card(260, 363, 760, 8)
+        g.setColor(mint)
+        g.rectangle("fill", 260, 363, 7.6 * r.progress, 8, 4)
+        label(16, "B   Use basic frequency analysis       /       Esc   Menu", 0, 418, dim, 1280)
+        if r.mode == "loading" then
+            label(
+                14,
+                "First analysis can take several minutes. You can play while it finishes locally.",
+                0,
+                463,
+                violet,
+                1280
+            )
+        end
+        return
+    end
+    local duration = s.track.duration
+    local right = math.min(duration, r.start + 60)
+    label(16, c.basic and "BASIC    /    FREQUENCY ESTIMATES" or "DEMUCS    /    FOUR STEMS", 77, 143, violet)
+    label(19, menu.clock(r.start) .. "   —   " .. menu.clock(right), 790, 140, mint, 411, "right")
+    card(72, 185, 1136, 316)
+    for i, k in ipairs(layers) do
+        local y = 163 + i * 72
+        label(14, c.basic and ({ "LOW", "BASS", "—", "MID" })[i] or k:upper(), 98, y - 8, colors[i])
+        for j = 0, 323 do
+            local t = duration * j / 324
+            local h = 1 + sim.value(c, k, t) * 25
+            local col = colors[i]
+            g.setColor(col[1], col[2], col[3], t >= r.start and t <= right and 0.96 or 0.26)
+            g.rectangle("fill", 200 + 3 * j, y - h, 2, h * 2)
+        end
+    end
+    g.setColor(mint)
+    g.rectangle("line", 200 + 972 * r.start / duration, 197, 972 * (right - r.start) / duration, 292, 5)
+    if r.preview then
+        local x = 200 + 972 * s.track.source:tell("seconds") / duration
+        g.setColor(1, 1, 1)
+        g.line(x, 197, x, 489)
+    end
+    label(
+        16,
+        "Click timeline    /    Arrows ±1s    /    Shift ±5s    /    Home   Auto    /    M   Preview    /    Esc   Menu",
+        0,
+        521,
+        dim,
+        1280
+    )
+    label(
+        19,
+        "Move with WASD or arrows. Amber warns you. Pink hurts. Follow the mint opening.",
+        0,
+        578,
+        nil,
+        1280
+    )
+    label(24, "ENTER    /    START RUN", 0, 625, mint, 1280)
+    label(
+        14,
+        c.basic and "B    /    Return to stem analysis" or "B    /    Compare basic analysis",
+        0,
+        673,
+        dim,
+        1280
+    )
+end
+
+local function hazard(a, e)
+    local pre = a.time < e.time
+    local h = sim.shape(a.chart, e, e.held or math.max(e.time, a.time))
+    local c = e.held and dim or pre and gold or pink
+    local function tint(alpha)
+        g.setColor(c[1], c[2], c[3], alpha)
+    end
+    local function bar(x, y, w, height)
+        tint(pre and 0.13 or 0.46)
+        g.rectangle("fill", x, y, w, height)
+        tint(1)
+        g.rectangle("line", x, y, w, height)
+    end
+    g.setLineWidth(2)
+    if e.kind == "gate" or e.kind == "flow" then
+        local x, w = h.x and h.x - 14 or 64, h.x and 28 or 1152
+        if e.kind == "flow" and pre then
+            h = sim.shape(a.chart, e, e.time + 0.92)
+        end
+        if h.y - h.gap > 72 then
+            bar(x, 72, w, h.y - h.gap - 72)
+        end
+        if h.y + h.gap < 648 then
+            bar(x, h.y + h.gap, w, 648 - h.y - h.gap)
+        end
+        g.setColor(mint)
+        for _, side in ipairs({ -1, 1 }) do
+            local y = h.y + side * h.gap
+            g.line(x - 6, y, x + w + 6, y)
+        end
+        if h.x then
+            local dir = e.flip and 1 or -1
+            label(24, e.flip and ">>" or "<<", h.x + dir * 56 - 30, h.y - 14, mint, 60)
+        end
+    elseif e.kind == "ring" then
+        local radius = pre and 276 or h.r
+        if pre then
+            -- Mark where the moving exit will be when it reaches the player.
+            local p = a.player
+            local distance = math.sqrt((p.x - 640) ^ 2 + (p.y - 360) ^ 2)
+            local target = e.angle + e.spin * (1 - math.min(1, distance / 740))
+            g.setColor(mint)
+            for i = 1, 5 do
+                local r = 100 + 18 * i
+                g.circle("fill", 640 + math.cos(target) * r, 360 + math.sin(target) * r, 2 + i * 0.45)
+            end
+        end
+        tint(pre and 0.6 or 1)
+        g.setLineWidth(pre and 3 or 24)
+        g.arc("line", "open", 640, 360, radius, h.angle + h.arc, h.angle + 2 * math.pi - h.arc, 128)
+        g.setColor(mint)
+        for _, angle in ipairs({ h.angle + h.arc, h.angle - h.arc }) do
+            g.circle("fill", 640 + radius * math.cos(angle), 360 + radius * math.sin(angle), 7)
+        end
+    elseif e.kind == "beam" then
+        local function line(angle, w)
+            g.setLineWidth(w)
+            local x, y = 700 * math.cos(angle), 700 * math.sin(angle)
+            g.line(640 - x, 360 - y, 640 + x, 360 + y)
+        end
+        tint(0.14)
+        for i = 1, 7 do
+            line(h.angle + e.spin * i / 20, 2)
+        end
+        tint(1)
+        line(h.angle, pre and 3 or 18)
+    else
+        for x = 64, 1072, 144 do
+            for y = 72, 504, 144 do
+                if sim.danger("tiles", h, x + 72, y + 72, 0) then
+                    bar(x + 1, y + 1, 142, 142)
+                    if pre then
+                        local extent = 65 * math.min(1, (e.time - a.time) / 0.95)
+                        g.rectangle("line", x + 72 - extent, y + 72 - extent, 2 * extent, 2 * extent)
+                    end
+                end
+            end
+        end
+    end
+    g.setLineWidth(1)
+end
+
+return function(s)
+    local r = s.run
+    g.push("all")
+    g.clear(0.025, 0.034, 0.078)
+    if not r.arena then
+        selection(s, r)
+        g.pop()
+        return
+    end
+    local a = r.arena
+    local t, p = a.time, a.player
+    local bass = sim.value(r.chart, "bass", t)
+    local kick = sim.value(r.chart, "kick", t)
+    local snare = sim.value(r.chart, "snare", t)
+    card(62, 70, 1156, 580)
+    g.setColor(0.14, 0.20, 0.32, 0.5 + 0.28 * bass)
+    for i = 0, 16 do
+        g.line(64 + i * 72, 72, 64 + i * 72, 648)
+    end
+    for i = 0, 8 do
+        g.line(64, 72 + i * 72, 1216, 72 + i * 72)
+    end
+    if s.effects then
+        g.setColor(0.36, 0.86, 1, 0.18 + 0.65 * kick)
+        g.setLineWidth(1 + 4 * kick)
+        g.rectangle("line", 62, 70, 1156, 580, 9)
+        g.setLineWidth(1)
+        g.setColor(0.7, 0.47, 1, 0.2 + 0.65 * snare)
+        for i = 0, 15 do
+            local y = 90 + 36 * i
+            local h = 3 + 14 * snare
+            g.rectangle("fill", 49 - h, y, h, 3)
+            g.rectangle("fill", 1231, y, h, 3)
+        end
+    end
+    local sx, sy, sc = require("front.screen").transform()
+    g.intersectScissor(sx + 64 * sc, sy + 72 * sc, 1152 * sc, 576 * sc)
+    for _, e in ipairs(a.active) do
+        hazard(a, e)
+    end
+    if r.hit and t - r.hit < 0.38 then
+        local u = (t - r.hit) / 0.38
+        g.setColor(1, 0.35, 0.4, 1 - u)
+        g.circle("line", p.x, p.y, 16 + 58 * u)
+        label(16, "-1", p.x - 24, p.y - 36 - u * 32, pink, 48)
+    end
+    g.setColor(0.25, 1, 0.82, 0.22)
+    g.circle("fill", p.x, p.y, 16 + 4 * bass)
+    g.setColor(mint)
+    g.circle("line", p.x, p.y, 12)
+    g.setColor(1, 1, 1, t < a.immune and 0.6 + 0.35 * math.cos(t * 30) or 1)
+    g.circle("fill", p.x, p.y, 7)
+    g.setScissor(sx, sy, 1280 * sc, 720 * sc)
+    for i = 1, 5 do
+        g.setColor(i <= a.hp and mint or dim)
+        g.rectangle(i <= a.hp and "fill" or "line", 44 + i * 26, 36, 20, 9, 3)
+    end
+    label(19, "M U S I C    R U N", 390, 19, nil, 500)
+    g.setColor(mint)
+    g.rectangle("fill", 390, 52, 500 * (t - a.from) / (a.finish - a.from), 3)
+    label(24, menu.clock(a.finish - t), 997, 23, mint, 217, "right")
+    local e = a.active[#a.active]
+    label(
+        16,
+        a.silent and "REST"
+            or e and (e.kind:upper() .. "    /    " .. tips[e.kind])
+            or "Move with WASD or arrows",
+        64,
+        671,
+        gold
+    )
+    label(14, "F1   Director     F2   Rhythm     F3   Layers", 740, 674, dim, 475, "right")
+    if r.f1 then
+        label(14, a.decision, 207, 31, dim)
+    end
+    if r.f2 then
+        label(
+            14,
+            string.format("%d BPM    %.0f%%", r.chart.bpm or 0, 100 * r.chart.confidence),
+            902,
+            31,
+            violet
+        )
+    end
+    if r.f3 then
+        card(p.x < 350 and 961 or 79, 94, 240, 133)
+        local shift = p.x < 350 and 882 or 0
+        for i, k in ipairs(layers) do
+            label(
+                14,
+                r.chart.basic and ({ "LOW", "BASS", "—", "MID" })[i] or k:upper(),
+                92 + shift,
+                80 + i * 28,
+                colors[i]
+            )
+            g.setColor(colors[i])
+            g.rectangle("fill", 174 + shift, 86 + i * 28, 130 * sim.value(r.chart, k, t), 6)
+        end
+    end
+    if e and t < e.time then
+        local remaining = math.min(1, (e.time - t) / 0.95)
+        g.setColor(gold)
+        g.rectangle("fill", 640 - 140 * remaining, 679, 280 * remaining, 3)
+    end
+    if r.mode ~= "play" then
+        card(356, 279, 568, 162)
+        local title = ({ won = "RUN COMPLETE", lost = "TRY AGAIN", interrupted = "Audio interrupted" })[r.mode]
+        label(
+            36,
+            r.mode == "count" and tostring(math.ceil(r.count)) or title or "PAUSED",
+            356,
+            312,
+            mint,
+            568
+        )
+        label(
+            16,
+            r.mode == "count" and "WASD   /   Move"
+                or title and "R   Retry      Esc   Selection"
+                or "Enter   Resume      Esc   Selection",
+            356,
+            385,
+            nil,
+            568
+        )
+    end
+    g.pop()
+end

@@ -47,7 +47,7 @@ local function rows(s)
     elseif s.state=="won" or s.state=="lost" then
         return {{"retry","Retry","R"},{"back","Main menu","ESC"}}
     end
-    return {{"play","Play track","ENTER"},{"library","Song library","B"},{"popular","Popular tracks","H"},
+    return {{"play","Survival","ENTER"},{"run","Music Run   /   60s","N"},{"library","Song library","B"},{"popular","Popular tracks","H"},
         {"tutorial","Training","T"},{"practice","Practice mode","R"},
         {"difficulty","Difficulty",s.level},{"lab","Music & AI Lab","P"},
         {"settings","Settings","S"}}
@@ -57,7 +57,7 @@ local function layout(s)
     if s.state=="paused" then return 445,315,390 end
     if s.state=="won" or s.state=="lost" then return 445,470,390 end
     if s.state=="settings" then return 88,165,402 end
-    return 88,188,430
+    return 88,174,430
 end
 
 function Menu.hit(s,mx,my)
@@ -106,8 +106,8 @@ function Menu.draw(s)
     g.setColor(0.33,0.96,0.85,0.15+power*0.4)
     g.circle("line",900,279,107+power*14)
     if s.state=="menu" then
-        label(16,"O    /    Open local audio",90,611,mint)
-        label(16,"Q    /    Quit",390,611,violet)
+        label(16,"O    /    Open local audio",90,647,mint)
+        label(16,"Q    /    Quit",390,647,violet)
         label(14,s.preview and "M    /    Stop preview" or "M    /    Preview",780,350,mint,240)
         local pos=s.preview and s.track.source:tell("seconds")/track.duration or 0
         for i=0,119 do
@@ -130,7 +130,7 @@ function Menu.draw(s)
         label(14,(s.badges[b[1]] and "+ " or "- ")..b[2],680+(i-1)*150,621,s.badges[b[1]] and mint or dim,150)
     end
     if s.legacy then label(14,"Legacy best   "..s.legacy,750,501,dim,300) end
-    label(14,s.message or "Drop MP3, WAV or OGG here. Drop a JSON chart after selecting a track.",88,658,dim)
+    label(14,s.message or "Drop MP3, WAV or OGG here. Drop a JSON chart after selecting a track.",88,680,dim)
 end
 
 local function cardPosition(i)

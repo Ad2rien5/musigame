@@ -24,22 +24,17 @@ local function begin(s, index)
     track.source:stop()
     l.index, l.start, l.success = index, step[3], nil
     local e = track.events
-    local a = Arena.new(
-        {
-            list = {},
-            beats = e.beats,
-            bpm = e.bpm,
-            tempos = e.tempos,
-            levels = e.levels,
-            bands = e.bands,
-            rests = e.rests,
-            sections = e.sections,
-            survival = true,
-        },
-        "Normal",
-        false,
-        false
-    )
+    local a = Arena.new({
+        list = {},
+        beats = e.beats,
+        bpm = e.bpm,
+        tempos = e.tempos,
+        levels = e.levels,
+        bands = e.bands,
+        rests = e.rests,
+        sections = e.sections,
+        survival = true,
+    }, "Normal", false, false)
     s.arena = a
     a.training, a.time = true, l.start
     a:update(l.start)
@@ -69,9 +64,17 @@ local function targets(a)
         local u, v = math.cos(i * math.pi / 4), math.sin(i * math.pi / 4)
         shots[i] = { x = p.x + 92 * u, y = p.y + 92 * v, vx = -38 * u, vy = -38 * v, size = 7 }
     end
-    a.groups = { { event = {}, pattern = "burst", start = a.time, stop = a.time + 1.6, manager = {
-        enemys = shots,
-    } } }
+    a.groups = {
+        {
+            event = {},
+            pattern = "burst",
+            start = a.time,
+            stop = a.time + 1.6,
+            manager = {
+                enemys = shots,
+            },
+        },
+    }
 end
 
 function Lesson.update(s)

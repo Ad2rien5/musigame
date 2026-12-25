@@ -1,4 +1,4 @@
-Enemy = {}
+local Enemy = {}
 Enemy.__index = Enemy
 
 function Enemy:new (screen_x_size, screen_y_size)

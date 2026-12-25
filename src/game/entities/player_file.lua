@@ -1,4 +1,4 @@
-Player = {}
+local Player = {}
 Player.__index = Player
 
 function Player:new (screen_x_size, screen_y_size)

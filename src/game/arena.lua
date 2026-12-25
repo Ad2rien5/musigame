@@ -4,6 +4,9 @@ local Director=require("ai.director")
 local Boss=require("ai.boss")
 local Manager = require("entities.enemy_manager").EnemyManager
 local Player = require("entities.player_file").Player
+local Survival=require("gameplay.survival")
+local Utility=require("ai.utility")
+local cfg=require("config.balance")
 local Arena = {}
 Arena.__index = Arena
 local tau = 2*math.pi
@@ -22,14 +25,15 @@ function Arena.new(chart,level,adaptive,enabled)
     },Arena)
     self.player.speed,self.player.dashSpeed=625,1250
     self.shieldCD,self.blocks,self.cores=0,0,0
-    self.authored=chart.authored
+    self.survival=chart.survival
+    self.simple=self.survival
     self.genre=chart.genre
     self.bossName=({Rock="RIOT ENGINE",Metal="RIOT ENGINE",Rap="BASS REACTOR",Latin="HARMONIA",Classical="HARMONIA",Ragtime="HARMONIA"})[chart.genre] or "NOVA CORE"
     for i,e in ipairs(schedule(chart)) do
         local group = {event=e,id=i,pattern=e.pattern or
             ((e.type=="explode" or e.type=="bass_explosion") and "burst" or "ai"),
             angle=e.direction or i*2.4, start=e.time, stop=e.time+(e.duration or 4)}
-        group.warn = math.max(0,e.time-(e.warning or 0.6))
+        group.warn = math.max(0,e.time-(chart.survival and cfg.warning or e.warning or 0.6))
         self.queue[i] = group
     end
     table.sort(self.queue,function(a,b)
@@ -77,7 +81,7 @@ end
 function Arena:reflect(dt)
     for i=#self.returns,1,-1 do
         local shot=self.returns[i]
-        local dx,dy=800-shot.x,202-shot.y
+        local dx,dy=(self.bossX or 800)-shot.x,202-shot.y
         local distance=math.sqrt(dx*dx+dy*dy)
         local travel=dt*900
         if not shot.boss then
@@ -124,6 +128,7 @@ function Arena:dash(time)
     if self.player.cooldown>0 then return end
     self.player:dash()
     self.dashes=self.dashes+1
+    if self.survival then return Survival.dash(self,time) end
     if self.simple then
         if self:block(time)=="perfect" then
             self.player.cooldown=.65
@@ -137,7 +142,7 @@ end
 function Arena:windows()
     if not self.simple then return .13,.06 end
     local period=60/math.max(1,self.beat.bpm)
-    return math.min(.18,period*.45),math.min(.1,period*.25)
+    return math.min(self.survival and cfg.good or .18,period*.45),math.min(self.survival and cfg.perfect or .1,period*.25)
 end
 
 function Arena:block(time)
@@ -245,7 +250,13 @@ function Arena:activate(g)
     g.manager = m
     m.player_size,m.movement = p.hitbox,e.type=="bass_explosion" and "explode" or e.type
     m:update_status(g.speed,7)
-    if g.pattern=="laser" then
+    if g.shots then
+        m.enemys=g.shots
+        for i=#g.shots,1,-1 do
+            local shot=g.shots[i]
+            if (shot.x-p.x)^2+(shot.y-p.y)^2<90^2 then table.remove(g.shots,i) end
+        end
+    elseif g.pattern=="laser" then
         if g.start==g.warn then g.line=g.line+((g.line>320) and -150 or 150) end
         g.stop=math.min(g.stop,g.start+0.4)
     else
@@ -263,6 +274,7 @@ local staticBeat={bands={0,0,0},pulse=0,energy=0}
 local function advanceGroup(g,dt,p,time,speed,b)
     local m = g.manager
     local motion=math.max(0,math.min(dt,time-g.start))*speed
+    if g.shots then Utility.advance(g,motion,p);return end
     g.motion=(g.motion or 0)+motion
     if g.pattern=="ring" then
         g.radius=(g.radius or 0)+motion*g.speed*(1+0.45*b.bands[1])
@@ -311,13 +323,14 @@ function Arena:contact(e,distance)
         self.invulnerable,self.combo,self.shake=1.5,1,0.18
         self.sparks[#self.sparks+1]={x=p.x,y=p.y,age=0,hit=true}
         e.grazed=true
-    elseif distance < p.hitbox+17 and not e.grazed then
+    elseif distance < p.hitbox+(self.survival and cfg.near or 17) and not e.grazed then
         e.near=true
         self.nearUntil=self.time+0.07
     elseif e.near and not e.grazed then
         e.grazed=true
+        self.lastRisk=self.time
         self.grazes=self.grazes+1
-        self.charge=math.min(100,self.charge+3)
+        if not self.survival then self.charge=math.min(100,self.charge+3) end
         self.combo=math.min(5,self.combo+0.2)
         self.best=math.max(self.combo,self.best)
         local bonus=math.floor(50*self.combo+0.5)*(self.drive>0 and 2 or 1)
@@ -357,7 +370,7 @@ function Arena:step(dt)
     if b.rising and not b.dropSoon and t>(self.nextRise or 0) then
         self.cues.rise,self.nextRise=true,t+4
     end
-    self.score=self.score+100*(dt+math.min(dt,self.drive))
+    self.score=self.score+(self.survival and 8 or 100)*(dt+math.min(dt,self.drive))
     self.speed=(self.static and 1 or b.speed)*(self.drive>0 and 0.65 or 1)
     self.peakSpeed=math.max(self.peakSpeed,self.speed)
     self.drive=math.max(0,self.drive-dt)
@@ -371,7 +384,8 @@ function Arena:step(dt)
     end
     p:update(dt)
     if self.core and b.index>=self.core.expire then self.core=nil end
-    if self.simple and not b.frozen and self:overdrive() then self.cues.drive=true end
+    if self.survival then Survival.update(self,dt) end
+    if self.simple and not self.survival and not b.frozen and self:overdrive() then self.cues.drive=true end
     if not self.simple and not self.training and not b.frozen and previous~=b.index and b.index%16==0 then
         for j=1,16 do
             local x,y=140+(j*373+b.index*47)%1320,160+(j*233+b.index*53)%580
@@ -395,11 +409,12 @@ function Arena:step(dt)
     end
     if self.boss then
         local prev=self.phase
-        self.phase,self.remaining=Boss.phase(t,self.duration)
+        self.phase,self.remaining=Boss.phase(t,self.beat.chart.bossEnd or self.duration)
+        if self.survival and self.phase and self.shield<=0 then self.phase="defeated" end
         if self.phase=="intro" and not prev then self.cues.arrival=true end
     end
     if not b.frozen then self:reflect(dt) end
-    if self.director then self.director:observe(t,p,#self.hits,self.grazes,self.dashes,self.perfect,self.combo,self.blocks,self.cores) end
+    if self.director and not self.survival then self.director:observe(t,p,#self.hits,self.grazes,self.dashes,self.perfect,self.combo,self.blocks,self.cores) end
     if not self.lastTrail or t-self.lastTrail>0.016 then
         self.trail[#self.trail+1]={x=p.x,y=p.y,age=0,life=p.dashing and 0.25 or 0.11}
         self.lastTrail=t
@@ -412,11 +427,11 @@ function Arena:step(dt)
     end
     while self.queue[self.index] and self.queue[self.index].warn<=t do
         local g=self.queue[self.index]
-        if self.director and not g.event.phase and g.pattern~="tunnel" then
+        if self.director and not self.survival and not g.event.phase and g.pattern~="tunnel" then
             local selected=self.director:choose(g.event,b)
             if selected~=g.event then g.event,g.pattern=selected,selected.pattern end
         end
-        if not self.authored and g.event.phase and g.pattern~="laser" then
+        if not self.survival and g.event.phase and g.pattern~="laser" then
             local styles={["RIOT ENGINE"]={"crossfire","burst"},["BASS REACTOR"]={"ring","wall"},HARMONIA={"spiral","ring"}}
             local style=styles[self.bossName]
             if style then g.pattern=style[1+g.id%2] end
@@ -430,7 +445,14 @@ function Arena:step(dt)
         g.half=self.director and (self.director.recovery or b.base>1.25) and 105 or 70
         if g.pattern=="laser" then self.cues.laser=true end
         prepare(g,p)
-        self.warnings[#self.warnings+1]=g
+        local accepted=true
+        if self.survival and not self.custom and self.director then
+            local f=difficulty[self.level]
+            local params=g.event.parameters
+            accepted=not b.frozen and g.start-t>=.599 and Utility.choose(self,g,
+                params.bullet_count*f[1]*self.scale,math.max(190,params.speed)*f[2]*1.3)
+        end
+        if accepted and not (self.survival and g.event.phase and self.shield<=0) then self.warnings[#self.warnings+1]=g end
         self.index=self.index+1
     end
     for i=#self.warnings,1,-1 do

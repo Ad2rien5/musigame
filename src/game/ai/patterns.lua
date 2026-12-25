@@ -30,7 +30,7 @@ function patterns.evade(e, c)
         end
     end
     if not dx then return patterns.wander(e,c) end
-    if best == 0 then return patterns.explode(e,c) end
+    if best == 0 then return patterns.explode(e) end
     return velocity(dx,dy,e.max_speed)
 end
 
@@ -64,7 +64,7 @@ for _,mode in ipairs({"alignment","cohesion","separation"}) do
     patterns[name] = function(e,c) return flock(e,c,name) end
 end
 
-function patterns.explode(e,c)
+function patterns.explode(e)
     local angle = e.burst_angle or e.phase
     return math.cos(angle)*e.max_speed, math.sin(angle)*e.max_speed
 end

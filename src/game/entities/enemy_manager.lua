@@ -1,4 +1,4 @@
-EnemyManager = {}
+local EnemyManager = {}
 EnemyManager.__index = EnemyManager
 
 local enemyfile = require("entities.enemy_file")
@@ -64,8 +64,6 @@ function EnemyManager:update_pos (dt, player_x, player_y, motionDt)
     end
 
     local hit = false
-    local en_x, en_y = 0, 0
-    local distance = 0.0
 
     local vx, vy = 0, 0
     if self.last_x and dt > 0 then
@@ -88,15 +86,15 @@ function EnemyManager:update_pos (dt, player_x, player_y, motionDt)
     local velocities = self.velocities or {}
     self.velocities = velocities
     for i = 1, #self.enemys do
-        local vx, vy = move(self.enemys[i], context)
+        local dx, dy = move(self.enemys[i], context)
         velocities[i] = velocities[i] or {}
-        velocities[i].vx, velocities[i].vy = vx, vy
+        velocities[i].vx, velocities[i].vy = dx, dy
     end
 
     for i = 1, #self.enemys do
         local velocity = velocities[i]
-        en_x, en_y = self.enemys[i]:update_pos(motionDt or dt, velocity.vx, velocity.vy)
-        distance = math.sqrt((en_x - player_x)^2 + (en_y - player_y)^2)
+        local en_x, en_y = self.enemys[i]:update_pos(motionDt or dt, velocity.vx, velocity.vy)
+        local distance = math.sqrt((en_x - player_x)^2 + (en_y - player_y)^2)
 
         if not (hit) and (distance < (self.player_size + self.enemys[i].size)) then
             hit = true

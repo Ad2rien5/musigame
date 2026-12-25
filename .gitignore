@@ -40,5 +40,11 @@ luac.out
 *.x86_64
 *.hex
 
-# PYTHON
-## 
+# Python and local analysis artifacts
+__pycache__/
+*.py[cod]
+.venv/
+*.mp3
+*.th
+*.audio
+*.love

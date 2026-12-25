@@ -31,7 +31,8 @@ local function preview(entry)
     if source:play() then s.preview,s.previewEnd=source,start+15 end
 end
 
-function love.load()
+function love.load(args)
+    s.legacyTest=args and args[1]=="--legacy"
     love.filesystem.setIdentity("musigame")
     Profile.load(s)
     love.window.setMode(1280,720,{resizable=true,minwidth=640,minheight=360})
@@ -126,7 +127,7 @@ local function poll()
             Library.remember(s,job.entry.id)
         end
         s.job,s.state=nil,"menu"
-        s.message=not job.demo and "Audio analyzed. Drop a JSON chart to override." or nil
+        s.message=not job.demo and "Audio ready. Enter to select a passage." or nil
         Profile.refresh(s)
     end
 end
@@ -164,7 +165,8 @@ local function action(name)
         stopPreview()
         if name=="preview" then return end
     end
-    if name=="run" then FX.motor(s);attempt(function() Run.open(s) end)
+    if name=="guide" then require("music_run.guide").open(s)
+    elseif name=="run" then FX.motor(s);attempt(function() Run.open(s) end)
     elseif name=="preview" then
         attempt(function() preview(s.state=="library" and s.catalog[s.cursor] or nil) end)
     elseif name=="challenge" then
@@ -246,13 +248,18 @@ function love.keypressed(key,_,repeated)
         return
     end
     if repeated and s.state~="lab" then return end
-    if key=="f2" or key=="2" then s.inspect=not s.inspect;return end
-    if key=="f1" or key=="1" then
+    if key=="f2" or (key=="2" and s.state~="lab") then s.inspect=not s.inspect;return end
+    if key=="f1" or (key=="1" and s.state~="lab") then
         if s.state=="lab" then s.lab:key("v") else s.debug=not s.debug end
         return
     end
     if s.state=="menu" then
-        action(({["return"]="run",n="run",v="play",p="lab",b="library",h="popular",r="practice",j="challenge",t="tutorial",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
+        -- Old controller is available only in the regression harness.
+        if s.legacyTest then
+            local old=({v="play",l="difficulty"})[key]
+            if old then action(old);return end
+        end
+        action(({["return"]="run",n="run",p="lab",b="library",h="popular",t="guide",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings"})[key])
     elseif s.state=="practice" then
         local p=s.practice
         if key=="escape" then back()

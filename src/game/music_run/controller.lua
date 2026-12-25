@@ -1,6 +1,7 @@
 local Runtime = require("music_run.runtime")
 local json = require("vendor.json")
 local Run = {}
+local Score = require("music_run.score")
 local Memory = require("music_run.memory")
 local job
 
@@ -128,6 +129,11 @@ local function begin(s, retry)
     local memory = retry and r.arena.memory
     local start = retry and Memory.retry(memory, r.arena.time) or r.start
     r.arena = Runtime.new(r.chart, start, s.track.duration, r.full, memory)
+    r.arena.noAI = s.director == false
+    r.arena.noAssist = s.adaptive == false
+    r.key = Score.key(s.track, r)
+    r.best = s.records[r.key] or 0
+    r.unsaved = nil
     r.mode, r.count, r.hit = "count", 2, nil
     s.track.source:setVolume(s.volume / 100)
     s.track.source:seek(start)
@@ -152,6 +158,9 @@ function Run.seek(s, at)
 end
 
 function Run.key(s, key)
+    if s.run.guide then
+        return require("music_run.guide").key(s, key)
+    end
     local r = s.run
     local source = s.track.source
     key = ({ ["1"] = "f1", ["2"] = "f2", ["3"] = "f3", ["0"] = "home" })[key] or key
@@ -243,6 +252,17 @@ function Run.update(s, dt)
         local down = love.keyboard.isDown
         local x = (down("d", "right") and 1 or 0) - (down("a", "left") and 1 or 0)
         local y = (down("s", "down") and 1 or 0) - (down("w", "up") and 1 or 0)
+        if r.guide then
+            local hp = a.hp
+            Runtime.update(a, a.time + dt, x, y)
+            if a.hp < hp then
+                r.hit = a.time
+            end
+            if a.time >= a.finish or a.hp <= 0 then
+                r.mode = "won"
+            end
+            return
+        end
         local t = source:tell("seconds")
         if not source:isPlaying() then
             if a.time + dt + 0.2 < s.track.duration then
@@ -259,6 +279,11 @@ function Run.update(s, dt)
         if a.hp <= 0 or a.time >= a.finish then
             stop(s)
             r.mode = a.hp <= 0 and "lost" or "won"
+            if r.mode == "won" and a.score.points > r.best then
+                r.best = a.score.points
+                s.records[r.key] = r.best
+                r.unsaved = not love.filesystem.write("scores.json", json.encode(s.records))
+            end
         end
     elseif
         r.preview and (not source:isPlaying() or (not r.full and source:tell("seconds") >= r.start + 60))

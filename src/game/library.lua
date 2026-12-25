@@ -10,7 +10,20 @@ local songs={
     {"Chop Suey!","System of a Down","Metal"},{"Gas Gas Gas","Manuel","EDM"},
     {"Şımarık","Tarkan","Pop"},{"Bir Derdim Var","Mor ve Ötesi","Rock"},
     {"Senden Daha Güzel","Duman","Rock"},{"Fark Var","Ceza","Rap"},
-    {"Aklımı Kaçırırdım","Yüzyüzeyken Konuşuruz","Pop"}
+    {"Aklımı Kaçırırdım","Yüzyüzeyken Konuşuruz","Pop"},
+    {"Billie Jean","Michael Jackson","Pop"},{"Beauty and a Beat","Justin Bieber ft. Nicki Minaj","EDM"},
+    {"DtMF","Bad Bunny","Latin"},{"APT.","ROSÉ & Bruno Mars","Pop"},
+    {"BIRDS OF A FEATHER","Billie Eilish","Pop"},{"Not Like Us","Kendrick Lamar","Rap"},
+    {"Die With A Smile","Lady Gaga & Bruno Mars","Pop"},{"Golden","HUNTR/X","Pop"},
+    {"End of Beginning","Djo","Pop"},{"Beautiful Things","Benson Boone","Pop"},
+    {"Bohemian Rhapsody","Queen","Rock"},{"Rap God","Eminem","Rap"},
+    {"Master of Puppets","Metallica","Metal"},{"Bangarang","Skrillex","EDM"},
+    {"Time","Hans Zimmer","Classical"},{"Someone Like You","Adele","Pop"},
+    {"One More Time","Daft Punk","EDM"},{"In the End","Linkin Park","Rock"},
+    {"Alors on danse","Stromae","EDM"},{"Sandstorm","Darude","EDM"},
+    {"Experience","Ludovico Einaudi","Classical"},{"Hadi Bakalım","Sezen Aksu","Pop"},
+    {"Suspus","Ceza","Rap"},{"Dönence","Barış Manço","Rock"},
+    {"Antidepresan","Mert Demir & Mabel Matiz","Pop"},{"Everyway That I Can","Sertab Erener","Pop"}
 }
 local filters={"All","Favorites","Recent","Classical","Rock","Metal","EDM","Pop","Rap","Latin","Ragtime"}
 function Library.refresh(s,step)

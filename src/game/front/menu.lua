@@ -30,7 +30,7 @@ local function button(b,x,y,w,h,focus)
     g.setColor(focus and mint or hot and {0.23,0.21,0.39} or {0.105,0.11,0.21})
     g.rectangle("fill",x,y,w,h,9)
     if hot then g.setColor(white);g.rectangle("line",x,y,w,h,9) end
-    label(b[1]=="play" and 24 or 19,b[2],x+20,y+(b[1]=="play" and 8 or 12),c)
+    label(b[1]=="run" and 24 or 19,b[2],x+20,y+(b[1]=="run" and 8 or 12),c)
     label(14,b[3],x,y+15,focus and bg or dim,w-20,"right")
 end
 
@@ -47,10 +47,9 @@ local function rows(s)
     elseif s.state=="won" or s.state=="lost" then
         return {{"retry","Retry","R"},{"back","Main menu","ESC"}}
     end
-    return {{"run","Music Run","ENTER"},{"play","Survival","V"},{"library","Song library","B"},{"popular","Popular tracks","H"},
-        {"tutorial","Training","T"},{"practice","Practice mode","R"},
-        {"difficulty","Difficulty",s.level},{"lab","Music & AI Lab","P"},
-        {"settings","Settings","S"}}
+    return {{"run","Play","ENTER"},{"guide","Learn to dodge","T"},{"library","Song library","B"},{"popular","Popular tracks","H"},
+        {"choose","Open local audio","O"},{"demo","Next track","D"},{"lab","Music & AI Lab","P"},
+        {"settings","Settings","S"},{"credits","Credits","C"}}
 end
 
 local function layout(s)
@@ -102,11 +101,11 @@ function Menu.draw(s)
     buttons(s)
     label(14,"T R A C K   L E N G T H",755,222,dim,290)
     label(52,Menu.clock(track.duration),755,245,mint,290)
-    label(16,"SURVIVAL BEST   "..s.record,755,318,white,290)
+    label(16,"5 LEVELS   /   5 LIVES",755,318,white,290)
     g.setColor(0.33,0.96,0.85,0.15+power*0.4)
     g.circle("line",900,279,107+power*14)
     if s.state=="menu" then
-        label(16,"O    /    Open local audio",90,647,mint)
+        label(16,"Drop audio to import",90,647,mint)
         label(16,"Q    /    Quit",390,647,violet)
         label(14,s.preview and "M    /    Stop preview" or "M    /    Preview",780,350,mint,240)
         local pos=s.preview and s.track.source:tell("seconds")/track.duration or 0
@@ -115,22 +114,19 @@ function Menu.draw(s)
             g.setColor(i/120<pos and mint or violet)
             g.rectangle("fill",720+3*i,483-h,2,h*2)
         end
-        label(14,"C    /    Credits",1000,658,violet,180)
+
     end
     local title=track.name
     local _,lines=fonts[24]:getWrap(title,490)
     if #lines>1 then title=lines[1].."..." end
     label(24,title,630,521,white,540)
-    label(14,(track.tempo and track.tempo.." BPM" or track.events.bpm and track.events.bpm.." BPM" or "Free tempo").."     /     "..s.level,640,556,dim,520)
+    label(14,(track.tempo and track.tempo.." BPM" or track.events.bpm and track.events.bpm.." BPM" or "Free tempo").."     /     Adaptive Rhythm",640,556,dim,520)
     if s.state=="menu" then
-        label(16,"D   Next track      J   30s challenge",690,585,violet,420)
+        label(16,"Quick Run    /    Full Song",690,585,violet,420)
 
     end
-    for i,b in ipairs({{"clean","Flawless"},{"rhythm","10 On beat"},{"master","Classic trio"}}) do
-        label(14,(s.badges[b[1]] and "+ " or "- ")..b[2],680+(i-1)*150,621,s.badges[b[1]] and mint or dim,150)
-    end
-    if s.legacy then label(14,"Legacy best   "..s.legacy,750,501,dim,300) end
-    label(14,s.message or "Drop MP3, WAV or OGG here. Drop a JSON chart after selecting a track.",88,680,dim)
+    label(14,"WASD    /    Move       ·       Graze shots for bonus points",640,621,dim,520)
+    label(14,s.message or "Drop MP3, WAV or OGG here. Press T to learn the controls.",88,680,dim)
 end
 
 local function cardPosition(i)
@@ -155,12 +151,11 @@ function Menu.practice(s)
 end
 
 function Menu.library(s)
-    local Profile=require("profile")
     g.setColor(bg)
     g.rectangle("fill",0,0,1280,720)
     label(36,s.popular and "Popular tracks" or "Song library",66,26)
     label(16,"G   "..s.filterName.."      F   Favorite      "..s.cursor.." / "..#s.catalog,66,79,violet)
-    label(16,s.level:upper().."     /     "..(s.popular and "LOCAL FILES" or s.preview and "PREVIEW   15s" or "PREVIEW OFF"),710,54,mint,500,"right")
+    label(16,(s.popular and "LOCAL FILES" or s.preview and "PREVIEW   15s" or "PREVIEW OFF"),710,54,mint,500,"right")
     local offset=math.floor((s.cursor-1)/8)*8
     for i=offset+1,math.min(#s.catalog,offset+8) do
         local entry=s.catalog[i]
@@ -177,7 +172,7 @@ function Menu.library(s)
         else
         label(14,Menu.clock(entry.duration),x+430,y+16,color,112,"right")
         label(14,entry.genre.."   /   "..entry.tempo.." BPM   /   "..entry.level,x+20,y+44,dim)
-        label(14,Profile.rank(s,entry).."   /   BEST   "..Profile.best(s,entry),x+366,y+44,color,176,"right")
+
         local pos=selected and s.preview and s.preview:tell("seconds")/entry.duration or -1
         for j,v in ipairs(entry.wave) do
             local h=1+v*0.14

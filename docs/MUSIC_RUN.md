@@ -1,8 +1,8 @@
-# Music Run
+# Adaptive Rhythm Survival
 
 ## Play a passage
 
-Press **Enter** or **N** at the menu. **Orbit Shift** is selected on launch. Use **V** for Survival. Its 64-second recording has a precomputed map. **Neon Transit** provides a shorter 32-second example. Both maps come from the same model and generator as imports. Neither requires Python to play.
+Press **Enter** or **N** at the menu. **Orbit Shift** is selected on launch. Its 64-second recording has a precomputed map. **Neon Transit** provides a shorter 32-second example. Both maps come from the same model and generator as imports. Neither requires Python to play.
 
 Open an MP3, WAV or OGG with **O**, drop audio on the menu or select a linked file with **H**. After the regular library import finishes, press **N** for stem analysis. On first use, separation can take several minutes. Escape returns to the menu while the background job finishes. B switches to the basic frequency estimate. Return with B when the stem map is ready.
 
@@ -20,11 +20,11 @@ Open an MP3, WAV or OGG with **O**, drop audio on the menu or select a linked fi
 | Ctrl+Enter or F11 | Toggle fullscreen |
 | 1 / 2 / 3 (also F1 / F2 / F3) | Show route decision, estimated pulse and confidence, or layer activity |
 
-Quick Run lasts up to 60 seconds and ends after five hits. Timeline and arrow adjustments apply here. Full Song always starts at zero. Tab restores your Quick Run selection. Both modes use a seven-unit player radius and 1.5 seconds of immunity after a hit. Survival records and difficulty remain separate.
+Quick Run lasts up to 60 seconds and ends after five hits. Timeline and arrow adjustments apply here. Full Song always starts at zero. Tab restores your Quick Run selection. Both modes use a seven-unit player radius and 1.5 seconds of immunity after a hit. Legacy Survival records remain intact. Press T from the menu for a short rehearsal.
 
 ## Musical memory and checkpoints
 
-The first complete phrase onset in the chosen passage establishes a pattern. REPRISE marks a returning phrase with the same number and color. Phrase IDs describe estimated similarity, so a return can be a short riff or a longer vocal passage. Basic analysis keeps its original attacks.
+The first complete phrase onset in the chosen passage establishes a pattern. REPRISE marks a returning phrase with the same number and color. Phrase IDs describe estimated similarity, so a return can be a short riff or a longer vocal passage. Basic analysis alternates families without phrase memory.
 
 The runtime pairs the original sequence with the current phrase's available accents in order. Shorter lists limit the number of matched events. The first accepted geometry for each slot supplies direction, opening and movement contour on later visits. Drum and bass motion still follows the current recording. From visit three onward the vertical offset alternates by ±8%. The safety check can still adapt or skip a hazard. Pattern memory belongs to the run and uses existing version 1 charts.
 
@@ -54,6 +54,38 @@ The runtime never picks an attack by title, genre or digest. It adapts direction
 
 Quiet gaps of at least 250 ms freeze active hazards and clear them on release. The source clock drives simulation at substeps of at most 1/120 s. Setup, separation, chart parsing and route planning are distinct stages. Model time has no effect on playback speed.
 
+## Adaptive play
+
+Both durations use the same runtime. Levels advance near 20%, 40%, 60% and 80% of the selected interval. Each boundary snaps to the closest phrase within half a level, with elapsed time as a fallback. Checkpoints retain the original schedule.
+
+| Level | Projectile speed scale | Projectile ceiling |
+| --- | --- | --- |
+| Warm Up | 0.85 | 12 |
+| Groove | 1.00 | 20 |
+| Pressure | 1.10 | 30 |
+| Overdrive | 1.20 | 42 |
+| Finale | 1.30 | 56 |
+
+A ceiling is a safety limit. Typical bursts use fewer shots. The director normally alternates obstacles and volleys. Reprises can repeat a family. From Pressure onward, energy above 0.70 allows a paired attack. Successful pairs reserve 4.5 seconds before another pair. A failed route test halves the volley before retrying. Amber rays show locked trajectories. Each projectile blends linear travel with the integrated drum and bass clock.
+
+The director samples up to 15 seconds of positions at about 10 Hz. It scores Fan Burst by snare and drum activity, Pulse Wave by kick and bass, Crossfire by hats and edge use, and Predictive Shot by onsets, timbre and repeated motion. The last choice receives a penalty. Interception extrapolates recent velocity by 320 ms when the warning appears. Two hits in about four seconds trigger recovery with wider openings, fewer new shots and no pairs. Settings can disable behavior sampling or recovery assistance. No player history is uploaded or trained into the separation model.
+
+Each completed group is worth 100 points. Passing within 18 units of a projectile's hit boundary then leaving safely earns 25 once. Each five clean groups add 0.5 to the multiplier up to 5×. Damage resets the streak and multiplier. Checkpoints restore score, streak and grazes. Completed runs save a local best by recording digest, analysis mode, duration mode and passage start.
+
+## Batch lab
+
+Install Lua 5.4 or newer and the macOS analyzer above. Run these commands from the repository root.
+
+```sh
+python3 scripts/music_lab.py
+python3 scripts/music_lab.py --linked
+python3 scripts/music_lab.py src/game/assets/orbit.ogg src/game/assets/demo.ogg
+```
+
+The first command scans ~/Music/Musigame. The second reads linked recordings from Popular tracks. Explicit paths can be files or folders. Each run replaces ~/Library/Application Support/LOVE/musigame/music-lab.json. Audio stays local. The script reuses cached and bundled maps, separates new tracks sequentially and reports failures per file.
+
+Full-song attack counts and rejected route attempts use a stationary invulnerable traversal. Quick Run compares stationary, corner, rightward and guided bots with normal health. The guided bot evaluates candidate directions every 100 ms using 25 ms forecast samples. These measurements help compare revisions and do not measure human enjoyment.
+
 ## Verification
 
 Run the following from the repository root after installing the analyzer.
@@ -62,6 +94,7 @@ Run the following from the repository root after installing the analyzer.
 root="$HOME/Library/Application Support/MusigameAnalyzer"
 "$root/venv/bin/python" -m unittest discover -s tests -p 'test_*.py'
 lua tests/music_run.lua
+lua tests/adaptive_run.lua
 ```
 
 Pass additional chart JSON paths to the Lua test to compare a stationary player, a reactive bot and one that follows opening cues. Output lists the map, start time and hit counts in that order. Bots can inspect the projected geometry and are optimistic compared with human players. CI runs synthesis and feature tests without model weights. A full integration check should also open an uncached recording, verify worker completion, listen to the preview, switch analysis modes and retry the passage.

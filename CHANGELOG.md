@@ -1,5 +1,11 @@
 # Changes
 
+## 12.0 · Adaptive Rhythm Survival
+
+- One movement-only game for both durations, with five levels, four projectile patterns and adaptive routing.
+- Added a playable rehearsal, near-miss bonuses, checkpoint score rollback and per-passage records.
+- Expanded the personal library to 43 slots and added a local batch analysis and simulation report.
+
 ## 11.0 · Musical Memory
 
 - Music Run opens with Enter on Orbit Shift. V opens Survival.

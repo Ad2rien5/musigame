@@ -23,7 +23,7 @@ love={system={getOS=function() return "Linux" end},window={setFullscreen=functio
     filesystem={setIdentity=noop,read=function(path) return saved[path] end,
         write=function(path,bytes) saved[path]=bytes; return true end}}
 dofile("src/game/main.lua")
-love.load()
+love.load({"--legacy"})
 love.draw()
 assert(screen.state=="menu")
 love.keypressed("return")
@@ -92,7 +92,7 @@ love.keypressed("escape")
 love.keypressed("l")
 assert(screen.record==0)
 dofile("src/game/main.lua")
-love.load()
+love.load({"--legacy"})
 love.draw()
 assert(screen.record==0 and screen.level=="Hard" and screen.taught)
 love.keypressed("l")

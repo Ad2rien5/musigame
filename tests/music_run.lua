@@ -29,9 +29,14 @@ for _, fps in ipairs({ 30, 60, 144 }) do
             end
         end
     end
-    for _, e in ipairs(c.gameplayEvents) do
-        assert(seen[e.kind], e.kind)
-    end
+    assert(seen.gate and seen.tiles and seen.beam)
+    assert(seen.pulse or seen.fan)
+    -- Exercise the complementary obstacles without relying on fixed attack order.
+    local alt = synthetic()
+    alt.gameplayEvents = { alt.gameplayEvents[2], alt.gameplayEvents[3], alt.gameplayEvents[4] }
+    local other = M.new(alt, 0, 60)
+    M.update(other, 21, 0, 0)
+    assert(other.stats.kinds.ring and other.stats.kinds.flow)
     assert(a.hp < 5)
 end
 local c = synthetic()
@@ -47,54 +52,7 @@ assert(not M.danger("gate", { x = 640, y = 360, gap = 100 }, 640, 360, 7))
 assert(M.danger("beam", { angle = 0 }, 640, 360, 7))
 assert(not M.danger("ring", { r = 200, angle = 0, arc = 0.7 }, 840, 360, 7))
 
-local function run(chart, bot)
-    local game = M.new(chart, chart.selectedStart, chart.duration)
-    local hits = 0
-    while game.time < game.finish and game.hp > 0 do
-        local dx, dy = 0, 0
-        if bot then
-            local p = game.player
-            local best = -math.huge
-            for i = -1, 7 do
-                local x, y = math.cos(i * math.pi / 4), math.sin(i * math.pi / 4)
-                if i == -1 then
-                    x, y = 0, 0
-                end
-                local score = 0
-                for j = 1, 9 do
-                    local dt = j * 0.1
-                    local u, v = p.x + x * 430 * dt, p.y + y * 430 * dt
-                    if u < 72 or u > 1208 or v < 80 or v > 640 then
-                        score = score - 10
-                    end
-                    u, v = math.max(72, math.min(1208, u)), math.max(80, math.min(640, v))
-                    score = score - (math.abs(u - 640) + math.abs(v - 360)) * 0.0001
-                    for _, e in ipairs(game.active) do
-                        local t = game.time + dt
-                        if bot == "guided" and (e.kind == "gate" or e.kind == "flow") and t <= e.stop then
-                            local cue = M.shape(chart, e, math.max(e.time, t))
-                            -- Follow the visible opening instead of waiting for an imminent hit.
-                            score = score - math.abs(v - cue.y) * 0.002 / j
-                        end
-                        if
-                            t >= e.time
-                            and t < e.stop
-                            and M.danger(e.kind, M.shape(chart, e, t), u, v, 24)
-                        then
-                            score = score - 100 / j
-                        end
-                    end
-                end
-                if score > best then
-                    best, dx, dy = score, x, y
-                end
-            end
-        end
-        M.update(game, game.time + 0.1, dx, dy)
-        hits = 5 - game.hp
-    end
-    return hits
-end
+local run = require("scripts.run_bot")
 local path =
     "src/game/assets/mr-a158b245353a356e53a50096680d8fa0bbae503a36859ab0cc05699fa5a114e0-htdemucs-1.json"
 local function check(file)

@@ -1,8 +1,8 @@
-# Musigame 11.0 · Musical Memory
+# Musigame 12.0 · Adaptive Rhythm Survival
 
-**Music Run** opens with Orbit Shift and a bundled stem map. Press Enter twice to play a movement-only highlight. Use Tab before starting for the full song with checkpoints. Listen for returning phrases to anticipate familiar routes. See [Music Run controls and macOS setup](docs/MUSIC_RUN.md).
+**Musigame** opens with Orbit Shift and a bundled stem map. Press Enter twice to play a movement-only highlight. Use Tab before starting for the full song with checkpoints. Listen for returning phrases to anticipate familiar routes. See [Music Run controls and macOS setup](docs/MUSIC_RUN.md).
 
-**Survival** · Survive the song. Read the amber warnings, move out of marked targets and skim pink shots to build a combo. The Director learns where you stay and how you escape.
+Five levels mix moving passages with bursts of projectiles. Read the amber warnings, move out of marked targets and skim pink shots to build a combo. The Director learns where you stay and how you escape.
 
 ## Play
 
@@ -10,21 +10,19 @@ Run with LÖVE 11.5 from the repository root using `love src/game`. On macOS use
 
 | Input | Action |
 | --- | --- |
-| Enter or N | Music Run on the selected track |
+| Enter or N | Play the selected track |
 | Tab in selection | Switch between Quick Run and Full Song |
 | 0 / 1 / 2 / 3 | Restore automatic passage / director / rhythm / layers |
-| V / T | Survival / replay four Survival training exercises |
-| WASD or arrows / Shift | Move / focus for precision |
-| Space in Survival | Dash. Good timing reduces cooldown. Perfect timing near danger also clears shots and counters the boss |
+| T | Rehearse openings and shots in a 16-second movement tutorial |
+| WASD or arrows | Move |
 | B / H / O | Library / personal song slots / open local MP3, WAV or OGG |
 | G / F / M | Filter library / favorite / preview |
-| L / D / S | Difficulty / cycle demos / settings |
-| J | Start a safe highlight loop. Press again to compare fixed and synced speed |
-| R | Practice. Arrows seek, L changes length, I toggles safety, S toggles speed mode |
+| D / S | Cycle demos / settings |
+| R | Restart the current run |
 | Esc / Ctrl+Enter | Pause or back / toggle fullscreen |
 | P / C / Q in menu | AI Lab / credits / quit |
 
-Use H and Enter to link personal files. Drag audio onto the menu to analyze it or drop JSON to override its chart. Local paths, scores and caches live in the LÖVE save directory. Imports are limited to 64 MiB, 10 minutes and 60 million decoded channel samples. The 14 bundled recordings use the same analyzer as imports. [Recording credits](src/game/CREDITS.md).
+Use H and Enter to link personal files. Drag audio onto the menu to analyze it. Use [the batch lab](docs/MUSIC_RUN.md#batch-lab) to benchmark a local collection. Local paths, scores and caches live in the LÖVE save directory. Imports are limited to 64 MiB, 10 minutes and 60 million decoded channel samples. The 14 bundled recordings use the same analyzer as imports. [Recording credits](src/game/CREDITS.md).
 
 ## Development
 
@@ -53,7 +51,9 @@ Press I to inspect the Director's response to movement and watch a
 Each behaviour returns velocity in pixels per second. The manager computes
 all velocities from the same world state before moving a group.
 
-### External analyzer contract
+### Legacy Survival analyzer contract
+
+The simulation below remains available for regression tests using `love src/game --legacy` and V. The Play button uses the [current chart and runtime](docs/MUSIC_RUN.md).
 
 Export a nonempty JSON array sorted by time, as in [Orbit Shift](src/game/assets/orbit.json).
 The minimal format remains supported.

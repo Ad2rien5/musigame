@@ -1,5 +1,8 @@
 -- Simulation uses the audio clock and a 1152 x 576 field in screen coordinates.
 local M = {}
+local Director = require("music_run.director")
+local Shots = require("music_run.shots")
+local Score = require("music_run.score")
 local Memory = require("music_run.memory")
 local function limit(x, a, b)
     return math.max(a, math.min(b, x))
@@ -91,6 +94,9 @@ end
 
 -- One geometry definition for previews, the route filter and contact tests.
 function M.shape(c, e, t)
+    if e.shots then
+        return Shots.shape(e, t, M.value(c, "motion", t))
+    end
     local v = M.value
     local u = limit((t - e.time) / e.life, 0, 1)
     local d = e.span
@@ -114,6 +120,9 @@ function M.shape(c, e, t)
 end
 
 local function danger(kind, h, x, y, pad)
+    if h.shots then
+        return Shots.danger(h, x, y, pad)
+    end
     if kind == "gate" then
         return math.abs(x - h.x) < 14 + pad and math.abs(y - h.y) > h.gap - pad
     end
@@ -198,35 +207,16 @@ end
 M.safe = safe
 
 local lifetime = { gate = 2.65, flow = 3.65, ring = 2.15, beam = 1.85, tiles = 0.31 }
-local function schedule(a, item)
+local function obstacle(a, item, kind, intensity, level)
     local c, p, t = a.chart, a.player, item.time
-    if t >= a.finish or t - a.time < 0.748 or M.value(c, "energy", t) < 0.025 then
-        return
-    end
-    local overlap = 0
-    for _, e in ipairs(a.active) do
-        if e.stop >= t then
-            if e.kind == item.kind or item.kind == "flow" or e.kind == "flow" then
-                return
-            end
-            overlap = overlap + 1
-        end
-    end
-    if overlap >= 2 then
-        return
-    end
     local phase = item.phrase or 0
-    local intensity = M.value(c, "energy", t)
-    if overlap > 0 and intensity < 0.5 then
-        return
-    end
     local sign = phase % 2 == 0 and 1 or -1
     local e = {
-        kind = item.kind,
+        kind = kind,
         time = t,
-        life = lifetime[item.kind],
+        life = lifetime[kind],
         origin = M.value(c, "motion", t),
-        gap = 136 - 36 * intensity,
+        gap = 145 - 36 * intensity - 4 * (level - 1) + (a.director.recovery and 24 or 0),
         offset = limit((360 - p.y) * 0.45, -90, 90),
         angle = math.atan2 and math.atan2(p.y - 360, p.x - 640) or math.atan(p.y - 360, p.x - 640),
         spin = sign * (0.7 + M.value(c, "timbre", t) * 1.3),
@@ -252,26 +242,109 @@ local function schedule(a, item)
     if e.stop > c.duration then
         e.span = 0
     end
-    for attempt = 1, 3 do
+    return e
+end
+
+local function accept(a, item, e)
+    local stats = a.stats
+    for _ = 1, 3 do
         if safe(a, e) then
-            if item.slot and not item.slot.geometry then
-                item.slot.geometry = e
+            if item.slot then
+                if e.shots then
+                    item.slot.paths = item.slot.paths or e.shots
+                else
+                    item.slot.geometry = item.slot.geometry or e
+                end
             end
             a.active[#a.active + 1] = e
-            a.decision = e.kind .. " / route " .. attempt
-            return
+            stats.kinds[e.kind] = (stats.kinds[e.kind] or 0) + 1
+            a.lastFamily = e.shots and "bullet" or "obstacle"
+            if e.shots then
+                a.director.last = e.kind
+            end
+            local cue = ({
+                fan = "snare",
+                pulse = "kick",
+                predict = "velocity",
+                cross = "hat",
+                flow = "pitch",
+                tiles = "hat",
+                gate = "snare",
+                ring = "bass",
+                beam = "timbre",
+            })[e.kind]
+            a.decision = e.kind .. " / " .. (item.visit and item.visit > 1 and "reprise" or cue)
+            return true
         end
-        e.gap = e.gap + 32
-        e.spin = e.spin * 0.65
-        e.angle = e.angle + 1
+        stats.rejected = stats.rejected + 1
+        if e.shots then
+            if #e.shots <= 1 then
+                break
+            end
+            local reduced = {}
+            for i = 1, math.ceil(#e.shots / 2) do
+                reduced[i] = e.shots[i]
+            end
+            e.shots = reduced
+        else
+            e.gap = e.gap + 32
+            e.spin = e.spin * 0.65
+            e.angle = e.angle + 1
+        end
     end
+    stats.skipped = stats.skipped + 1
     a.decision = "No route / skipped"
+    return false
+end
+
+local function schedule(a, item)
+    local t = item.time
+    local intensity = M.value(a.chart, "energy", t)
+    if t >= a.finish or t - a.time < 0.75 or intensity < 0.025 then
+        return
+    end
+    local level = Director.level(a.memory, t)
+    local kind, best, bullets, strong = Director.choose(a, item, level, intensity, M.value)
+    local ongoing
+    for _, e in ipairs(a.active) do
+        if e.stop >= t then
+            if ongoing or not strong then
+                return
+            end
+            ongoing = e
+        end
+    end
+    if ongoing then
+        bullets = not ongoing.shots
+    end
+    local function spawn(shoot)
+        local e = shoot and Shots.new(a, item, best, level, intensity, M.value)
+            or obstacle(a, item, kind, intensity, level)
+        return accept(a, item, e)
+    end
+    if strong and not ongoing then
+        -- Keep the learned opening if combined fire would seal it.
+        local first = spawn(false)
+        if spawn(true) and first then
+            a.nextPair = t + 4.5
+        end
+    else
+        if spawn(bullets) and ongoing then
+            a.nextPair = t + 4.5
+        end
+    end
 end
 
 function M.new(c, start, duration, full, memory)
     local finish = full and duration or math.min(duration, start + 60)
     memory = memory or Memory.new(c, start, finish, full)
+    memory.levels = memory.levels or Director.levels(c, start, finish)
+    memory.snapshots = memory.snapshots or {}
     local a = {
+        level = Director.level(memory, start),
+        score = Score.copy(memory.snapshots[start] or Score.reset()),
+        director = { samples = {}, vx = 0, vy = 0, style = "listening" },
+        stats = { kinds = {}, rejected = 0, skipped = 0 },
         chart = c,
         time = start,
         from = start,
@@ -284,6 +357,11 @@ function M.new(c, start, duration, full, memory)
         active = {},
         decision = "Listening",
     }
+    a.checkpoint = 0
+    while memory.checkpoints[a.checkpoint + 1] and memory.checkpoints[a.checkpoint + 1] <= start do
+        a.checkpoint = a.checkpoint + 1
+    end
+    memory.snapshots[start] = Score.copy(a.score)
     while a.memory.events[a.index] and a.memory.events[a.index].time < start + 0.8 do
         a.index = a.index + 1
     end
@@ -300,23 +378,44 @@ function M.update(a, at, dx, dy)
         local step = 430 * dt / math.max(1, math.sqrt(dx * dx + dy * dy))
         p.x, p.y = limit(p.x + dx * step, 72, 1208), limit(p.y + dy * step, 80, 640)
         local hp = a.hp
+        a.level = Director.level(a.memory, t)
+        local m = a.memory
+        local checkpoint = m.checkpoints[a.checkpoint + 1]
+        if checkpoint and t >= checkpoint then
+            a.checkpoint = a.checkpoint + 1
+            if checkpoint >= a.from then
+                m.snapshots[checkpoint] = Score.copy(a.score)
+            end
+        end
+        a.silent = c.rest[1 + math.floor(t * c.fps)]
+        Director.observe(a)
         local item = a.memory.events[a.index]
         while item and item.time <= t + 0.95 do
             schedule(a, item)
             a.index = a.index + 1
             item = a.memory.events[a.index]
         end
-        a.silent = c.rest[1 + math.floor(t * c.fps)]
         for i = #a.active, 1, -1 do
             local e = a.active[i]
             if t > e.stop then
+                if not e.held then
+                    Score.complete(a.score, e)
+                end
                 table.remove(a.active, i)
             elseif a.silent and t >= e.time then
                 e.held = e.held or t
             elseif e.held then
                 table.remove(a.active, i)
-            elseif t >= e.time and t >= a.immune and danger(e.kind, M.shape(c, e, t), p.x, p.y, 7) then
-                a.hp, a.immune = a.hp - 1, t + 1.5
+            elseif t >= e.time and t >= a.immune then
+                local h = M.shape(c, e, t)
+                if danger(e.kind, h, p.x, p.y, 7) then
+                    e.damaged = true
+                    Score.hit(a.score)
+                    a.hp, a.immune = a.hp - 1, t + 1.5
+                end
+                if e.shots then
+                    Shots.graze(a, e, h)
+                end
             end
         end
         Memory.advance(a.memory, t, a.hp < hp)

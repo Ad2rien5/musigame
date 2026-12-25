@@ -9,7 +9,13 @@ local pink = { 1, 0.19, 0.4 }
 local dim = { 0.63, 0.69, 0.83 }
 local colors = { pink, violet, mint, gold }
 local layers = { "drums", "bass", "vocals", "other" }
+local D = require("music_run.director")
+local Score = require("music_run.score")
 local tips = {
+    fan = "Slip between rays",
+    pulse = "Find a lane",
+    cross = "Watch both edges",
+    predict = "Change direction",
     gate = "Find the opening",
     ring = "Exit through the break",
     tiles = "Leave the marked tiles",
@@ -23,7 +29,7 @@ local function card(x, y, w, h)
 end
 local function selection(s, r)
     local c = r.chart
-    label(16, "M U S I C    R U N     /     01    SELECT A PASSAGE", 75, 47, mint)
+    label(16, "M U S I G A M E     /     01    SELECT A PASSAGE", 75, 47, mint)
     local _, lines = g.getFont():getWrap(s.track.name, 460)
     label(36, lines[1], 75, 82)
     if not c then
@@ -56,6 +62,7 @@ local function selection(s, r)
     label(16, r.full and "Tab    /    Quick Run" or "Tab    /    Full Song", 955, 69, dim, 225)
     label(16, c.basic and "BASIC    /    FREQUENCY ESTIMATES" or "DEMUCS    /    FOUR STEMS", 77, 143, violet)
     label(19, menu.clock(r.start) .. "   —   " .. menu.clock(right), 790, 140, mint, 411, "right")
+    label(16, "BEST   " .. (s.records[Score.key(s.track, r)] or 0), 490, 143, gold, 300)
     card(72, 185, 1136, 316)
     for i, k in ipairs(layers) do
         local y = 163 + i * 72
@@ -117,7 +124,26 @@ local function hazard(a, e)
         g.rectangle("line", x, y, w, height)
     end
     g.setLineWidth(2)
-    if e.kind == "gate" or e.kind == "flow" then
+    if e.shots then
+        for _, b in ipairs(e.shots) do
+            local x, y = b.x + b.dx * h.distance, b.y + b.dy * h.distance
+            if pre then
+                tint(0.24)
+                g.line(x, y, x + b.dx * 1350, y + b.dy * 1350)
+                tint(0.95)
+                g.line(x, y, x + b.dx * 58, y + b.dy * 58)
+            else
+                tint(0.55)
+                g.line(x, y, x - b.dx * 24, y - b.dy * 24)
+            end
+            tint(0.2)
+            g.circle("fill", x, y, 12)
+            tint(1)
+            g.circle("fill", x, y, 7)
+            g.setColor(1, 0.95, 0.9)
+            g.circle("fill", x, y, 3)
+        end
+    elseif e.kind == "gate" or e.kind == "flow" then
         local x, w = h.x and h.x - 14 or 64, h.x and 28 or 1152
         if e.kind == "flow" and pre then
             h = sim.shape(a.chart, e, e.time + 0.92)
@@ -254,14 +280,19 @@ return function(s)
     local m = a.memory
     local part = m.parts[m.index]
     local accent = part and part.id and colors[1 + part.id % 4] or mint
-    local caption = r.full and "FULL SONG" or "QUICK RUN"
+    local caption = "LV " .. a.level .. "   " .. D.names[a.level]
     if part and part.id then
         caption = caption
             .. "    /    "
             .. (part.visit and part.visit > 1 and "REPRISE " or "PHRASE ")
             .. (1 + part.id)
     end
-    label(19, caption, 390, 19, accent, 500)
+    label(16, caption, 390, 21, accent, 500)
+    local score = a.score
+    label(16, string.format("%07d   x%.1f", math.floor(score.points), score.mult), 212, 28, mint)
+    if a.spark and t - a.spark < 0.38 then
+        label(14, "GRAZE", p.x - 45, p.y - 38, mint, 90)
+    end
     if m.flash and t - m.flash < 0.85 then
         label(14, "CLEAN", 800, 23, mint, 90)
     end
@@ -288,9 +319,18 @@ return function(s)
         671,
         gold
     )
-    label(14, "1   Director     2   Rhythm     3   Layers", 740, 674, dim, 475, "right")
+    label(
+        14,
+        r.guide and "Enter   Play     R   Rehearse     Esc   Menu"
+            or "1   Director     2   Rhythm     3   Layers",
+        740,
+        674,
+        dim,
+        475,
+        "right"
+    )
     if r.f1 then
-        label(14, a.decision, 207, 31, dim)
+        label(14, a.decision .. "   ·   " .. a.director.style, 70, 5, dim)
     end
     if r.f2 then
         label(
@@ -321,18 +361,42 @@ return function(s)
         g.setColor(gold)
         g.rectangle("fill", 640 - 140 * remaining, 679, 280 * remaining, 3)
     end
+    if r.guide and r.mode == "play" then
+        local hint = t < 5 and "WASD    /    Move into the mint opening"
+            or t < 9 and "Amber lines warn you. Dodge the pink shots."
+            or "Pass close to shots for a bonus. No extra keys."
+        card(398, 83, 484, 39)
+        label(16, hint, 398, 93, mint, 484)
+    end
     if r.mode ~= "play" then
-        card(356, 279, 568, 162)
+        card(330, 244, 620, 232)
         local title = ({ won = "RUN COMPLETE", lost = "TRY AGAIN", interrupted = "Audio interrupted" })[r.mode]
         label(
             36,
             r.mode == "count" and tostring(math.ceil(r.count)) or title or "PAUSED",
             356,
-            312,
+            270,
             mint,
             568
         )
         if title then
+            label(
+                19,
+                string.format(
+                    "Score  %d     Best  %d     Streak  %d     Grazes  %d",
+                    math.floor(score.points),
+                    math.floor(r.best),
+                    score.maximum,
+                    score.grazes
+                ),
+                330,
+                327,
+                gold,
+                620
+            )
+            if r.unsaved then
+                label(14, "Score not saved", 330, 450, pink, 620)
+            end
             label(
                 16,
                 string.format(
@@ -349,12 +413,13 @@ return function(s)
         end
         label(
             16,
-            r.mode == "lost" and r.full and "Enter   Checkpoint      R   Restart      Esc   Selection"
+            r.guide and r.mode == "won" and "Enter   Play      R   Rehearse      Esc   Menu"
+                or r.mode == "lost" and r.full and "Enter   Checkpoint      R   Restart      Esc   Selection"
                 or r.mode == "count" and "WASD   /   Move"
                 or title and "R   Retry      Esc   Selection"
                 or "Enter   Resume      Esc   Selection",
             356,
-            385,
+            409,
             nil,
             568
         )

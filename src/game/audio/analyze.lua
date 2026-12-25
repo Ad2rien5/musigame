@@ -1,6 +1,6 @@
 -- Ten millisecond energy envelopes. Separate bass and treble with two
 -- one-pole filters before tracking positive energy changes in each band.
-local function features(sound,progress,genre)
+local function features(sound,progress,genre,visualOnly)
     local rate,channels=sound:getSampleRate(),sound:getChannelCount()
     local frames=sound:getSampleCount()
     local stride=math.max(1,math.floor(rate/12000))
@@ -9,6 +9,7 @@ local function features(sound,progress,genre)
     local windows,peak={},0
     local low,body=0,0
     local weights=({Rock={1.5,0.65,1.3},Metal={1.6,0.5,1.35},Rap={1.75,0.45,1.1},EDM={1.6,0.6,1.15}})[genre] or {1.25,0.85,1.15}
+    local sample,spectrum=require('audio.spectrum')()
     local prev={0,0,0}
     for k=0,math.ceil(frames*100/rate)-1 do
         local first,last=math.floor(k*rate/100),math.min(frames,math.floor((k+1)*rate/100))
@@ -19,6 +20,7 @@ local function features(sound,progress,genre)
                 local y=sound:getSample(i,2)
                 if math.abs(y)>math.abs(x) then x=y end
             end
+            if not visualOnly then sample(x) end
             low=low+bass*(x-low)
             body=body+mid*(x-body)
             l,m,h=l+low^2,m+(body-low)^2,h+(x-body)^2
@@ -28,6 +30,7 @@ local function features(sound,progress,genre)
         local flux=0
         for j=1,3 do flux=flux+weights[j]*math.max(0,b[j]-prev[j]) end
         prev=b
+        if not visualOnly then flux=flux+.38*spectrum() end
         local rms=math.sqrt(energy/n)
         peak=math.max(peak,rms)
         windows[k+1]={time=k/100,rms=rms,flux=flux,bands=b}
@@ -69,29 +72,31 @@ local function rhythm(w,peak)
         end
     end
     if gaps<#attacks*0.35 then return nil,attacks end
-    return math.max(60,math.min(180,math.floor(6000*gaps/total+0.5))),attacks
+    return math.max(60,math.min(180,math.floor(6000*gaps/total+0.5))),attacks,math.min(1,gaps/#attacks)
 end
 
 -- Estimate local tempo every two seconds from overlapping eight-second windows.
 local function timeline(w,peak)
-    local tempos,sections={},{}
-    local last,previous
+    local tempos,sections,signatures={},{},{}
+    local last,previous,lastReliable
     for i=1,#w,200 do
         local window,sum={},0
         for j=math.max(1,i-400),math.min(#w,i+399) do window[#window+1]=w[j] end
-        local bpm=rhythm(window,peak)
+        local bpm,_,confidence=rhythm(window,peak)
         local endAt=math.min(i+199,#w)
         for j=i,endAt do sum=sum+w[j].rms end
         local energy=sum/(endAt-i+1)/peak
         local t=w[i].time
+        if bpm then lastReliable=t end
         if energy>.04 and last and last>0 then
-            if not bpm then bpm=last
+            if not bpm and t-(lastReliable or -10)<=4 then bpm=last
+            elseif not bpm then bpm=0
             elseif math.abs(bpm*2-last)<4 then bpm=bpm*2
             elseif math.abs(bpm/2-last)<2 then bpm=bpm/2 end
         end
         bpm=bpm or 0
         if not last or math.abs(bpm-last)>2 then
-            tempos[#tempos+1]={time=t,bpm=bpm}
+            tempos[#tempos+1]={time=t,bpm=bpm,confidence=confidence or 0}
             last=bpm
         end
         local kind
@@ -101,7 +106,18 @@ local function timeline(w,peak)
         elseif energy>0.52 or (energy>0.32 and energy>previous*1.6) then kind="drop"
         else kind="build" end
         if not sections[1] or sections[#sections].kind~=kind then
-            sections[#sections+1]={time=t,kind=kind}
+            local sig={energy,0,0,0}
+            for j=i,endAt do
+                for band=1,3 do sig[band+1]=sig[band+1]+w[j].bands[band]/peak/(endAt-i+1) end
+            end
+            local phrase
+            for k,prior in ipairs(signatures) do
+                local distance=0
+                for n=1,4 do distance=distance+(prior[n]-sig[n])^2 end
+                if distance<.008 then phrase=k;break end
+            end
+            if not phrase then signatures[#signatures+1]=sig;phrase=#signatures end
+            sections[#sections+1]={time=t,kind=kind,phrase=phrase}
         end
         previous=energy
     end
@@ -154,7 +170,7 @@ end
 
 local patterns={burst=true,ring=true,spiral=true,laser=true,crossfire=true,rain=true,wall=true}
 local function analyze(sound,progress,visualOnly,genre)
-    local w,peak=features(sound,progress,genre)
+    local w,peak=features(sound,progress,genre,visualOnly)
     local levels,bands={},{}
     local maxima={0.00001,0.00001,0.00001}
     for _,frame in ipairs(w) do

@@ -23,7 +23,7 @@ end
 
 function FX.play(s,name)
     if name=="perfect" and s.arena.cues.parry then return end
-    if name=="perfect" and s.arena.wave.plus then name="perfectplus" end
+    if name=="perfect" and s.arena.verdict=="PERFECT" then name="perfectplus" end
     local pitch=({parry=1.42,freeze=0.62,resume=1.28})[name]
     name=({parry="chime",freeze="fall",resume="impact",dash="boost",perfect="chime",hit="shield"})[name] or name
     local sound=sounds[name]

@@ -1,4 +1,5 @@
 -- All times are source seconds. No independent metronome or playback pitch.
+local maxSpeed=require('config.balance').maxSpeed
 local Beat={}
 Beat.__index=Beat
 local emptySections={}
@@ -47,6 +48,7 @@ function Beat:update(t,dt)
     if chart.tempos then
         local point=pointAt(chart.tempos,t)
         local nextPoint=pointAt(chart.tempos,t+1.5)
+        self.confidence=point and point.confidence or 0
         self.bpm=point and point.bpm or chart.bpm or 0
         self.upcoming=nextPoint and nextPoint.bpm or self.bpm
     end
@@ -90,6 +92,7 @@ function Beat:update(t,dt)
         target=self.energy<0.015 and 0.45 or target*gain
     end
     target=section and section.speed or math.max(0.45,math.min(1.8,target))
+    if chart.survival then target=math.min(1.65,target) end
     -- Reach 95% of the new cruising speed in 800 ms, independently of FPS.
     if not self.started or t<self.started then self.base=target end
     self.started=t
@@ -100,7 +103,7 @@ function Beat:update(t,dt)
     elseif phase<0.2 then kick=peak
     elseif phase<0.5 then kick=0.8+(peak-0.8)*(0.5-phase)/0.3
     elseif phase<0.6 then kick=0.25+5.5*(0.6-phase) end
-    self.speed=math.min(3,self.base*kick)
+    self.speed=math.min(chart.survival and maxSpeed or 3,self.base*kick)
     if self.frozen then self.speed,self.pulse=0,0 end
     self.motion=(self.motion or 0)+dt*self.speed
 end

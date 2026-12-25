@@ -18,7 +18,7 @@ function Boss.events(chart)
     end
     local function add(offset,pattern,n,speed,lifetime)
         local at=start+offset
-        if chart.snapBoss then
+        if chart.snapBoss and not chart.sync then
             local nearest=0.45
             for _,beat in ipairs(chart.beats) do
                 if math.abs(beat-start-offset)<nearest then

@@ -11,26 +11,28 @@ function FX.load()
 end
 function FX.motor(s)
     local motor=sounds.motor
-    if s.state~="music" or s.rhythmVolume==0 then
+    if (s.state~="music" and s.state~="tutorial") or s.rhythmVolume==0 or s.arena.beat.frozen then
         if motor:isPlaying() then motor:stop() end
         return
     end
-    local speed=s.arena.beat.base*(s.arena.drive>0 and 0.65 or 1)
+    local speed=0.5*s.arena.beat.base+0.5*s.arena.speed
     motor:setPitch(0.48+speed*0.62)
-    motor:setVolume(s.rhythmVolume/100*math.min(0.24,speed*0.12))
+    motor:setVolume(s.rhythmVolume/100*math.min(0.13,speed*0.07))
     if not motor:isPlaying() then motor:setLooping(true);motor:play() end
 end
 
 function FX.play(s,name)
+    if name=="perfect" and s.arena.cues.parry then return end
     if name=="perfect" and s.arena.wave.plus then name="perfectplus" end
-    name=({dash="boost",perfect="chime",hit="shield"})[name] or name
+    local pitch=({parry=1.42,freeze=0.62,resume=1.28})[name]
+    name=({parry="chime",freeze="fall",resume="impact",dash="boost",perfect="chime",hit="shield"})[name] or name
     local sound=sounds[name]
     local speed=s.arena and s.arena.speed or 1
     local gain=rhythm[name]
     local volume=gain and s.rhythmVolume*gain or s.sfx
     if sound and volume>0 then
         sound:stop()
-        sound:setPitch(math.max(0.8,math.min(1.25,1+(speed-1)*0.32)))
+        sound:setPitch(pitch or math.max(0.8,math.min(1.25,1+(speed-1)*0.32)))
         sound:setVolume(volume/100*math.min(1,0.8+0.2*speed))
         sound:play()
     end

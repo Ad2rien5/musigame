@@ -11,8 +11,8 @@ for _,fps in ipairs({30,60,144}) do
     local x=a.player.x
     for i=1,fps do
         a:update(i/fps)
-        if i==math.floor(fps*0.08) then assert(a.speed>1.25 and a.speed<=1.35) end
-        if i==math.floor(fps*0.46) then assert(math.abs(a.speed-1)<0.001) end
+        if i==math.floor(fps*0.08) then assert(math.abs(a.speed-2.8)<0.001) end
+        if i==math.floor(fps*0.46) then assert(math.abs(a.speed-0.25)<0.001) end
     end
     assert(math.abs(a.player.x-x-500)<0.001)
     local y=a.groups[1].manager.enemys[1].y

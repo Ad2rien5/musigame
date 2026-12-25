@@ -22,8 +22,8 @@ end
 
 local function build(name,sound,bytes,chart)
     local duration=sound:getDuration()
-    local levels,bands=analyze(sound,nil,true)
-    return {name=name,levels=levels,bands=bands,duration=duration,
+    local levels,bands,rests=analyze(sound,nil,true)
+    return {name=name,levels=levels,bands=bands,rests=rests,duration=duration,
         source=love.audio.newSource(sound,"static"),events=Events.new(chart,duration),
         audioId=digest(bytes),chartId=digest(chart)}
 end
@@ -36,7 +36,8 @@ function Tracks.demo(id)
     local entry=Tracks.catalog()[Tracks.index(id)]
     local track=build(entry.name,sound,bytes,assert(love.filesystem.read(file..".json")))
     track.id,track.preview,track.tempo=id,entry.preview,entry.tempo
-    track.events.levels,track.events.bands=track.levels,track.bands
+    track.events.levels,track.events.bands,track.events.rests=track.levels,track.bands,track.rests
+    track.events.sync=true
     if #track.events.beats>0 and track.events.sections then
         track.events.snapBoss=true
         return track
@@ -70,20 +71,21 @@ function Tracks.decode(path,progress)
     assert(duration*decoder:getSampleRate()*decoder:getChannelCount() <= 60000000,
         "Choose a shorter track")
     local sound = love.sound.newSoundData(decoder)
-    local events,bpm,beats,levels,bands,tempos,sections=analyze(sound,progress)
+    local events,bpm,beats,levels,bands,tempos,sections,rests=analyze(sound,progress)
     if progress then progress(0.9) end
     local chart=json.encode({events=events,bpm=bpm,beats=beats,director=true,tempos=tempos,sections=sections})
-    return {name=name,sound=sound,chart=chart,audioId=digest(bytes),levels=levels,bands=bands}
+    return {name=name,sound=sound,chart=chart,audioId=digest(bytes),levels=levels,bands=bands,rests=rests}
 end
 
 function Tracks.ready(result)
     local sound=result.sound
-    local track={name=result.name,duration=sound:getDuration(),levels=result.levels,bands=result.bands,
+    local track={name=result.name,duration=sound:getDuration(),levels=result.levels,bands=result.bands,rests=result.rests,
         -- Generated charts are deterministic for the same audio and analyzer.
         -- JSON object key order may differ between processes.
-        audioId=result.audioId,chartId="auto-v5",
+        audioId=result.audioId,chartId="auto-v6",
         events=Events.new(result.chart,sound:getDuration()),source=love.audio.newSource(sound,"static")}
-    track.events.levels,track.events.bands=track.levels,track.bands
+    track.events.levels,track.events.bands,track.events.rests=track.levels,track.bands,track.rests
+    track.events.sync=#track.events.beats>=4 and (#track.events.tempos>1 or track.events.bpm~=nil)
     return track
 end
 
@@ -97,7 +99,7 @@ end
 function Tracks.chart(path,track)
     local bytes=read(path)
     track.events=Events.new(bytes,track.duration)
-    track.events.levels,track.events.bands=track.levels,track.bands
+    track.events.levels,track.events.bands,track.events.rests=track.levels,track.bands,track.rests
     track.tempo=nil
     track.chartId=digest(bytes)
 end

@@ -35,7 +35,7 @@ end
 function Beat:update(t,dt)
     local beats,i=self.beats,self.index
     if i>0 and beats[i]>t then i=0 end
-    while beats[i+1] and beats[i+1]<=t do i=i+1 end
+    while beats[i+1] and beats[i+1]<=t+1e-8 do i=i+1 end
     local frame=1+math.floor(t*25)
     local chart=self.chart
     self.energy=chart.levels and chart.levels[frame] or 0
@@ -59,10 +59,28 @@ function Beat:update(t,dt)
     self.nextBass=chart.bands and chart.bands[ahead] and chart.bands[ahead][1] or 0
     self.nextEnergy=chart.levels and chart.levels[ahead] or 0
     self.rising=self.bpm>0 and self.upcoming>self.bpm*1.08 and self.eta<0.6
-    self.strong=i>0 and (i%4==1 or self.bands[1]>0.54 or self.energy>0.72)
+    local rest=pointAt(chart.rests or emptySections,t)
+    self.frozen=rest~=nil and t<rest.stop
+    self.thawing=rest~=nil and not self.frozen and t<rest.stop+0.15
+    local accent=chart.accents and chart.accents[i]
+    if self.lastBeat~=i then
+        self.lastBeat=i
+        local k=i>0 and math.floor(beats[i]*25)+1 or 1
+        local bands=chart.bands or emptySections
+        local before,now,after=bands[k-1] or empty,bands[k] or empty,bands[k+1] or empty
+        local best,band=-1,1
+        for j=1,3 do
+            local rise=math.max(now[j],after[j])-before[j]
+            if rise>best then best,band=rise,j end
+        end
+        self.band=accent and accent.band or ({"bass","mid","high"})[band]
+        self.strength=accent and accent.strength or math.min(1,math.max(0,best)+0.4*now[band])
+        self.strong=i>0 and (self.strength>=0.55 or (not accent and i%4==1))
+    end
     local period=math.min(1,i>0 and beats[i+1] and beats[i+1]-beats[i] or 0.5)
     local phase=i>0 and (t-beats[i])/period or 1
-    self.pulse=0.5+0.5*math.cos(math.pi*math.min(1,phase/0.48))
+    self.phase=phase
+    self.pulse=math.max(0,math.min(1,(0.6-phase)/0.4))
     local target=tempoSpeed(self.bpm)
     if chart.levels then
         local gain=self.bpm>0 and 0.84+0.36*self.energy or 0.55+0.95*self.energy
@@ -76,13 +94,21 @@ function Beat:update(t,dt)
     if not self.started or t<self.started then self.base=target end
     self.started=t
     self.base=self.base+(target-self.base)*(1-math.exp(-3.75*dt))
-    self.speed=math.min(2,self.base*(1+(self.strong and 0.35 or 0.20)*self.pulse))
+    local peak=self.strong and 2.8 or 2.2
+    local kick=0.25
+    if i==0 or phase>1 then kick=1
+    elseif phase<0.2 then kick=peak
+    elseif phase<0.5 then kick=0.8+(peak-0.8)*(0.5-phase)/0.3
+    elseif phase<0.6 then kick=0.25+5.5*(0.6-phase) end
+    self.speed=math.min(3,self.base*kick)
+    if self.frozen then self.speed,self.pulse=0,0 end
+    self.motion=(self.motion or 0)+dt*self.speed
 end
 
 function Beat:offset(t)
     local i=self.index
-    while i>0 and self.beats[i]>t do i=i-1 end
-    while self.beats[i+1] and self.beats[i+1]<=t do i=i+1 end
+    while i>0 and self.beats[i]>t+1e-8 do i=i-1 end
+    while self.beats[i+1] and self.beats[i+1]<=t+1e-8 do i=i+1 end
     local prev,nextTime=self.beats[i],self.beats[i+1]
     if nextTime and (not prev or nextTime-t<t-prev) then return t-nextTime end
     if prev then return t-prev end

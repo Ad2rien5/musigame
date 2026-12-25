@@ -1,7 +1,7 @@
 local json = require("vendor.json")
 local ai = require("ai.move_table")
 local patterns = {ai=true,burst=true,spiral=true,laser=true,rain=true,
-    gate=true,wall=true,crossfire=true,ring=true}
+    tunnel=true,gate=true,wall=true,crossfire=true,ring=true}
 local Events = {}
 Events.__index = Events
 
@@ -35,6 +35,13 @@ function Events.new(list,duration)
         assert(within(beat,0,duration) and beat>previous,"Invalid beat")
         previous=beat
     end
+    if meta.accents then
+        assert(type(meta.accents)=="table" and #meta.accents==#beats,"One accent per beat required")
+        for _,v in ipairs(meta.accents) do
+            assert(type(v)=="table" and within(v.strength,0,1)
+                and (v.band=="bass" or v.band=="mid" or v.band=="high"),"Invalid beat accent")
+        end
+    end
     assert(type(list) == "table" and #list > 0, "Empty chart")
     local last = 0
     for _,event in ipairs(list) do
@@ -50,7 +57,7 @@ function Events.new(list,duration)
         assert(within(event.direction or 0,-100,100), "Invalid direction")
         last = event.time
     end
-    return setmetatable({list=list,tempos=meta.tempos,sections=meta.sections,index=1,duration=duration,bpm=meta.bpm,beats=beats,boss=meta.boss,director=meta.director==true},Events)
+    return setmetatable({list=list,accents=meta.accents,sync=meta.sync==true,tempos=meta.tempos,sections=meta.sections,index=1,duration=duration,bpm=meta.bpm,beats=beats,boss=meta.boss,director=meta.director==true},Events)
 end
 
 function Events:advance(seconds,fire)

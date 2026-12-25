@@ -102,6 +102,39 @@ local function timeline(w,peak)
     return tempos,sections
 end
 
+-- Follow the local beat grid. Keep off-grid transients in the band data,
+-- but do not grant them another dash window.
+local function grid(w,attacks,tempos)
+    local beats,marker={},1
+    local nextTime
+    for _,time in ipairs(attacks) do
+        while tempos[marker+1] and tempos[marker+1].time<=time do marker=marker+1 end
+        local bpm=tempos[marker].bpm
+        local period=bpm>0 and 60/bpm or nil
+        local last=beats[#beats]
+        if not period then
+            nextTime=nil
+            if not last or time-last>=0.28 then beats[#beats+1]=time end
+        elseif not nextTime or time-nextTime>period*2 then
+            if not last or time-last>period*0.6 then
+                beats[#beats+1]=time
+                nextTime=time+period
+            end
+        elseif time>=nextTime-0.18*period then
+            while nextTime<time-0.5*period do
+                local index=math.floor(nextTime*100+0.5)+1
+                if w[index] and w[index].rms>0.001 then beats[#beats+1]=w[index].time end
+                nextTime=nextTime+period
+            end
+            if math.abs(time-nextTime)<=period*0.18 then
+                beats[#beats+1]=time
+                nextTime=time+period
+            end
+        end
+    end
+    return beats
+end
+
 local function choices(f,level,attack,bpm)
     local b=f.bands
     if not attack or level<0.24 then return {"arrive","cohesion","rain"} end
@@ -129,8 +162,20 @@ local function analyze(sound,progress,visualOnly)
         end
         levels[#levels+1],bands[#bands+1]=level,b
     end
-    if visualOnly then return levels,bands end
-    local bpm,beats=rhythm(w,peak)
+    -- Look ahead in the decoded audio so the whole rest can freeze, including its start.
+    local rests,first={},nil
+    for i=1,#w+1 do
+        if w[i] and w[i].rms<math.min(0.0005,peak*0.008) then
+            first=first or i
+        elseif first then
+            if i-first>=25 then rests[#rests+1]={time=(first-1)/100,stop=(i-1)/100} end
+            first=nil
+        end
+    end
+    if visualOnly then return levels,bands,rests end
+    local bpm,attacks=rhythm(w,peak)
+    local tempos,sections=timeline(w,peak)
+    local beats=grid(w,attacks,tempos)
     local events,last,prev={},-10
     local nextBeat=1
     for _,f in ipairs(w) do
@@ -167,8 +212,7 @@ local function analyze(sound,progress,visualOnly)
         end
     end
     assert(#events>0,"No audible events")
-    local tempos,sections=timeline(w,peak)
-    return events,bpm,beats,levels,bands,tempos,sections
+    return events,bpm,beats,levels,bands,tempos,sections,rests
 end
 
 return analyze

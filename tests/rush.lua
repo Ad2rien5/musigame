@@ -10,7 +10,7 @@ local function travel(chart,start,fps)
     local distance=0
     for frame=0,10*fps-1 do
         beat:update(start+frame/fps,1/fps)
-        assert(beat.speed>=0.45 and beat.speed<=2)
+        assert(beat.speed>=0.1125 and beat.speed<=3)
         distance=distance+beat.speed*100/fps
     end
     return distance

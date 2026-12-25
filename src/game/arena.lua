@@ -1,3 +1,4 @@
+local schedule=require("audio.schedule")
 local Beat=require("audio.beat")
 local Director=require("ai.director")
 local Boss=require("ai.boss")
@@ -17,9 +18,9 @@ function Arena.new(chart,level,adaptive,enabled)
         level=level, adaptive=adaptive, scale=1, pulse=0, sparks={}, trail={},
         mode="intro", shake=0, perfect=0, dashes=0, beats=chart.beats or {},beatIndex=1,
         director=chart.director and enabled~=false and Director.new() or nil,
-        boss=chart.boss, duration=chart.duration
+        boss=chart.boss, duration=chart.duration, shield=100, returns={}, reflected=0
     },Arena)
-    for i,e in ipairs(chart.boss and Boss.events(chart) or chart.list) do
+    for i,e in ipairs(schedule(chart)) do
         local group = {event=e,id=i,pattern=e.pattern or
             ((e.type=="explode" or e.type=="bass_explosion") and "burst" or "ai"),
             angle=e.direction or i*2.4, start=e.time, stop=e.time+(e.duration or 4)}
@@ -45,6 +46,7 @@ function Arena:shockwave(plus)
     local x,y=self.player.x,self.player.y
     self.wave={x=x,y=y,radius=radius,plus=plus}
     local cleared=0
+    local parry=plus and self.phase and self.phase~='defeated' and self.shield>0
     for _,g in ipairs(self.groups) do
         local shots=g.manager.enemys
         for i=#shots,1,-1 do
@@ -53,6 +55,11 @@ function Arena:shockwave(plus)
                 and (x-e.x)^2+(y-e.y)^2<=radius^2 then
                 table.remove(shots,i)
                 cleared=cleared+1
+                if parry then
+                    self.returns[#self.returns+1]={x=e.x,y=e.y,damage=cleared<=5 and 5 or 0}
+                    self.reflected=self.reflected+1
+                    self.cues.parry=true
+                end
                 self.sparks[#self.sparks+1]={x=e.x,y=e.y,age=0}
             end
         end
@@ -62,11 +69,35 @@ function Arena:shockwave(plus)
     return cleared
 end
 
+function Arena:reflect(dt)
+    for i=#self.returns,1,-1 do
+        local shot=self.returns[i]
+        local dx,dy=640-shot.x,162-shot.y
+        local distance=math.sqrt(dx*dx+dy*dy)
+        local travel=dt*900
+        if not self.phase or self.phase=="defeated" then
+            table.remove(self.returns,i)
+        elseif distance<=travel+18 then
+            table.remove(self.returns,i)
+            if self.shield>0 then
+                self.shield=math.max(0,self.shield-shot.damage)
+                if self.shield==0 then
+                    self.score=self.score+2500
+                    self.broken=self.time
+                    self.cues.shield=true
+                end
+            end
+        else
+            shot.x,shot.y=shot.x+dx/distance*travel,shot.y+dy/distance*travel
+        end
+    end
+end
+
 function Arena:dash(time)
     if self.player.cooldown>0 then return end
     self.player:dash()
     self.dashes=self.dashes+1
-    local offset=self.beat:offset(time)
+    local offset=not self.beat.frozen and self.beat:offset(time)
     if offset then
         self.errorSum=self.errorSum+math.abs(offset)
         self.timed=self.timed+1
@@ -111,7 +142,7 @@ local function place(g,e,i,n)
     if kind=="rain" then
         e.x,e.y = 1280*t,-(i%4)*42
         e.vx,e.vy = 0,g.speed
-    elseif kind=="wall" or kind=="crossfire" or kind=="gate" then
+    elseif kind=="wall" or kind=="crossfire" or kind=="gate" or kind=="tunnel" then
         local left = kind=="crossfire" and i%2==0 or kind~="crossfire" and g.vertical
         e.x,e.y = left and 0 or 1280, t*(720-2*g.half)
         e.side=e.y>=g.gap-g.half and 1 or -1
@@ -121,7 +152,16 @@ local function place(g,e,i,n)
     elseif kind=="burst" or kind=="spiral" or kind=="ring" then
         e.angle=a
         if kind=="spiral" then e.angle = g.angle+(i%3)*tau/3+math.floor(i/3)*0.32 end
-        e.delay = kind=="spiral" and math.floor((i-1)/3)*0.085 or 0
+        if kind=="spiral" then
+            local arm=math.floor((i-1)/3)
+            local beat=g.event.beat
+            if beat then
+                -- Release each three-pronged arm on a beat, cycling through four beats.
+                local at=g.beats[beat+arm%4]
+                e.delay=at and at-g.start or 0
+                e.angle=e.angle+arm*0.18
+            else e.delay=arm*0.085 end
+        end
         e.x,e.y = g.x+26*math.cos(e.angle),g.y+26*math.sin(e.angle)
         e.vx,e.vy = g.speed*math.cos(e.angle),g.speed*math.sin(e.angle)
     else
@@ -141,6 +181,8 @@ function Arena:activate(g)
     if self.director and self.beat.base>1.2 then
         count=math.max(1,math.floor(count*math.max(0.68,1.6-self.beat.base/2)))
     end
+    if e.phase and self.shield==0 then count=math.max(1,math.floor(count*0.75+0.5)) end
+    g.beats=self.beats
     g.speed = e.parameters.speed*factors[2]
     self.mode,self.pulse = g.pattern=="ai" and e.type or g.pattern,e.intensity
     if e.intensity>=0.78 and g.pattern~="laser" then self.cues.impact=true end
@@ -162,9 +204,16 @@ function Arena:activate(g)
     self.groups[#self.groups+1]=g
 end
 
-local function advanceGroup(g,dt,p,time,speed,pulse)
+local function advanceGroup(g,dt,p,time,speed,b)
     local m = g.manager
-    g.motion=(g.motion or 0)+math.min(dt,time-g.start)*speed
+    local motion=math.max(0,math.min(dt,time-g.start))*speed
+    g.motion=(g.motion or 0)+motion
+    if g.pattern=="ring" then
+        g.radius=(g.radius or 0)+motion*g.speed*(1+0.45*b.bands[1])
+    end
+    if g.pattern=="tunnel" then
+        g.offset=(35+65*b.energy)*math.sin(g.motion*2.2)
+    end
     if g.pattern=="ai" then m:update_pos(dt,p.x,p.y,dt*speed) end
     for i=#m.enemys,1,-1 do
         local e=m.enemys[i]
@@ -176,16 +225,16 @@ local function advanceGroup(g,dt,p,time,speed,pulse)
                 if (e.x-p.x)^2+(e.y-p.y)^2 < 75^2 then e.cancelled=true end
             end
             if g.pattern=="ring" then
-                local r=26+260*(1-math.cos(g.motion*g.speed/130))/2
+                local r=26+260*(1-math.cos(g.radius/130))/2
                 local a=e.angle+g.motion*0.42
                 e.x,e.y=g.x+r*math.cos(a),g.y+r*math.sin(a)
             elseif age>0 then
                 local step=math.min(age,dt)*speed
-                if g.pattern=="gate" then
+                if g.pattern=="gate" or g.pattern=="tunnel" then
                     -- Compress each bank towards the edge without losing shots offscreen.
                     local span=e.side==1 and 720-g.gap-g.half or g.gap-g.half
                     local edge=e.side==1 and 720-e.baseY or e.baseY
-                    e.y=e.baseY+e.side*42*pulse*edge/span
+                    e.y=e.baseY+((g.offset or 0)+e.side*42*b.pulse)*edge/span
                 end
                 e.x,e.y=e.x+e.vx*step,e.y+e.vy*step
             end
@@ -197,7 +246,7 @@ end
 
 function Arena:contact(e,distance)
     local p=self.player
-    if p.dashing or self.invulnerable>0 then e.near=false; return end
+    if self.training or self.beat.frozen or self.beat.thawing or p.dashing or self.invulnerable>0 then e.near=false; return end
     if distance < p.hitbox then
         self.streak=0
         self.charge=math.max(0,self.charge-20)
@@ -229,7 +278,13 @@ function Arena:step(dt)
     self.pulse=math.max(0,self.pulse-1.6*dt)
     local b=self.beat
     local previous,dropSoon,section=b.index,b.dropSoon,b.section
+    local wasFrozen=b.frozen
     b:update(t,dt)
+    if b.frozen and not wasFrozen then self.cues.freeze=true end
+    if wasFrozen and not b.frozen then
+        self.cues.resume=true
+        self.resumed=t
+    end
     self.beatIndex=math.max(1,b.index)
     if previous~=b.index and b.strong then self.cues.pulse=true end
     if b.dropSoon and not dropSoon then self.cues.rise=true end
@@ -262,6 +317,7 @@ function Arena:step(dt)
         self.phase,self.remaining=Boss.phase(t,self.duration)
         if self.phase=="intro" and not prev then self.cues.arrival=true end
     end
+    if not b.frozen then self:reflect(dt) end
     if self.director then self.director:observe(t,p,#self.hits,self.grazes,self.dashes,self.perfect,self.combo) end
     if not self.lastTrail or t-self.lastTrail>0.016 then
         self.trail[#self.trail+1]={x=p.x,y=p.y,age=0,life=p.dashing and 0.25 or 0.11}
@@ -275,7 +331,7 @@ function Arena:step(dt)
     end
     while self.queue[self.index] and self.queue[self.index].warn<=t do
         local g=self.queue[self.index]
-        if self.director and not g.event.phase then
+        if self.director and not g.event.phase and g.pattern~="tunnel" then
             local selected=self.director:choose(g.event,b)
             if selected~=g.event then g.event,g.pattern=selected,selected.pattern end
         end
@@ -287,16 +343,22 @@ function Arena:step(dt)
     end
     for i=#self.warnings,1,-1 do
         local g=self.warnings[i]
-        if g.start<=t then
-            if g.stop>t then self:activate(g) end
+        if g.start<=t+1e-8 then
+            if g.stop>t and not b.frozen then self:activate(g) end
             table.remove(self.warnings,i)
         end
     end
     for i=#self.groups,1,-1 do
         local g=self.groups[i]
-        if t>=g.stop then table.remove(self.groups,i)
+        if b.frozen then
+            g.stop=g.stop+dt
+            for _,e in ipairs(g.manager.enemys) do
+                e.near=false
+                if e.delay and e.delay>0 and not e.launched and g.start+e.delay<=t then e.cancelled=true end
+            end
+        elseif t>=g.stop or (g.event.phase and self.phase=="defeated") then table.remove(self.groups,i)
         else
-            advanceGroup(g,dt,p,t,self.speed,b.pulse)
+            advanceGroup(g,dt,p,t,self.speed,b)
             if g.pattern=="laser" then
                 self:contact(g,math.abs((g.vertical and p.x or p.y)-g.line)-7)
             end
@@ -312,7 +374,7 @@ end
 function Arena:update(seconds)
     -- Substep against the audio clock to avoid tunnelling at low frame rates.
     repeat
-        self:step(math.min(1/120,math.max(0,seconds-self.time)))
+        self:step(math.min(1/240,math.max(0,seconds-self.time)))
     until self.time>=seconds or self.player.life==0
 end
 

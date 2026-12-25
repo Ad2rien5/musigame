@@ -1,5 +1,6 @@
 -- Simulation uses the audio clock and a 1152 x 576 field in screen coordinates.
 local M = {}
+local Memory = require("music_run.memory")
 local function limit(x, a, b)
     return math.max(a, math.min(b, x))
 end
@@ -95,8 +96,11 @@ function M.shape(c, e, t)
     local d = e.span
     local phase = d > 0.001 and limit((v(c, "motion", t) - e.origin) / d, 0, 1) or u
     local gap = e.gap
-    local y =
-        limit(v(c, "route", e.kind == "gate" and e.time + e.life * 0.5 or t) + e.offset, 100 + gap, 620 - gap)
+    local y = limit(
+        v(c, "route", (e.reference or e.time) + (e.kind == "gate" and e.life * 0.5 or t - e.time)) + e.offset,
+        100 + gap,
+        620 - gap
+    )
     if e.kind == "gate" then
         return { x = e.flip and 64 + 1152 * phase or 1216 - 1152 * phase, y = y, gap = gap }
     elseif e.kind == "flow" then
@@ -242,6 +246,7 @@ local function schedule(a, item)
     elseif e.kind == "flow" then
         e.offset = p.y < 360 and 58 or -58
     end
+    Memory.apply(item, e)
     e.stop = e.time + e.life
     e.span = M.value(c, "motion", math.min(c.duration - 0.04, e.stop)) - e.origin
     if e.stop > c.duration then
@@ -249,6 +254,9 @@ local function schedule(a, item)
     end
     for attempt = 1, 3 do
         if safe(a, e) then
+            if item.slot and not item.slot.geometry then
+                item.slot.geometry = e
+            end
             a.active[#a.active + 1] = e
             a.decision = e.kind .. " / route " .. attempt
             return
@@ -260,12 +268,15 @@ local function schedule(a, item)
     a.decision = "No route / skipped"
 end
 
-function M.new(c, start, duration)
+function M.new(c, start, duration, full, memory)
+    local finish = full and duration or math.min(duration, start + 60)
+    memory = memory or Memory.new(c, start, finish, full)
     local a = {
         chart = c,
         time = start,
         from = start,
-        finish = math.min(duration, start + 60),
+        finish = finish,
+        memory = memory,
         player = { x = 640, y = 360 },
         hp = 5,
         immune = 0,
@@ -273,7 +284,7 @@ function M.new(c, start, duration)
         active = {},
         decision = "Listening",
     }
-    while c.gameplayEvents[a.index] and c.gameplayEvents[a.index].time < start + 0.8 do
+    while a.memory.events[a.index] and a.memory.events[a.index].time < start + 0.8 do
         a.index = a.index + 1
     end
     return a
@@ -288,11 +299,12 @@ function M.update(a, at, dx, dy)
         local t, p = a.time, a.player
         local step = 430 * dt / math.max(1, math.sqrt(dx * dx + dy * dy))
         p.x, p.y = limit(p.x + dx * step, 72, 1208), limit(p.y + dy * step, 80, 640)
-        local item = c.gameplayEvents[a.index]
+        local hp = a.hp
+        local item = a.memory.events[a.index]
         while item and item.time <= t + 0.95 do
             schedule(a, item)
             a.index = a.index + 1
-            item = c.gameplayEvents[a.index]
+            item = a.memory.events[a.index]
         end
         a.silent = c.rest[1 + math.floor(t * c.fps)]
         for i = #a.active, 1, -1 do
@@ -307,6 +319,7 @@ function M.update(a, at, dx, dy)
                 a.hp, a.immune = a.hp - 1, t + 1.5
             end
         end
+        Memory.advance(a.memory, t, a.hp < hp)
     end
 end
 return M

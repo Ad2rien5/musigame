@@ -1,5 +1,12 @@
 # Changes
 
+## 11.0 · Musical Memory
+
+- Music Run opens with Enter on Orbit Shift. V opens Survival.
+- Returning phrases recall safe opening patterns and show a color-coded reprise cue.
+- Tab selects Full Song with checkpoint retries, hit counts and clean sections.
+- Number keys and Ctrl+Enter work alongside the existing function keys.
+
 ## 10.0 · Music Run
 
 - Optional 60-second movement mode with gates, rings, lanes, beams and tiles.

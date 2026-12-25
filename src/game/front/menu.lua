@@ -40,14 +40,14 @@ local function rows(s)
         return {{"adaptive","Adaptive difficulty",flag(s.adaptive)},{"effects","Visual effects",flag(s.effects)},
             {"shake","Screen shake",flag(s.shake)},{"volume","Music",s.volume.."%"},
             {"sfx","Sound effects",s.sfx.."%"},{"rhythmVolume","Rhythm FX   /   H",s.rhythmVolume.."%"},{"director","AI Director",flag(s.director)},
-            {"fullscreen","Fullscreen   /   F11",flag(s.fullscreen)},
+            {"fullscreen","Fullscreen   /   Ctrl+Enter",flag(s.fullscreen)},
             {"back","Back","ESC"}}
     elseif s.state=="paused" then
         return {{"resume","Resume","ESC"},{"retry","Restart","R"},{"back","Main menu","M"}}
     elseif s.state=="won" or s.state=="lost" then
         return {{"retry","Retry","R"},{"back","Main menu","ESC"}}
     end
-    return {{"play","Survival","ENTER"},{"run","Music Run   /   60s","N"},{"library","Song library","B"},{"popular","Popular tracks","H"},
+    return {{"run","Music Run","ENTER"},{"play","Survival","V"},{"library","Song library","B"},{"popular","Popular tracks","H"},
         {"tutorial","Training","T"},{"practice","Practice mode","R"},
         {"difficulty","Difficulty",s.level},{"lab","Music & AI Lab","P"},
         {"settings","Settings","S"}}
@@ -67,8 +67,8 @@ function Menu.hit(s,mx,my)
         if mx>=x and mx<=x+w and my>=top and my<=top+48 then return b[1] end
     end
     if s.state=="menu" and mx>=780 and mx<=1020 and my>=345 and my<=390 then return "preview" end
-    if s.state=="menu" and mx>=375 and mx<=518 and my>=606 and my<=636 then return "quit" end
-    if s.state=="menu" and mx>=88 and mx<=360 and my>=606 and my<=636 then return "choose" end
+    if s.state=="menu" and mx>=375 and mx<=518 and my>=642 and my<=672 then return "quit" end
+    if s.state=="menu" and mx>=88 and mx<=360 and my>=642 and my<=672 then return "choose" end
     if s.state=="menu" and mx>=690 and mx<=1110 and my>=568 and my<=612 then return "demo" end
 end
 
@@ -102,7 +102,7 @@ function Menu.draw(s)
     buttons(s)
     label(14,"T R A C K   L E N G T H",755,222,dim,290)
     label(52,Menu.clock(track.duration),755,245,mint,290)
-    label(16,"BEST   "..s.record,755,318,white,290)
+    label(16,"SURVIVAL BEST   "..s.record,755,318,white,290)
     g.setColor(0.33,0.96,0.85,0.15+power*0.4)
     g.circle("line",900,279,107+power*14)
     if s.state=="menu" then
@@ -151,7 +151,7 @@ function Menu.practice(s)
     label(52,Menu.clock(p.from).."    -    "..Menu.clock(math.min(s.track.duration,p.from+p.length)),0,225,nil,1280)
     label(19,"Left / Right    Seek 5s       L    Loop "..p.length.."s",0,332,dim,1280)
     label(19,"S    "..(p.static and "Static speed" or "Music sync").."       I    "..(p.safe and "Invincible" or "Damage on"),0,388,violet,1280)
-    label(19,"Enter    Start loop       Esc    Back       F2    Inspector",0,525,mint,1280)
+    label(19,"Enter    Start loop       Esc    Back       2    Inspector",0,525,mint,1280)
 end
 
 function Menu.library(s)

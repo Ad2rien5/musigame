@@ -2,7 +2,7 @@
 
 ## Play a passage
 
-Select **Orbit Shift** in B → Song library, return to the menu and press **N**. Its 64-second recording has a precomputed map. **Neon Transit** provides a shorter 32-second example. Both maps come from the same model and generator as imports. Neither requires Python to play.
+Press **Enter** or **N** at the menu. **Orbit Shift** is selected on launch. Use **V** for Survival. Its 64-second recording has a precomputed map. **Neon Transit** provides a shorter 32-second example. Both maps come from the same model and generator as imports. Neither requires Python to play.
 
 Open an MP3, WAV or OGG with **O**, drop audio on the menu or select a linked file with **H**. After the regular library import finishes, press **N** for stem analysis. On first use, separation can take several minutes. Escape returns to the menu while the background job finishes. B switches to the basic frequency estimate. Return with B when the stem map is ready.
 
@@ -10,15 +10,25 @@ Open an MP3, WAV or OGG with **O**, drop audio on the menu or select a linked fi
 | --- | --- |
 | Click waveform | Center a passage on that point |
 | Left / right | Shift the start by one second, or five while holding Shift |
-| Home | Restore automatic selection |
+| Tab | Toggle Quick Run and Full Song before starting |
+| 0 or Home | Restore automatic selection |
 | M | Preview or stop the passage |
-| Enter | Begin or resume |
+| Enter | Begin, resume or retry from a Full Song checkpoint |
 | WASD or arrows | Move at 430 screen units/s |
 | Escape | Pause, return to selection, then exit |
 | R | Restart the same passage |
-| F1 / F2 / F3 | Show route decision, estimated pulse and confidence, or layer activity |
+| Ctrl+Enter or F11 | Toggle fullscreen |
+| 1 / 2 / 3 (also F1 / F2 / F3) | Show route decision, estimated pulse and confidence, or layer activity |
 
-Five hits end a run. The player has a seven-unit radius and 1.5 seconds of grace after damage. The time limit is 60 seconds or the recording duration, whichever is shorter. Music Run uses its own fixed balance and no leaderboard. Survival, its controls and its records are separate.
+Quick Run lasts up to 60 seconds and ends after five hits. Timeline and arrow adjustments apply here. Full Song always starts at zero. Tab restores your Quick Run selection. Both modes use a seven-unit player radius and 1.5 seconds of immunity after a hit. Survival records and difficulty remain separate.
+
+## Musical memory and checkpoints
+
+The first complete phrase onset in the chosen passage establishes a pattern. REPRISE marks a returning phrase with the same number and color. Phrase IDs describe estimated similarity, so a return can be a short riff or a longer vocal passage. Basic analysis keeps its original attacks.
+
+The runtime pairs the original sequence with the current phrase's available accents in order. Shorter lists limit the number of matched events. The first accepted geometry for each slot supplies direction, opening and movement contour on later visits. Drum and bass motion still follows the current recording. From visit three onward the vertical offset alternates by ±8%. The safety check can still adapt or skip a hazard. Pattern memory belongs to the run and uses existing version 1 charts.
+
+Dots mark Full Song checkpoints at phrase boundaries spaced at least 15 seconds apart, or every 20 seconds without section data. After five hits, Enter resets hazards and restores five lives at the latest checkpoint with a two-second countdown. R starts over from the beginning. Hits and retries accumulate. Each section earns clean credit once on its first completion if no hit occurred there, including failed attempts. Restarting clears the session.
 
 ## macOS local analysis
 

@@ -14,11 +14,12 @@ local source={
 local track={source=source,name="Test",audioId="A",chartId="B",events={list={},beats={}},duration=10}
 package.loaded["audio.tracks"]={demo=function() return track end}
 local function show(s) screen=s end
-package.loaded["audio.fx"]={load=noop,play=noop}
+package.loaded["audio.fx"]={load=noop,play=noop,motor=noop}
 package.loaded["front.screen"]={draw=function(render) render() end}
 package.loaded["front.menu"]={load=noop,draw=show,overlay=show}
 package.loaded["front.arena_view"]={draw=show}
-love={window={setMode=noop,setTitle=noop},keyboard={isDown=function() return false end},
+local ctrl=false
+love={system={getOS=function() return "Linux" end},window={setFullscreen=function() return true end,setMode=noop,setTitle=noop},keyboard={isDown=function(key) return ctrl and key=="lctrl" end},
     filesystem={setIdentity=noop,read=function(path) return saved[path] end,
         write=function(path,bytes) saved[path]=bytes; return true end}}
 dofile("src/game/main.lua")
@@ -26,6 +27,21 @@ love.load()
 love.draw()
 assert(screen.state=="menu")
 love.keypressed("return")
+assert(screen.state=="run")
+ctrl=true
+love.keypressed("return")
+assert(screen.fullscreen and screen.state=="run")
+love.keypressed("return")
+ctrl=false
+assert(not screen.fullscreen)
+for i=1,3 do
+    love.keypressed(tostring(i))
+    assert(screen.run["f"..i])
+    love.keypressed("f"..i)
+    assert(not screen.run["f"..i])
+end
+love.keypressed("escape")
+love.keypressed("v")
 assert(screen.state=="tutorial")
 love.keypressed("return")
 assert(screen.lesson.index==2)
@@ -53,7 +69,7 @@ love.update(3)
 playing=false
 love.update(0.1)
 assert(screen.state=="menu" and screen.record==0)
-love.keypressed("return")
+love.keypressed("v")
 love.update(3)
 time=9.95
 love.update(0.01)

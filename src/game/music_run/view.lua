@@ -50,7 +50,10 @@ local function selection(s, r)
         return
     end
     local duration = s.track.duration
-    local right = math.min(duration, r.start + 60)
+    local right = r.full and duration or math.min(duration, r.start + 60)
+    card(765, 46, 440, 64)
+    label(19, r.full and "FULL SONG" or "QUICK RUN", 780, 66, mint, 170)
+    label(16, r.full and "Tab    /    Quick Run" or "Tab    /    Full Song", 955, 69, dim, 225)
     label(16, c.basic and "BASIC    /    FREQUENCY ESTIMATES" or "DEMUCS    /    FOUR STEMS", 77, 143, violet)
     label(19, menu.clock(r.start) .. "   —   " .. menu.clock(right), 790, 140, mint, 411, "right")
     card(72, 185, 1136, 316)
@@ -74,7 +77,8 @@ local function selection(s, r)
     end
     label(
         16,
-        "Click timeline    /    Arrows ±1s    /    Shift ±5s    /    Home   Auto    /    M   Preview    /    Esc   Menu",
+        r.full and "Five hits    /    Retry from checkpoint        M   Preview        Esc   Menu"
+            or "Click timeline    /    Arrows ±1s    /    Shift ±5s    /    0   Auto    /    M   Preview    /    Esc   Menu",
         0,
         521,
         dim,
@@ -128,6 +132,12 @@ local function hazard(a, e)
         for _, side in ipairs({ -1, 1 }) do
             local y = h.y + side * h.gap
             g.line(x - 6, y, x + w + 6, y)
+        end
+        local cx = h.x or a.player.x
+        local cy = h.y
+        if math.abs(cy - a.player.y) > h.gap - 12 then
+            local d = cy > a.player.y and 1 or -1
+            g.polygon("fill", cx - 9, cy - 7 * d, cx + 9, cy - 7 * d, cx, cy + 6 * d)
         end
         if h.x then
             local dir = e.flip and 1 or -1
@@ -224,7 +234,10 @@ return function(s)
     if r.hit and t - r.hit < 0.38 then
         local u = (t - r.hit) / 0.38
         g.setColor(1, 0.35, 0.4, 1 - u)
+        g.setLineWidth(4)
+        g.rectangle("line", 67, 75, 1146, 570, 8)
         g.circle("line", p.x, p.y, 16 + 58 * u)
+        g.setLineWidth(1)
         label(16, "-1", p.x - 24, p.y - 36 - u * 32, pink, 48)
     end
     g.setColor(0.25, 1, 0.82, 0.22)
@@ -238,9 +251,32 @@ return function(s)
         g.setColor(i <= a.hp and mint or dim)
         g.rectangle(i <= a.hp and "fill" or "line", 44 + i * 26, 36, 20, 9, 3)
     end
-    label(19, "M U S I C    R U N", 390, 19, nil, 500)
-    g.setColor(mint)
-    g.rectangle("fill", 390, 52, 500 * (t - a.from) / (a.finish - a.from), 3)
+    local m = a.memory
+    local part = m.parts[m.index]
+    local accent = part and part.id and colors[1 + part.id % 4] or mint
+    local caption = r.full and "FULL SONG" or "QUICK RUN"
+    if part and part.id then
+        caption = caption
+            .. "    /    "
+            .. (part.visit and part.visit > 1 and "REPRISE " or "PHRASE ")
+            .. (1 + part.id)
+    end
+    label(19, caption, 390, 19, accent, 500)
+    if m.flash and t - m.flash < 0.85 then
+        label(14, "CLEAN", 800, 23, mint, 90)
+    end
+    local function progress(at)
+        return 500 * (at - r.start) / (a.finish - r.start)
+    end
+    g.setColor(dim)
+    g.rectangle("fill", 390, 52, 500, 2)
+    g.setColor(accent)
+    g.rectangle("fill", 390, 51, progress(t), 4)
+    for i = 2, #m.checkpoints do
+        local at = m.checkpoints[i]
+        g.setColor(at <= t and mint or dim)
+        g.circle("fill", 390 + progress(at), 53, 4)
+    end
     label(24, menu.clock(a.finish - t), 997, 23, mint, 217, "right")
     local e = a.active[#a.active]
     label(
@@ -252,7 +288,7 @@ return function(s)
         671,
         gold
     )
-    label(14, "F1   Director     F2   Rhythm     F3   Layers", 740, 674, dim, 475, "right")
+    label(14, "1   Director     2   Rhythm     3   Layers", 740, 674, dim, 475, "right")
     if r.f1 then
         label(14, a.decision, 207, 31, dim)
     end
@@ -296,9 +332,25 @@ return function(s)
             mint,
             568
         )
+        if title then
+            label(
+                16,
+                string.format(
+                    "Hits   %d       Retries   %d       Clean sections   %d",
+                    m.hits,
+                    m.retries,
+                    m.clean
+                ),
+                356,
+                358,
+                dim,
+                568
+            )
+        end
         label(
             16,
-            r.mode == "count" and "WASD   /   Move"
+            r.mode == "lost" and r.full and "Enter   Checkpoint      R   Restart      Esc   Selection"
+                or r.mode == "count" and "WASD   /   Move"
                 or title and "R   Retry      Esc   Selection"
                 or "Enter   Resume      Esc   Selection",
             356,

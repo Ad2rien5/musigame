@@ -40,8 +40,8 @@ function love.load()
     Menu.load()
     FX.load()
     if Tracks.load then
-        local entry=Tracks.catalog()[Tracks.index("king")]
-        s.job=Tracks.load("assets/king.ogg",entry.genre,true)
+        local entry=Tracks.catalog()[Tracks.index("orbit")]
+        s.job=Tracks.load("assets/orbit.ogg",entry.genre,true)
         s.job.demo,s.job.initial,s.state=entry,true,"loading"
     else
         s.track=Tracks.demo()
@@ -233,6 +233,10 @@ local function action(name)
 end
 
 function love.keypressed(key,_,repeated)
+    if key=="f11" or (key=="return" and love.keyboard.isDown("lctrl","rctrl")) then
+        if not repeated then action("fullscreen") end
+        return
+    end
     if s.state=="loading" then
         if key=="escape" and s.track then back() end
         return
@@ -242,14 +246,13 @@ function love.keypressed(key,_,repeated)
         return
     end
     if repeated and s.state~="lab" then return end
-    if key=="f2" then s.inspect=not s.inspect;return end
-    if key=="f11" then action("fullscreen");return end
-    if key=="f1" then
+    if key=="f2" or key=="2" then s.inspect=not s.inspect;return end
+    if key=="f1" or key=="1" then
         if s.state=="lab" then s.lab:key("v") else s.debug=not s.debug end
         return
     end
     if s.state=="menu" then
-        action(({["return"]="play",n="run",p="lab",b="library",h="popular",r="practice",j="challenge",t="tutorial",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
+        action(({["return"]="run",n="run",v="play",p="lab",b="library",h="popular",r="practice",j="challenge",t="tutorial",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
     elseif s.state=="practice" then
         local p=s.practice
         if key=="escape" then back()

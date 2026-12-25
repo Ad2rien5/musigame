@@ -1,6 +1,6 @@
-# Musigame 10.0 · Music Run
+# Musigame 11.0 · Musical Memory
 
-**Music Run** turns a local song into a movement-only passage of up to 60 seconds. Press B, choose Orbit Shift and press N from the menu to try a bundled stem map. See [Music Run controls and macOS setup](docs/MUSIC_RUN.md).
+**Music Run** opens with Orbit Shift and a bundled stem map. Press Enter twice to play a movement-only highlight. Use Tab before starting for the full song with checkpoints. Listen for returning phrases to anticipate familiar routes. See [Music Run controls and macOS setup](docs/MUSIC_RUN.md).
 
 **Survival** · Survive the song. Read the amber warnings, move out of marked targets and skim pink shots to build a combo. The Director learns where you stay and how you escape.
 
@@ -10,17 +10,18 @@ Run with LÖVE 11.5 from the repository root using `love src/game`. On macOS use
 
 | Input | Action |
 | --- | --- |
-| N | Music Run on the selected track |
-| Enter / T | Play / replay four training exercises |
+| Enter or N | Music Run on the selected track |
+| Tab in selection | Switch between Quick Run and Full Song |
+| 0 / 1 / 2 / 3 | Restore automatic passage / director / rhythm / layers |
+| V / T | Survival / replay four Survival training exercises |
 | WASD or arrows / Shift | Move / focus for precision |
-| Space | Dash. Good timing reduces cooldown. Perfect timing near danger also clears shots and counters the boss |
+| Space in Survival | Dash. Good timing reduces cooldown. Perfect timing near danger also clears shots and counters the boss |
 | B / H / O | Library / personal song slots / open local MP3, WAV or OGG |
 | G / F / M | Filter library / favorite / preview |
 | L / D / S | Difficulty / cycle demos / settings |
 | J | Start a safe highlight loop. Press again to compare fixed and synced speed |
 | R | Practice. Arrows seek, L changes length, I toggles safety, S toggles speed mode |
-| F1 / F2 | Live AI decisions / rhythm inspector |
-| Esc / F11 | Pause or back / toggle fullscreen |
+| Esc / Ctrl+Enter | Pause or back / toggle fullscreen |
 | P / C / Q in menu | AI Lab / credits / quit |
 
 Use H and Enter to link personal files. Drag audio onto the menu to analyze it or drop JSON to override its chart. Local paths, scores and caches live in the LÖVE save directory. Imports are limited to 64 MiB, 10 minutes and 60 million decoded channel samples. The 14 bundled recordings use the same analyzer as imports. [Recording credits](src/game/CREDITS.md).

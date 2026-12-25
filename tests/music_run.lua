@@ -111,3 +111,56 @@ for _, argPath in ipairs(arg) do
     check(argPath)
 end
 print("PASS: Music Run geometry, clocks, warnings, silence and movement")
+
+-- The same musical identity can return with new timestamps and different
+-- proposed attacks. Geometry stays local to the attempt, even across retries.
+local Memory = require("music_run.memory")
+for _, fps in ipairs({ 30, 60, 144 }) do
+    local c = synthetic()
+    c.sections = {
+        { time = 0, phrase = 2 },
+        { time = 8, phrase = 3 },
+        { time = 16, phrase = 2 },
+        {
+            time = 34,
+            phrase = 2,
+        },
+    }
+    c.gameplayEvents = {
+        { time = 2, kind = "gate", phrase = 2 },
+        { time = 18.4, kind = "tiles", phrase = 2 },
+        { time = 36, kind = "beam", phrase = 2 },
+    }
+    local a = M.new(c, 0, 60, true)
+    local m = a.memory
+    assert(#m.checkpoints == 3 and m.checkpoints[2] == 16)
+    local gates = {}
+    for frame = 1, 37 * fps do
+        M.update(a, frame / fps, 0, 0)
+        for _, e in ipairs(a.active) do
+            gates[e.time] = e
+        end
+    end
+    local one, two, three = gates[2], gates[18.4], gates[36]
+    assert(two.kind == "gate" and three.kind == "gate" and one.flip == two.flip)
+    assert(M.shape(c, one, 2).y == M.shape(c, two, 18.4).y)
+    assert(math.abs(three.offset / one.offset - 0.92) < 0.001)
+    assert(c.gameplayEvents[2].kind == "tiles")
+    local hits = m.hits
+    local resume = Memory.retry(m, a.time)
+    a = M.new(c, resume, 60, true, m)
+    assert(resume == 34 and a.hp == 5 and #a.active == 0 and m.retries == 1 and m.hits == hits)
+    M.update(a, 60, 0, 0)
+    assert(a.time == 60 and m.clean <= 4)
+end
+local plain = synthetic()
+local full = M.new(plain, 0, 85, true)
+assert(full.finish == 85 and full.memory.checkpoints[5] == 80)
+assert(M.new(plain, 0, 85).finish == 60)
+local stats = full.memory
+Memory.advance(stats, 20, false)
+Memory.advance(stats, 23, true)
+assert(Memory.retry(stats, 24) == 20)
+Memory.advance(stats, 85, false)
+assert(stats.hits == 1 and stats.clean == 4)
+print("PASS: Musical Memory, section stats and checkpoints")

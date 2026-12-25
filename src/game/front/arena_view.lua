@@ -332,7 +332,7 @@ function View.draw(s)
     end
     if s.inspect then
         g.setColor(0.03,0.04,0.1,0.9);g.rectangle("fill",996,96,238,176,10)
-        label(16,"RHYTHM   /   F2",1010,108,mint)
+        label(16,"RHYTHM   /   2",1010,108,mint)
         for i,k in ipairs({"Kick","Bass","Mid","High"}) do
             label(14,k,1010,117+24*i,dim)
             g.setColor(purple)

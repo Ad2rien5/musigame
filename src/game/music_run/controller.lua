@@ -1,6 +1,7 @@
 local Runtime = require("music_run.runtime")
 local json = require("vendor.json")
 local Run = {}
+local Memory = require("music_run.memory")
 local job
 
 local function stop(s)
@@ -11,6 +12,9 @@ local function ready(s, c)
     local r = s.run
     r.chart = Runtime.prepare(c)
     r.start = math.min(math.max(0, c.selectedStart), math.max(0, s.track.duration - 60))
+    if r.full then
+        r.quick, r.start = r.start, 0
+    end
     r.mode = "ready"
 end
 
@@ -70,9 +74,9 @@ local function accept(s, bytes)
     ready(s, c)
 end
 
-function Run.open(s)
+function Run.open(s, full)
     local id = s.track.audioId
-    s.run = { mode = "loading", progress = 0 }
+    s.run = { mode = "loading", progress = 0, full = full }
     s.state = "run"
     stop(s)
     local cache = "mr-" .. id .. "-htdemucs-1.json"
@@ -118,13 +122,15 @@ function Run.open(s)
     end
 end
 
-local function begin(s)
+local function begin(s, retry)
     local r = s.run
     stop(s)
-    r.arena = Runtime.new(r.chart, r.start, s.track.duration)
+    local memory = retry and r.arena.memory
+    local start = retry and Memory.retry(memory, r.arena.time) or r.start
+    r.arena = Runtime.new(r.chart, start, s.track.duration, r.full, memory)
     r.mode, r.count, r.hit = "count", 2, nil
     s.track.source:setVolume(s.volume / 100)
-    s.track.source:seek(r.start)
+    s.track.source:seek(start)
 end
 function Run.pause(s)
     local r = s.run
@@ -138,6 +144,9 @@ function Run.pause(s)
     end
 end
 function Run.seek(s, at)
+    if s.run.full then
+        return
+    end
     stop(s)
     s.run.start = math.max(0, math.min(s.track.duration - 60, at))
 end
@@ -145,6 +154,7 @@ end
 function Run.key(s, key)
     local r = s.run
     local source = s.track.source
+    key = ({ ["1"] = "f1", ["2"] = "f2", ["3"] = "f3", ["0"] = "home" })[key] or key
     if key == "escape" then
         if r.mode == "play" or r.mode == "count" then
             Run.pause(s)
@@ -161,12 +171,14 @@ function Run.key(s, key)
         r[key] = not r[key]
     elseif key == "b" and r.mode == "ready" and r.chart.basic then
         stop(s)
-        Run.open(s)
+        Run.open(s, r.full)
     elseif key == "b" and not r.arena then
         stop(s)
         ready(s, Runtime.basic(s.track))
     elseif key == "r" and r.chart then
         begin(s)
+    elseif r.full and r.mode == "lost" and key == "return" then
+        begin(s, true)
     elseif r.mode == "paused" and key == "return" then
         source:play()
         r.mode = "play"
@@ -175,6 +187,15 @@ function Run.key(s, key)
     elseif r.mode == "ready" then
         if key == "return" then
             begin(s)
+        elseif key == "tab" then
+            stop(s)
+            r.full = not r.full
+            if r.full then
+                r.quick = r.start
+                r.start = 0
+            else
+                r.start = r.quick
+            end
         elseif key == "left" or key == "right" then
             local step = love.keyboard.isDown("lshift", "rshift") and 5 or 1
             Run.seek(s, r.start + (key == "left" and -step or step))
@@ -210,7 +231,7 @@ function Run.update(s, dt)
             r.mode = "error"
         end
     elseif r.mode == "busy" and (not job or not job.thread:isRunning()) then
-        Run.open(s)
+        Run.open(s, r.full)
     elseif r.mode == "count" then
         r.count = r.count - dt
         if r.count <= 0 then
@@ -239,7 +260,9 @@ function Run.update(s, dt)
             stop(s)
             r.mode = a.hp <= 0 and "lost" or "won"
         end
-    elseif r.preview and (not source:isPlaying() or source:tell("seconds") >= r.start + 60) then
+    elseif
+        r.preview and (not source:isPlaying() or (not r.full and source:tell("seconds") >= r.start + 60))
+    then
         stop(s)
     end
 end

@@ -1,0 +1,27 @@
+name: Musigame checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.4 lua-check unzip
+      - name: Static analysis
+        run: luacheck src/game
+      - uses: JohnnyMorganz/stylua-action@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          version: v2.7.0
+          args: --check src/game/ai/behavior_tracker.lua src/game/ai/path_safety.lua src/game/ai/utility.lua src/game/config src/game/gameplay src/game/audio/spectrum.lua src/game/tutorial.lua tests/bots.lua tests/survival.lua tests/tutorial.lua
+      - name: Lua simulation suite
+        run: |
+          set -e
+          for test in tests/*.lua; do lua5.4 "$test"; done
+      - name: Validate release archive
+        run: |
+          git archive --format=zip --output=release.love HEAD:src/game
+          unzip -tq release.love
+          unzip -Z1 release.love | grep -Fx main.lua
+          if unzip -Z1 release.love | grep -Ei '\.mp3$|preferences\.json|scores\.json'; then exit 1; fi

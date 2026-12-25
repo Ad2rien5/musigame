@@ -4,12 +4,12 @@ function Director.new()
     return setmetatable({samples={},lastTime=-1,recent={},reason="Observing",speed=0},Director)
 end
 
-function Director:observe(t,p,hits,grazes,dashes,perfect,combo)
+function Director:observe(t,p,hits,grazes,dashes,perfect,combo,blocks,cores)
     if t-self.lastTime<0.1 then return end
     local list=self.samples
     local last=list[#list] or p
-    list[#list+1]={t=t,x=p.x,y=p.y,dx=p.x-last.x,dy=p.y-last.y,hits=hits,
-        grazes=grazes,dashes=dashes,perfect=perfect,combo=combo}
+    list[#list+1]={t=t,width=p.screen_x,height=p.screen_y,x=p.x,y=p.y,dx=p.x-last.x,dy=p.y-last.y,hits=hits,
+        grazes=grazes,dashes=dashes,perfect=perfect,combo=combo,blocks=blocks or 0,cores=cores or 0}
     self.lastTime=t
     while list[1].t<t-15 do table.remove(list,1) end
 end
@@ -24,8 +24,8 @@ function Director:choose(event,beat)
     if not first or last.t-first.t<2 then return event end
     local edge,center,length,dx,dy=0,0,0,0,0
     for _,v in ipairs(list) do
-        if math.min(v.x,1280-v.x,v.y,720-v.y)<115 then edge=edge+1 end
-        if (v.x-640)^2+(v.y-360)^2<170^2 then center=center+1 end
+        if math.min(v.x,(last.width or 1280)-v.x,v.y,(last.height or 720)-v.y)<115 then edge=edge+1 end
+        if (v.x-(last.width or 1280)/2)^2+(v.y-(last.height or 720)/2)^2<170^2 then center=center+1 end
         dx,dy=dx+v.dx,dy+v.dy
         length=length+math.sqrt(v.dx^2+v.dy^2)
     end
@@ -34,6 +34,9 @@ function Director:choose(event,beat)
     local target,why="rain","Mixed movement"
     self.recovery=last.hits-first.hits>=2
     if self.recovery then target,why="arrive","Recovery"
+    elseif last.cores-first.cores>=2 then target,why="gate","Core hunter"
+    elseif last.dashes-first.dashes>=6 then target,why="wall","Frequent dash"
+    elseif last.blocks-first.blocks>=5 and last.perfect-first.perfect<2 then target,why="rain","Shield practice"
     elseif self.edge>0.55 then target,why="wall","Edge camping"
     elseif self.center>0.55 then target,why="ring","Centre camping"
     elseif length>150 and math.sqrt(dx*dx+dy*dy)/length>0.72 then target,why="pursuit","Predictable path"

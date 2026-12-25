@@ -47,7 +47,7 @@ for _,demo in ipairs({{"orbit",64,31},{"demo",32,16}}) do
         arena:update(step/10)
         for _,group in ipairs(arena.groups) do
             for _,e in ipairs(group.manager.enemys) do
-                assert(e.x>=-8 and e.x<=1288 and e.y>=-160 and e.y<=728)
+                assert(e.x>=-8 and e.x<=1608 and e.y>=-160 and e.y<=908)
                 assert(e.vx^2+e.vy^2<=group.speed^2+0.001)
             end
         end

@@ -14,7 +14,7 @@ for _,fps in ipairs({30,60,144}) do
         if i==math.floor(fps*0.08) then assert(math.abs(a.speed-2.8)<0.001) end
         if i==math.floor(fps*0.46) then assert(math.abs(a.speed-0.25)<0.001) end
     end
-    assert(math.abs(a.player.x-x-500)<0.001)
+    assert(math.abs(a.player.x-x-625)<0.001)
     local y=a.groups[1].manager.enemys[1].y
     assert(math.abs(y-(reference or y))<2)
     reference=y
@@ -25,7 +25,7 @@ assert(b.rising and b.bpm< b.upcoming)
 assert(math.abs(b:offset(1.63)+0.07)<0.001)
 local a=Arena.new({list={},beats={0,1,2}},"Normal",false)
 assert(not a:overdrive())
-a:dash(0)
+a:block(0)
 assert(a.charge==15)
 local enemy={}
 a:contact(enemy,10)
@@ -38,7 +38,7 @@ assert(a:overdrive() and not a:overdrive())
 local score=a.score
 a:update(1)
 assert(math.abs(a.speed-0.65*a.beat.speed)<0.001)
-a:dash(1.05)
+a:block(1.05)
 assert(a.bestStreak==1 and a.late==1 and math.abs(a.score-score-700)<0.01)
 a:update(4.01)
 assert(a.drive==0 and a.speed==a.beat.speed)

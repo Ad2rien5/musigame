@@ -56,7 +56,7 @@ local function dash(offset)
     local shots={{x=x+90,y=y},{x=x+150,y=y},{x=x+151,y=y},{x=x,y=y,delay=2}}
     a.groups={{pattern="spiral",start=0,manager={enemys=shots}},
         {pattern="laser",start=0,manager={enemys={{x=x,y=y}}}}}
-    a:dash(a.time)
+    a:block(a.time)
     assert(#a.groups[2].manager.enemys==1 and shots[#shots].delay==2)
     return a
 end
@@ -64,14 +64,14 @@ for _,sign in ipairs({1,-1}) do
     local plus=dash(sign*.06)
     assert(plus.perfectPlus==1 and plus.cleared==2 and plus.score==300)
     assert(dash(sign*.061).cleared==1)
-    assert(dash(sign*.12).score==275 and dash(sign*.121).cleared==0)
+    assert(dash(sign*.12).score==275 and dash(sign*.131).cleared==0)
 end
 
 local a=Arena.new({list={},beats={0}},"Normal",false)
 for i=1,11 do
-    a.player.cooldown=0
+    a.shieldCD=0
     a.charge=0
-    a:dash(0)
+    a:block(0)
     assert(a.charge==(i==5 and 25 or i==10 and 40 or 15))
 end
 assert(a.score==2750+4000 and a.bestStreak==11)

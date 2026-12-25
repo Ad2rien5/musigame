@@ -5,6 +5,7 @@ local Screen=require("front.screen")
 local View=require("front.arena_view")
 local Lab=require("front.lab")
 local Arena=require("arena")
+local Library=require("library")
 local Lesson=require("tutorial")
 local Profile=require("profile")
 local s={state="menu"}
@@ -15,6 +16,7 @@ end
 
 local function preview(entry)
     stopPreview()
+    if entry and s.popular then return end
     local source=entry and love.audio.newSource("assets/"..entry.id..".ogg","stream") or s.track.source
     local start=entry and entry.preview or s.track.preview or s.track.duration*0.3
     source:setVolume(s.volume/150)
@@ -35,6 +37,7 @@ function love.load()
 end
 
 local function back()
+    s.practice=nil
     Lesson.close(s)
     stopPreview()
     s.track.source:stop()
@@ -55,11 +58,20 @@ local function start()
     local source=s.track.source
     source:stop()
     source:setVolume(s.volume/100)
-    source:seek(0)
+    local from=s.practice and s.practice.from or 0
+    if s.practice then
+        local a=s.arena
+        a.time=from
+        a.static=s.practice.static
+        a.training=s.practice.safe
+        while a.queue[a.index] and a.queue[a.index].start<from do a.index=a.index+1 end
+        a:update(from)
+    end
+    source:seek(from)
     s.state,s.countdown="countdown",3
 end
 
-local function selectFile(path)
+local function selectFile(path,entry)
     if not path or path=="" then return end
     stopPreview()
     s.track.source:stop()
@@ -68,7 +80,8 @@ local function selectFile(path)
         s.message="Custom chart loaded"
         Profile.refresh(s)
     else
-        s.job=Tracks.load(path)
+        s.job=Tracks.load(path,entry and entry.genre)
+        s.job.entry,s.job.path=entry,path
         s.state="loading"
     end
 end
@@ -82,6 +95,10 @@ local function poll()
     elseif type(result)=="string" then error(result)
     else
         s.track=Tracks.ready(result)
+        if job.entry then
+            s.links[job.entry.id]=job.path
+            Library.remember(s,job.entry.id)
+        end
         s.job,s.state=nil,"menu"
         s.message="Audio analyzed. Drop a JSON chart to override."
         Profile.refresh(s)
@@ -93,13 +110,16 @@ function love.threaderror(_,err)
 end
 
 function love.filedropped(file)
-    if s.state=="menu" then attempt(function() selectFile(file:getFilename()) end) end
+    if s.state=="menu" or (s.state=="library" and s.popular) then
+        attempt(function() selectFile(file:getFilename(),s.state=="library" and s.catalog[s.cursor] or nil) end)
+    end
 end
 
 local function finishLesson()
     local automatic=s.lesson.automatic
+    s.practice=nil
     Lesson.close(s)
-    s.taught,s.tutorialVersion=true,6
+    s.taught,s.tutorialVersion=true,7
     Profile.save(s)
     if automatic then start() else back() end
 end
@@ -120,13 +140,17 @@ local function action(name)
     end
     if name=="preview" then
         attempt(function() preview(s.state=="library" and s.catalog[s.cursor] or nil) end)
-    elseif name=="library" then
-        s.catalog=Tracks.catalog()
-        s.cursor=math.max(1,Tracks.index(s.track.id))
+    elseif name=="practice" then
+        s.practice={from=0,length=15,safe=true,static=false}
+        s.state="practice"
+    elseif name=="library" or name=="popular" then
+        s.popular,s.filter=name=="popular",0
+        Library.refresh(s,1)
+        if not s.popular then s.cursor=math.max(1,Tracks.index(s.track.id)) end
         s.state="library"
         attempt(function() preview(s.catalog[s.cursor]) end)
     elseif name=="credits" then s.state="credits"
-    elseif name=="tutorial" or (name=="play" and s.tutorialVersion<6) then
+    elseif name=="tutorial" or (name=="play" and s.tutorialVersion<7) then
         attempt(function() Lesson.open(s,name=="play") end)
     elseif name=="play" or name=="retry" then
         attempt(start)
@@ -135,14 +159,22 @@ local function action(name)
     elseif name=="quit" then love.event.quit()
     elseif name=="demo" or name=="select" then
         attempt(function()
+            if name=="select" and s.popular then
+                local entry=s.catalog[s.cursor]
+                local file=entry.path and io.open(entry.path,"rb")
+                if file then file:close() end
+                selectFile(file and entry.path or Tracks.choose(),entry)
+                return
+            end
             local entries=Tracks.catalog()
-            local index=name=="select" and s.cursor or Tracks.index(s.track.id)%#entries+1
+            local index=name=="select" and Tracks.index(s.catalog[s.cursor].id) or Tracks.index(s.track.id)%#entries+1
             s.track=Tracks.demo(entries[index].id)
+            Library.remember(s,s.track.id)
             s.state="menu"
             Profile.refresh(s)
         end)
     elseif name=="difficulty" then
-        s.level=({Normal="Hard",Hard="Easy",Easy="Normal"})[s.level]
+        s.level=({Normal="Hard",Hard=(s.badges.Normal or s.badges.Hard) and "Expert" or "Easy",Expert="Easy",Easy="Normal"})[s.level]
         Profile.refresh(s)
         Profile.save(s)
     elseif name=="settings" then s.state="settings"
@@ -172,19 +204,35 @@ end
 
 function love.keypressed(key,_,repeated)
     if repeated and s.state~="lab" then return end
+    if key=="f2" then s.inspect=not s.inspect;return end
     if key=="f11" then action("fullscreen");return end
     if key=="f1" then
         if s.state=="lab" then s.lab:key("v") else s.debug=not s.debug end
         return
     end
     if s.state=="menu" then
-        action(({["return"]="play",p="lab",b="library",t="tutorial",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
+        action(({["return"]="play",p="lab",b="library",h="popular",r="practice",t="tutorial",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
+    elseif s.state=="practice" then
+        local p=s.practice
+        if key=="escape" then back()
+        elseif key=="return" then attempt(start)
+        elseif key=="s" then p.static=not p.static
+        elseif key=="i" then p.safe=not p.safe
+        elseif key=="l" then p.length=45-p.length
+        elseif key=="left" or key=="right" then p.from=p.from+(key=="left" and -5 or 5) end
+        p.from=math.max(0,math.min(p.from,s.track.duration-p.length))
     elseif s.state=="library" then
+        local entry=s.catalog[s.cursor]
+        if key=="g" then stopPreview();Library.refresh(s,1);return end
+        if key=="f" then s.favorites[entry.id]=not s.favorites[entry.id];Profile.save(s);return end
+        if key=="o" and s.popular then attempt(function() selectFile(Tracks.choose(),entry) end);return end
         local move=({left=-1,right=1,up=-2,down=2})[key]
         if move then
             s.cursor=(s.cursor-1+move)%#s.catalog+1
             attempt(function() preview(s.catalog[s.cursor]) end)
         else action(({escape="back",["return"]="select",m="preview"})[key]) end
+    elseif (s.state=="tutorial" or s.state=="music") and key=="q" then
+        FX.play(s,s.arena:block(s.track.source:tell("seconds")))
     elseif s.state=="tutorial" then
         if key=="escape" then attempt(finishLesson)
         elseif key=="return" then
@@ -210,10 +258,16 @@ function love.focus(focused)
     if not focused and (s.state=="music" or s.state=="countdown") then action("pause") end
 end
 
+function love.wheelmoved(_,dy)
+    if s.state=="library" and dy~=0 then love.keypressed(dy>0 and "up" or "down") end
+end
+
 function love.mousepressed(x,y,button)
     if button~=1 then return end
     if s.state=="library" then
         local index=Menu.cardAt(Screen.point(x,y))
+        if index then index=index+math.floor((s.cursor-1)/8)*8 end
+        if index and not s.catalog[index] then return end
         if index==s.cursor then action("select")
         elseif index then
             s.cursor=index
@@ -267,6 +321,9 @@ function love.update(dt)
     cues(a)
     if #a.hits>hits then FX.play(s,"hit")
     elseif a.grazes>grazes then FX.play(s,math.floor(a.combo)>math.floor(combo) and "combo" or "graze") end
+    if s.practice and (ended or a.player.life<=0 or a.time>=s.practice.from+s.practice.length) then
+        attempt(start);s.countdown=0;return
+    end
     if ended or a.player.life<=0 then
         source:stop()
         local won=a.player.life>0
@@ -280,6 +337,7 @@ end
 
 local function render()
     if s.state=="menu" or s.state=="settings" then Menu.draw(s)
+    elseif s.state=="practice" then Menu.practice(s)
     elseif s.state=="library" then Menu.library(s)
     elseif s.state=="credits" then Menu.credits()
     elseif s.state=="tutorial" then View.draw(s);Lesson.draw(s)

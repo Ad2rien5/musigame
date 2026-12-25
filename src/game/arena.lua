@@ -7,11 +7,11 @@ local Player = require("entities.player_file").Player
 local Arena = {}
 Arena.__index = Arena
 local tau = 2*math.pi
-local difficulty = {Easy={0.75,0.82}, Normal={1,1}, Hard={1.2,1.15}}
+local difficulty = {Easy={0.8,0.85}, Normal={1.2,1.08}, Hard={1.45,1.2}, Expert={1.65,1.3}}
 
 function Arena.new(chart,level,adaptive,enabled)
     local self = setmetatable({
-        player=Player:new(1280,720), time=0, groups={}, warnings={}, queue={}, index=1,
+        player=Player:new(1600,900), time=0, groups={}, warnings={}, queue={}, index=1,
         beat=Beat.new(chart), speed=1, cleared=0, perfectPlus=0, peakSpeed=0, charge=0, drive=0, streak=0, bestStreak=0,
         errorSum=0, timed=0, early=0, late=0, cues={},
         score=0, combo=1, best=1, grazes=0, hits={}, invulnerable=0,
@@ -20,6 +20,10 @@ function Arena.new(chart,level,adaptive,enabled)
         director=chart.director and enabled~=false and Director.new() or nil,
         boss=chart.boss, duration=chart.duration, shield=100, returns={}, reflected=0
     },Arena)
+    self.player.speed,self.player.dashSpeed=625,1250
+    self.shieldCD,self.blocks,self.cores=0,0,0
+    self.genre=chart.genre
+    self.bossName=({Rock="RIOT ENGINE",Metal="RIOT ENGINE",Rap="BASS REACTOR",Latin="HARMONIA",Classical="HARMONIA",Ragtime="HARMONIA"})[chart.genre] or "NOVA CORE"
     for i,e in ipairs(schedule(chart)) do
         local group = {event=e,id=i,pattern=e.pattern or
             ((e.type=="explode" or e.type=="bass_explosion") and "burst" or "ai"),
@@ -42,11 +46,11 @@ end
 local rewards={[3]={500,0},[5]={1000,10},[10]={2500,25}}
 
 function Arena:shockwave(plus)
-    local radius=plus and 150 or 90
+    local radius=plus and 150 or 100
     local x,y=self.player.x,self.player.y
     self.wave={x=x,y=y,radius=radius,plus=plus}
     local cleared=0
-    local parry=plus and self.phase and self.phase~='defeated' and self.shield>0
+    local parry=plus
     for _,g in ipairs(self.groups) do
         local shots=g.manager.enemys
         for i=#shots,1,-1 do
@@ -56,7 +60,7 @@ function Arena:shockwave(plus)
                 table.remove(shots,i)
                 cleared=cleared+1
                 if parry then
-                    self.returns[#self.returns+1]={x=e.x,y=e.y,damage=cleared<=5 and 5 or 0}
+                    self.returns[#self.returns+1]={x=e.x,y=e.y,damage=cleared<=5 and 5 or 0,boss=self.phase and self.phase~='defeated' and self.shield>0,life=1}
                     self.reflected=self.reflected+1
                     self.cues.parry=true
                 end
@@ -72,10 +76,32 @@ end
 function Arena:reflect(dt)
     for i=#self.returns,1,-1 do
         local shot=self.returns[i]
-        local dx,dy=640-shot.x,162-shot.y
+        local dx,dy=800-shot.x,202-shot.y
         local distance=math.sqrt(dx*dx+dy*dy)
         local travel=dt*900
-        if not self.phase or self.phase=="defeated" then
+        if not shot.boss then
+            local nearest,group,index=math.huge
+            for _,g in ipairs(self.groups) do
+                for j,e in ipairs(g.manager.enemys) do
+                    local d=(shot.x-e.x)^2+(shot.y-e.y)^2
+                    if d<nearest and self.time>=g.start+(e.delay or 0) then nearest,group,index=d,g,j end
+                end
+            end
+            shot.life=shot.life-dt
+            if not group or shot.life<=0 then table.remove(self.returns,i)
+            else
+                local e=group.manager.enemys[index]
+                if nearest<=(travel+10)^2 then
+                    table.remove(group.manager.enemys,index)
+                    table.remove(self.returns,i)
+                    self.cleared=self.cleared+1
+                    self.sparks[#self.sparks+1]={x=e.x,y=e.y,age=0}
+                else
+                    local step=travel/math.sqrt(nearest)
+                    shot.x,shot.y=shot.x+(e.x-shot.x)*step,shot.y+(e.y-shot.y)*step
+                end
+            end
+        elseif not self.phase or self.phase=="defeated" then
             table.remove(self.returns,i)
         elseif distance<=travel+18 then
             table.remove(self.returns,i)
@@ -97,20 +123,30 @@ function Arena:dash(time)
     if self.player.cooldown>0 then return end
     self.player:dash()
     self.dashes=self.dashes+1
+    return "dash"
+end
+
+function Arena:block(time)
+    if self.shieldCD>0 then return end
+    self.blocks=self.blocks+1
+    self.feedback=self.time
     local offset=not self.beat.frozen and self.beat:offset(time)
     if offset then
         self.errorSum=self.errorSum+math.abs(offset)
         self.timed=self.timed+1
         if offset<0 then self.early=self.early+1 elseif offset>0 then self.late=self.late+1 end
     end
-    if offset and math.abs(offset)<=0.120001 then
+    if offset and math.abs(offset)<=0.130001 then
         self.charge=math.min(100,self.charge+15)
         self.streak=self.streak+1
         self.bestStreak=math.max(self.streak,self.bestStreak)
-        self.player.cooldown=0.75
+        self.shieldCD=0.5
+        self.combo=math.min(5,self.combo+0.2)
+        self.best=math.max(self.best,self.combo)
         self.perfect=self.perfect+1
         local plus=math.abs(offset)<=0.060001
         if plus then self.perfectPlus=self.perfectPlus+1 end
+        self.verdict=plus and 'PERFECT' or 'GOOD'
         local cleared=self:shockwave(plus)
         local reward=rewards[self.streak]
         if reward then
@@ -122,15 +158,16 @@ function Arena:dash(time)
         self.flash=self.time
         return "perfect"
     end
-    self.streak=0
-    return "dash"
+    self.streak,self.shieldCD=0,1
+    self.verdict=offset and (offset<0 and "EARLY" or "LATE") or "NO BEAT"
+    return "miss"
 end
 
 local function prepare(g,p)
-    g.x,g.y = 640,360
-    if (p.x-640)^2+(p.y-360)^2 < 210^2 then g.x = 320 end
-    if g.event.phase then g.x,g.y=640,162 end
-    g.gap = 160+(g.id*157)%400
+    g.x,g.y = 800,450
+    if (p.x-800)^2+(p.y-450)^2 < 210^2 then g.x = 320 end
+    if g.event.phase then g.x,g.y=800,202 end
+    g.gap = 220+(g.id*157)%460
     g.vertical = g.id%2==0
     g.line = g.vertical and p.x or p.y
 end
@@ -140,17 +177,20 @@ local function place(g,e,i,n)
     local a = g.angle+0.38+t*(tau-0.76)
     local kind = g.pattern
     if kind=="rain" then
-        e.x,e.y = 1280*t,-(i%4)*42
+        e.x,e.y = 1600*t,-(i%4)*42
         e.vx,e.vy = 0,g.speed
     elseif kind=="wall" or kind=="crossfire" or kind=="gate" or kind=="tunnel" then
         local left = kind=="crossfire" and i%2==0 or kind~="crossfire" and g.vertical
-        e.x,e.y = left and 0 or 1280, t*(720-2*g.half)
+        e.x,e.y = left and 0 or 1600, t*(900-2*g.half)
         e.side=e.y>=g.gap-g.half and 1 or -1
         if e.side==1 then e.y=e.y+2*g.half end
         e.baseY=e.y
         e.vx,e.vy = left and g.speed or -g.speed,0
     elseif kind=="burst" or kind=="spiral" or kind=="ring" then
         e.angle=a
+        if g.barrage and i%2==0 and g.event.beat and g.beats[g.event.beat+1] then
+            e.delay=g.beats[g.event.beat+1]-g.start
+        end
         if kind=="spiral" then e.angle = g.angle+(i%3)*tau/3+math.floor(i/3)*0.32 end
         if kind=="spiral" then
             local arm=math.floor((i-1)/3)
@@ -166,9 +206,9 @@ local function place(g,e,i,n)
         e.vx,e.vy = g.speed*math.cos(e.angle),g.speed*math.sin(e.angle)
     else
         local side = (i+g.id)%4
-        e.x = side==0 and 1 or side==1 and 1279 or 1280*t
-        e.y = side==2 and 1 or side==3 and 719 or 720*t
-        e.vx,e.vy = (640-e.x)*0.22,(360-e.y)*0.22
+        e.x = side==0 and 1 or side==1 and 1599 or 1600*t
+        e.y = side==2 and 1 or side==3 and 899 or 900*t
+        e.vx,e.vy = (800-e.x)*0.22,(450-e.y)*0.22
         e.phase = i*2.4+g.id
         e.burst_angle = a
     end
@@ -186,7 +226,7 @@ function Arena:activate(g)
     g.speed = e.parameters.speed*factors[2]
     self.mode,self.pulse = g.pattern=="ai" and e.type or g.pattern,e.intensity
     if e.intensity>=0.78 and g.pattern~="laser" then self.cues.impact=true end
-    local m = Manager:new(1280,720)
+    local m = Manager:new(1600,900)
     g.manager = m
     m.player_size,m.movement = p.hitbox,e.type=="bass_explosion" and "explode" or e.type
     m:update_status(g.speed,7)
@@ -212,7 +252,7 @@ local function advanceGroup(g,dt,p,time,speed,b)
         g.radius=(g.radius or 0)+motion*g.speed*(1+0.45*b.bands[1])
     end
     if g.pattern=="tunnel" then
-        g.offset=(35+65*b.energy)*math.sin(g.motion*2.2)
+        g.offset=(35+65*(g.guitar and b.bands[2] or b.energy))*math.sin(g.motion*2.2)
     end
     if g.pattern=="ai" then m:update_pos(dt,p.x,p.y,dt*speed) end
     for i=#m.enemys,1,-1 do
@@ -232,14 +272,14 @@ local function advanceGroup(g,dt,p,time,speed,b)
                 local step=math.min(age,dt)*speed
                 if g.pattern=="gate" or g.pattern=="tunnel" then
                     -- Compress each bank towards the edge without losing shots offscreen.
-                    local span=e.side==1 and 720-g.gap-g.half or g.gap-g.half
-                    local edge=e.side==1 and 720-e.baseY or e.baseY
-                    e.y=e.baseY+((g.offset or 0)+e.side*42*b.pulse)*edge/span
+                    local span=e.side==1 and 900-g.gap-g.half or g.gap-g.half
+                    local edge=e.side==1 and 900-e.baseY or e.baseY
+                    e.y=e.baseY+((g.offset or 0)+e.side*(g.bass and 65*b.bands[1] or 42*b.pulse))*edge/span
                 end
                 e.x,e.y=e.x+e.vx*step,e.y+e.vy*step
             end
         end
-        if e.cancelled or e.x < -8 or e.x > 1288 or e.y > 728 or
+        if e.cancelled or e.x < -8 or e.x > 1608 or e.y > 908 or
             (e.y < -8 and g.pattern~="rain") then table.remove(m.enemys,i) end
     end
 end
@@ -257,6 +297,7 @@ function Arena:contact(e,distance)
         e.grazed=true
     elseif distance < p.hitbox+17 and not e.grazed then
         e.near=true
+        self.nearUntil=self.time+0.07
     elseif e.near and not e.grazed then
         e.grazed=true
         self.grazes=self.grazes+1
@@ -265,7 +306,7 @@ function Arena:contact(e,distance)
         self.best=math.max(self.combo,self.best)
         local bonus=math.floor(50*self.combo+0.5)*(self.drive>0 and 2 or 1)
         self.score=self.score+bonus
-        self.sparks[#self.sparks+1]={x=p.x,y=p.y,age=0,bonus=bonus}
+        self.sparks[#self.sparks+1]={x=e.x or p.x,y=e.y or p.y,age=0,bonus=bonus}
     end
 end
 
@@ -273,6 +314,7 @@ function Arena:step(dt)
     local p=self.player
     self.time=self.time+dt
     local t=self.time
+    self.shieldCD=math.max(0,self.shieldCD-dt)
     self.invulnerable=math.max(0,self.invulnerable-dt)
     self.shake=math.max(0,self.shake-dt)
     self.pulse=math.max(0,self.pulse-1.6*dt)
@@ -300,7 +342,7 @@ function Arena:step(dt)
         self.cues.rise,self.nextRise=true,t+4
     end
     self.score=self.score+100*(dt+math.min(dt,self.drive))
-    self.speed=b.speed*(self.drive>0 and 0.65 or 1)
+    self.speed=(self.static and 1 or b.speed)*(self.drive>0 and 0.65 or 1)
     self.peakSpeed=math.max(self.peakSpeed,self.speed)
     self.drive=math.max(0,self.drive-dt)
     if self.drive<1e-8 then self.drive=0 end
@@ -312,13 +354,35 @@ function Arena:step(dt)
         end
     end
     p:update(dt)
+    if self.core and b.index>=self.core.expire then self.core=nil end
+    if not self.training and not b.frozen and previous~=b.index and b.index%16==0 then
+        for j=1,16 do
+            local x,y=140+(j*373+b.index*47)%1320,160+(j*233+b.index*53)%580
+            local safe=(x-p.x)^2+(y-p.y)^2>120^2
+            for _,group in ipairs(self.groups) do
+                if group.pattern=="laser" and math.abs((group.vertical and x or y)-group.line)<100 then safe=false end
+                for _,e in ipairs(group.manager.enemys) do
+                    if (e.x-x)^2+(e.y-y)^2<100^2 then safe=false end
+                end
+            end
+            if safe then self.core={x=x,y=y,expire=b.index+4}; break end
+        end
+    end
+    if self.core and (p.x-self.core.x)^2+(p.y-self.core.y)^2<=32^2 then
+        self.core=nil
+        self.charge=math.min(100,self.charge+15)
+        self.score,self.cores=self.score+150,self.cores+1
+        self.combo=math.min(5,self.combo+0.3)
+        self.best=math.max(self.best,self.combo)
+        self.cues.combo=true
+    end
     if self.boss then
         local prev=self.phase
         self.phase,self.remaining=Boss.phase(t,self.duration)
         if self.phase=="intro" and not prev then self.cues.arrival=true end
     end
     if not b.frozen then self:reflect(dt) end
-    if self.director then self.director:observe(t,p,#self.hits,self.grazes,self.dashes,self.perfect,self.combo) end
+    if self.director then self.director:observe(t,p,#self.hits,self.grazes,self.dashes,self.perfect,self.combo,self.blocks,self.cores) end
     if not self.lastTrail or t-self.lastTrail>0.016 then
         self.trail[#self.trail+1]={x=p.x,y=p.y,age=0,life=p.dashing and 0.25 or 0.11}
         self.lastTrail=t
@@ -335,6 +399,17 @@ function Arena:step(dt)
             local selected=self.director:choose(g.event,b)
             if selected~=g.event then g.event,g.pattern=selected,selected.pattern end
         end
+        if g.event.phase and g.pattern~="laser" then
+            local styles={["RIOT ENGINE"]={"crossfire","burst"},["BASS REACTOR"]={"ring","wall"},HARMONIA={"spiral","ring"}}
+            local style=styles[self.bossName]
+            if style then g.pattern=style[1+g.id%2] end
+        end
+        if self.genre=="Rock" or self.genre=="Metal" then
+            if g.pattern=="gate" then g.pattern="tunnel" end
+            g.guitar=g.pattern=="tunnel"
+        end
+        if self.genre=="Rap" and g.pattern=="gate" then g.bass=true end
+        if g.pattern=="burst" and b.nextBass>0.6 then g.barrage=true end
         g.half=self.director and (self.director.recovery or b.base>1.25) and 105 or 70
         if g.pattern=="laser" then self.cues.laser=true end
         prepare(g,p)

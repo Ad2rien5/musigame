@@ -30,7 +30,7 @@ local function button(b,x,y,w,h,focus)
     g.setColor(focus and mint or hot and {0.23,0.21,0.39} or {0.105,0.11,0.21})
     g.rectangle("fill",x,y,w,h,9)
     if hot then g.setColor(white);g.rectangle("line",x,y,w,h,9) end
-    label(19,b[2],x+20,y+12,c)
+    label(b[1]=="play" and 24 or 19,b[2],x+20,y+(b[1]=="play" and 8 or 12),c)
     label(14,b[3],x,y+15,focus and bg or dim,w-20,"right")
 end
 
@@ -47,33 +47,34 @@ local function rows(s)
     elseif s.state=="won" or s.state=="lost" then
         return {{"retry","Retry","R"},{"back","Main menu","ESC"}}
     end
-    return {{"play","Play track","ENTER"},{"choose","Choose song","O"},
-        {"difficulty","Difficulty",s.level},{"lab","AI Lab","P"},
-        {"settings","Settings","S"},{"quit","Quit","Q"}}
+    return {{"play","Play track","ENTER"},{"library","Song library","B"},{"popular","Popular tracks","H"},
+        {"tutorial","Training","T"},{"practice","Practice mode","R"},
+        {"difficulty","Difficulty",s.level},{"lab","Music & AI Lab","P"},
+        {"settings","Settings","S"}}
 end
 
 local function layout(s)
     if s.state=="paused" then return 445,315,390 end
     if s.state=="won" or s.state=="lost" then return 445,470,390 end
     if s.state=="settings" then return 88,189,402 end
-    return 88,232,402
+    return 88,188,430
 end
 
 function Menu.hit(s,mx,my)
     local x,y,w=layout(s)
     for i,b in ipairs(rows(s)) do
-        local top=y+(i-1)*(s.state=="settings" and 52 or 58)
+        local top=y+(i-1)*((s.state=="settings" or s.state=="menu") and 52 or 58)
         if mx>=x and mx<=x+w and my>=top and my<=top+48 then return b[1] end
     end
     if s.state=="menu" and mx>=780 and mx<=1020 and my>=345 and my<=390 then return "preview" end
-    if s.state=="menu" and mx>=321 and mx<=490 and my>=576 and my<=614 then return "tutorial" end
-    if s.state=="menu" and mx>=88 and mx<=320 and my>=576 and my<=614 then return "library" end
+    if s.state=="menu" and mx>=375 and mx<=518 and my>=606 and my<=636 then return "quit" end
+    if s.state=="menu" and mx>=88 and mx<=360 and my>=606 and my<=636 then return "choose" end
     if s.state=="menu" and mx>=690 and mx<=1110 and my>=568 and my<=612 then return "demo" end
 end
 
 local function buttons(s)
     local x,y,w=layout(s)
-    for i,b in ipairs(rows(s)) do button(b,x,y+(i-1)*(s.state=="settings" and 52 or 58),w,48,i==1) end
+    for i,b in ipairs(rows(s)) do button(b,x,y+(i-1)*((s.state=="settings" or s.state=="menu") and 52 or 58),w,48,i==1) end
 end
 
 function Menu.draw(s)
@@ -95,9 +96,9 @@ function Menu.draw(s)
         g.line(900+r*math.cos(a),279+r*math.sin(a),900+(r+energy*28)*math.cos(a),279+(r+energy*28)*math.sin(a))
         g.circle("fill",900+r*math.cos(a),279+r*math.sin(a),2.6)
     end
-    label(14,"R H Y T H M    /    S U R V I V A L",90,70,mint)
+    label(14,"N E O N    /    C O N C E R T",90,70,mint)
     label(74,s.state=="menu" and "Musigame" or "Settings",84,94)
-    if s.state=="menu" then label(16,"Stay alive until the last beat.",90,193,dim) end
+
     buttons(s)
     label(14,"T R A C K   L E N G T H",755,222,dim,290)
     label(52,Menu.clock(track.duration),755,245,mint,290)
@@ -105,8 +106,8 @@ function Menu.draw(s)
     g.setColor(0.33,0.96,0.85,0.15+power*0.4)
     g.circle("line",900,279,107+power*14)
     if s.state=="menu" then
-        label(16,"B    /    Browse all 8 tracks",90,584,mint)
-        label(16,"T    /    Tutorial",340,584,violet)
+        label(16,"O    /    Open local audio",90,611,mint)
+        label(16,"Q    /    Quit",390,611,violet)
         label(14,s.preview and "M    /    Stop preview" or "M    /    Preview",780,350,mint,240)
         local pos=s.preview and s.track.source:tell("seconds")/track.duration or 0
         for i=0,119 do
@@ -123,9 +124,9 @@ function Menu.draw(s)
     label(14,(track.tempo and track.tempo.." BPM" or track.events.bpm and track.events.bpm.." BPM" or "Free tempo").."     /     "..s.level,640,556,dim,520)
     if s.state=="menu" then
         label(16,"D    /    Next track",690,585,violet,420)
-        label(16,"WASD    /    Shift focus    /    Space dash    /    E Overdrive    /    Esc pause",88,622,white)
+
     end
-    for i,b in ipairs({{"clean","Flawless"},{"rhythm","10 Perfect"},{"master","All levels"}}) do
+    for i,b in ipairs({{"clean","Flawless"},{"rhythm","10 Blocks"},{"master","Classic trio"}}) do
         label(14,(s.badges[b[1]] and "+ " or "- ")..b[2],680+(i-1)*150,621,s.badges[b[1]] and mint or dim,150)
     end
     if s.legacy then label(14,"Legacy best   "..s.legacy,750,501,dim,300) end
@@ -143,31 +144,49 @@ function Menu.cardAt(mx,my)
     end
 end
 
+function Menu.practice(s)
+    local p=s.practice
+    g.setColor(bg);g.rectangle("fill",0,0,1280,720)
+    label(36,"Practice    /    "..s.track.name,80,100,mint,1120)
+    label(52,Menu.clock(p.from).."    -    "..Menu.clock(math.min(s.track.duration,p.from+p.length)),0,225,nil,1280)
+    label(19,"Left / Right    Seek 5s       L    Loop "..p.length.."s",0,332,dim,1280)
+    label(19,"S    "..(p.static and "Static speed" or "Music sync").."       I    "..(p.safe and "Invincible" or "Damage on"),0,388,violet,1280)
+    label(19,"Enter    Start loop       Esc    Back       F2    Inspector",0,525,mint,1280)
+end
+
 function Menu.library(s)
     local Profile=require("profile")
     g.setColor(bg)
     g.rectangle("fill",0,0,1280,720)
-    label(36,"Track library",66,36)
-    label(16,s.level:upper().."     /     "..(s.preview and "PREVIEW   15s" or "PREVIEW OFF"),710,54,mint,500,"right")
-    for i,entry in ipairs(s.catalog) do
-        local x,y=cardPosition(i)
+    label(36,s.popular and "Popular tracks" or "Song library",66,26)
+    label(16,"G   "..s.filterName.."      F   Favorite      "..s.cursor.." / "..#s.catalog,66,79,violet)
+    label(16,s.level:upper().."     /     "..(s.popular and "LOCAL FILES" or s.preview and "PREVIEW   15s" or "PREVIEW OFF"),710,54,mint,500,"right")
+    local offset=math.floor((s.cursor-1)/8)*8
+    for i=offset+1,math.min(#s.catalog,offset+8) do
+        local entry=s.catalog[i]
+        local x,y=cardPosition(i-offset)
         local selected=i==s.cursor
         local color=selected and mint or violet
         g.setColor(selected and {0.08,0.19,0.23} or {0.095,0.098,0.18})
         g.rectangle("fill",x,y,564,114,12)
         if selected then g.setColor(mint);g.rectangle("line",x,y,564,114,12) end
-        label(19,entry.name,x+20,y+13,white)
+        label(19,(s.favorites[entry.id] and "* " or "")..entry.name,x+20,y+13,white)
+        if s.popular then
+            label(16,entry.artist.."   /   "..entry.genre,x+20,y+48,dim)
+            label(14,entry.path and "LOCAL AUDIO   /   Enter to load" or "ADD YOUR FILE   /   Enter or drop audio",x+20,y+80,color)
+        else
         label(14,Menu.clock(entry.duration),x+430,y+16,color,112,"right")
-        label(14,entry.artist.."   /   "..entry.tempo.." BPM   /   "..entry.level,x+20,y+44,dim)
-        label(14,"BEST   "..Profile.best(s,entry),x+366,y+44,color,176,"right")
+        label(14,entry.genre.."   /   "..entry.tempo.." BPM   /   "..entry.level,x+20,y+44,dim)
+        label(14,Profile.rank(s,entry).."   /   BEST   "..Profile.best(s,entry),x+366,y+44,color,176,"right")
         local pos=selected and s.preview and s.preview:tell("seconds")/entry.duration or -1
         for j,v in ipairs(entry.wave) do
             local h=1+v*0.14
             g.setColor((j-1)/#entry.wave<pos and white or color)
             g.rectangle("fill",x+22+(j-1)*6,y+85-h,3,2*h,1)
         end
+        end
     end
-    label(16,"Arrows   Browse      /      M   Preview      /      Enter or click selected card   Choose      /      Esc   Back",0,656,dim,1280)
+    label(16,s.popular and "Arrows   Browse      /      Enter   Link or load      /      O   Replace file      /      Esc   Back" or "Arrows   Browse      /      M   Preview      /      Enter or click selected card   Choose      /      Esc   Back",0,656,dim,1280)
 end
 
 function Menu.overlay(s)
@@ -182,12 +201,12 @@ function Menu.overlay(s)
         label(36,string.format("%07d",a.score),0,219,white,1280)
         label(16,(s.newBest and "NEW RECORD    /    " or "BEST    /    ")..s.record,0,274,mint,1280)
         if s.message then label(14,s.message,0,309,pink,1280) end
-        local rate=a.dashes>0 and string.format("%.0f%%",100*a.perfect/a.dashes) or "-"
+        local rate=a.blocks>0 and string.format("%.0f%%",100*a.perfect/a.blocks) or "-"
         local err=a.timed>0 and string.format("%.0f ms",1000*a.errorSum/a.timed) or "-"
-        label(16,string.format("Perfect rate   %s      /      Best streak   %d      /      Mean error   %s      /      Early   %d      Late   %d",rate,a.bestStreak,err,a.early,a.late),0,610,mint,1280)
-        label(16,string.format("Perfect+   %d       /       Shots cleared   %d       /       Peak speed   %.2fx",a.perfectPlus,a.cleared,a.peakSpeed),0,642,violet,1280)
+        label(16,string.format("Shield rate   %s      /      Best streak   %d      /      Mean error   %s      /      Early   %d      Late   %d",rate,a.bestStreak,err,a.early,a.late),0,610,mint,1280)
+        label(16,string.format("Perfect   %d       /       Shots cleared   %d       /       Peak speed   %.2fx",a.perfectPlus,a.cleared,a.peakSpeed),0,642,violet,1280)
         local stats={{"PROGRESS",math.floor(100*a.time/s.track.duration).."%"},
-            {"PERFECT",a.perfect},{"GRAZE",a.grazes},{"MAX COMBO",string.format("%.1fx",a.best)},{"HITS",#a.hits}}
+            {"BLOCKS",a.perfect},{"GRAZE",a.grazes},{"MAX COMBO",string.format("%.1fx",a.best)},{"HITS",#a.hits}}
         for i,v in ipairs(stats) do
             local x=140+(i-1)*200
             label(14,v[1],x,350,dim,205)
@@ -216,7 +235,7 @@ end
 function Menu.credits()
     g.setColor(bg)
     g.rectangle("fill",0,0,1280,720)
-    label(52,"Pulse Motion",0,86,mint,1280)
+    label(52,"Neon Concert",0,86,mint,1280)
     label(19,"Grieg   /   Mountain King   /   Czech National Symphony Orchestra, Musopen",0,194,white,1280)
     label(19,"Mozart   /   Turkish March   /   Romuald Greiss",0,232,white,1280)
     label(19,"Offenbach   /   Can Can   /   Musopen",0,270,white,1280)
@@ -224,6 +243,9 @@ function Menu.credits()
     label(19,"Cipher and The Complex   /   Kevin MacLeod (incompetech.com)",0,356,white,1280)
     label(16,"Converted to OGG, endings trimmed   /   https://creativecommons.org/licenses/by/4.0/",0,393,dim,1280)
     label(19,"Electronic cues generated with OpenAI Sound",0,452,violet,1280)
-    label(16,"Esc    /    Main menu",0,535,mint,1280)
+    label(14,"Pompeii / Josh Woodward    +    2012 / Kellee Maize    ·    CC BY 3.0    ·    converted to OGG",0,495,dim,1280)
+    label(14,"Cloud Dancer + Monkeys Spinning Monkeys / Kevin MacLeod    ·    CC BY 4.0    ·    converted to OGG",0,521,dim,1280)
+    label(14,"La Cucaracha / Pracchia-78 (public domain)    ·    The Entertainer / Gnissah (CC BY-SA 3.0)",0,547,dim,1280)
+    label(16,"Esc    /    Main menu",0,620,mint,1280)
 end
 return Menu

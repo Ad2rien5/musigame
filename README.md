@@ -1,4 +1,4 @@
-# Musigame 6.0 · Pulse Motion
+# Musigame 7.0 · Neon Concert
 
 Dodge neon waves until the music ends. The bright centre of the mint player
 is its hitbox (6 px). Pink objects and lit laser beams hurt. Amber previews
@@ -13,7 +13,11 @@ Use LÖVE 11.5. From the repository root, run `love src/game` or, on macOS,
 | Input | Action |
 | --- | --- |
 | Enter / Play track | Play the selected track |
-| B | Browse eight tracks. Move with arrows or click a card to preview 15 seconds. Enter or click the selected card to choose it |
+| B | Browse 14 tracks. Move with arrows or click a card to preview 15 seconds. Enter or click the selected card to choose it |
+| H / G / F | Popular tracks / cycle filter in library / toggle favorite |
+| R in menu | Practice. Arrows seek, L changes loop length, I toggles safety, S toggles static speed. No records |
+| F2 | Live rhythm inspector |
+| Q during play | Rhythm shield |
 | D | Cycle to the next track |
 | M / C in menu | Preview the selected track / view credits |
 | E during play | Activate Overdrive at full charge |
@@ -21,11 +25,11 @@ Use LÖVE 11.5. From the repository root, run `love src/game` or, on macOS,
 | O / Choose song | Select local MP3, WAV or OGG audio |
 | Drop audio in the menu | Load and analyze a song |
 | Drop JSON after loading audio | Replace that song's chart |
-| L / Difficulty | Cycle Normal, Hard, Easy |
+| L / Difficulty | Cycle difficulty. A Normal or Hard win unlocks Expert |
 | S / Settings | Toggle adaptation (A), Director (D), effects (E), shake (S), music (V), rhythm cues (H) and other SFX (X) |
-| WASD or arrows | Move at 500 px/s |
+| WASD or arrows | Move at 625 world units/s in a 1600 × 900 arena |
 | Shift | Focus at 45% speed |
-| Space | Dash 150 px in 0.15 s, using the last heading when idle. Cooldown 1.5 s |
+| Space | Dash 187.5 units in 0.15 s, using the last heading when idle. Cooldown 1.2 s |
 | F11 | Switch fullscreen. The arena scales to fit 16:9 |
 | F1 | Toggle behaviour, FPS and density during play |
 | Esc | Pause or resume. Focus loss also pauses music |
@@ -34,15 +38,22 @@ Use LÖVE 11.5. From the repository root, run `love src/game` or, on macOS,
 | P / AI Lab | Explore steering without damage |
 | Q in menu | Quit |
 
-Press T to replay the six practice lessons. The first run of this version
-opens them automatically. Move with Shift, follow Cipher's pulses, compare
-slow and fast excerpts of Mountain King, then practise clearing, Overdrive
-and parrying. Enter skips a step. Esc exits to the selected run on first play
-or to the menu during replay. Training scores are never saved. A three-second
-countdown precedes each run. Watch the two dots converge near the bottom
-of the arena. Dash within 120 ms of a marked beat for **Perfect Dash**,
-250 extra points and a 0.75 s cooldown. The shockwave clears active shots within 90 px. Perfect+ (within 60 ms) expands the radius to 150 px. Lasers and delayed shots are immune. Without detected beats, the
-standard dash remains available.
+Press T to play eight lessons covering movement, rhythm, dash, shield,
+reflection, pickups, Overdrive and a mini boss. Enter skips a step. Esc exits
+to the selected run on first play or to the menu during replay.
+
+Space is independent of the beat. Q within 130 ms clears active shots within
+100 world units. Within 60 ms it reflects shots within 150 units at the boss
+shield or at one other bullet per return. Lasers and delayed shots are immune.
+Shield cooldown is 0.5 s on success and 1 s on a miss. A gold core appears
+every 16 beats where space permits. Collect within four beats for 150 points,
+15 energy and a combo boost.
+
+H opens 17 local file slots. Choose with Enter or drop an audio file. O replaces
+a link. Paths, favorites, recent choices and chart caches stay in the LÖVE save
+directory. Commercial audio is not bundled. Imports of at least 60 seconds
+include a boss. Genre presets weight transient bands. Beat and instrument
+estimates can be imperfect, particularly with vocals and changing tempos.
 
 The shrinking circle around the player predicts the next beat. Shots
 follow local tempo and energy. Before energy scaling, 80, 100, 120, 150 and
@@ -57,19 +68,19 @@ Turn visual effects off to hide the extra rings, trails and spectrum.
 
 ### Scoring
 
-During a boss fight Perfect+ reflects shots toward the 100-point shield.
-Each hit deals 5 damage up to 25 per dash. Breaking it earns 2,500 points
+During a boss fight Perfect Shield reflects shots toward the 100-point shield.
+Each hit deals 5 damage up to 25 per shield use. Breaking it earns 2,500 points
 and reduces future boss projectile counts by 25%. Survival wins the run.
 
-Each cleared shot earns 25 points. Consecutive Perfect or Perfect+ dashes
+Each cleared shot earns 25 points. Consecutive successful blocks
 award 500, 1000 and 2500 points at streaks of 3, 5 and 10. The latter two
 also add 10 and 25 charge. Missing the beat or taking damage resets the streak.
 
-Grazes charge Overdrive by 3 points and Perfect Dashes by 15. Hits
+Grazes charge Overdrive by 3 points and successful blocks by 15. Hits
 cost 20 charge. Press E at 100 to slow shots by 35% and double survival,
-graze and dash points for four seconds. The music keeps its original speed.
-Results report consecutive Perfect Dashes and absolute timing error against
-the closest marked beat for each accepted dash, including missed beats.
+graze and shield points for four seconds. The music keeps its original speed.
+Results report consecutive successful blocks and absolute timing error against
+the closest marked beat for each shield attempt, including missed beats.
 
 
 Five hits end a run. A hit grants 1.5 s of protection and resets combo.
@@ -82,11 +93,11 @@ B three or four. Losses earn C at halfway or later and D before halfway.
 Best scores are saved in the LÖVE save directory under `musigame/scores.json`,
 keyed by audio content, chart and difficulty. Previous name-based scores
 remain visible as legacy bests. Settings and achievements persist in
-`preferences.json`. Finish without damage, dash perfectly ten times in
+`preferences.json`. Finish without damage, block ten times in
 one run or win on all three difficulties to earn the menu badges.
 The result timeline marks hits in pink.
 
-Easy scales count and speed by 0.75 and 0.82. Hard uses 1.2 and 1.15.
+Count and speed multipliers are Easy 0.8/0.85, Normal 1.2/1.08, Hard 1.45/1.2 and Expert 1.65/1.3.
 After 15 seconds adaptive mode gradually changes the next wave's count
 by up to 20%. Zero hits in the previous 15 seconds raises density, one
 returns it to baseline and two or more reduce it. Settings can disable it.
@@ -115,6 +126,8 @@ Each behaviour returns velocity in pixels per second. The manager computes
 all velocities from the same world state before moving a group.
 
 ## Music and charts
+
+See [recording credits and licenses](src/game/CREDITS.md) for the six new demos.
 
 The default demo uses Edvard Grieg's *In the Hall of the Mountain King*,
 performed by the Czech National Symphony Orchestra. The
@@ -182,7 +195,7 @@ is 0–1, count is 1–64 and speed is 1–600 px/s before difficulty scaling.
 
 Alternatively wrap the array in an object with an `events` field.
 Optional metadata includes `bpm`, sorted `beats` in seconds, `director`
-and `boss` booleans. Explicit beats enable Perfect Dash. BPM alone sets cruising speed. Optional sorted arrays `tempos` and `sections` describe local changes. Each entry has a `time` in seconds and either a `bpm` (0 for energy only) or a `kind` (intro, build, drop, breakdown or finale). Boss mode requires at least 35 seconds and replaces events
+and `boss` booleans. Explicit beats enable rhythmic shields. BPM alone sets cruising speed. Optional sorted arrays `tempos` and `sections` describe local changes. Each entry has a `time` in seconds and either a `bpm` (0 for energy only) or a `kind` (intro, build, drop, breakdown or finale). Boss mode requires at least 35 seconds and replaces events
 starting in the final 35 seconds. See [Nova Protocol](src/game/assets/nova.json).
 
 Built-in tracks and rhythmic imports schedule waves every 2, 4 or 8 beats.
@@ -218,7 +231,8 @@ lua tests/overdrive.lua
 lua tests/rush.lua
 lua tests/pulse.lua
 lua tests/tutorial.lua
+lua tests/concert.lua
 ```
 
-For a manual check, try all eight demos, dodge using Shift and Space, pause,
+For a manual check, try all 14 demos, dodge using Shift and Space, pause,
 resume, retry, switch difficulty and inspect different agents in AI Lab.

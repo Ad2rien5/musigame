@@ -18,13 +18,13 @@ for _,tempo in ipairs({60,90,120,150,180}) do
         older,previous=previous,name
     end
 end
-for _,offset in ipairs({-0.121,-0.12,0,0.12,0.121}) do
+for _,offset in ipairs({-0.131,-0.13,0,0.13,0.131}) do
     local a=Arena.new({list={},beats={1}},"Normal",false)
-    local perfect=math.abs(offset)<=0.12
-    assert(a:dash(1+offset)==(perfect and "perfect" or "dash"))
-    assert(a.player.cooldown==(perfect and 0.75 or 1.5))
+    local perfect=math.abs(offset)<=0.13
+    assert(a:block(1+offset)==(perfect and "perfect" or "miss"))
+    assert(a.shieldCD==(perfect and 0.5 or 1))
     assert(a.score==(perfect and 250 or 0))
-    assert(a:dash(1)==nil)
+    assert(a:block(1)==nil)
 end
 local event={type="straight",pattern="rain",parameters={bullet_count=20,speed=200}}
 for _,case in ipairs({{20,20,0,"wall"},{640,360,0,"ring"},{640,360,2,"ai"}}) do

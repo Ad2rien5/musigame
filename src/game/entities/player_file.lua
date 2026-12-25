@@ -35,7 +35,7 @@ function Player:dash()
     local x,y = direction()
     if x == 0 and y == 0 then x,y = self.facingX,self.facingY end
     self.dashX,self.dashY = x,y
-    self.cooldown,self.dashTime = 1.5,0.15
+    self.cooldown,self.dashTime = 1.2,0.15
 end
 
 function Player:update(dt)
@@ -47,8 +47,8 @@ function Player:update(dt)
     self.dashTime = self.dashTime-burst
     self.cooldown = math.max(0,self.cooldown-dt)
     local walk = (dt-burst)*self.speed*(self.focus and 0.45 or 1)
-    self.x = self.x + dx*walk + (self.dashX or 0)*1000*burst
-    self.y = self.y + dy*walk + (self.dashY or 0)*1000*burst
+    self.x = self.x + dx*walk + (self.dashX or 0)*(self.dashSpeed or 1000)*burst
+    self.y = self.y + dy*walk + (self.dashY or 0)*(self.dashSpeed or 1000)*burst
 
     self.y = math.max(self.radius, self.y)
     self.y = math.min(self.screen_y - self.radius, self.y)

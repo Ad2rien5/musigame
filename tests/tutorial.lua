@@ -17,27 +17,29 @@ local function advance(dt)
     now=now+dt
     return lesson.update(s)
 end
-s.arena.player.x=860
+s.arena.player.x=1075
 advance(.1)
 advance(1)
 assert(s.lesson.index==2)
 advance(8.1)
 advance(1)
 assert(s.lesson.index==3)
-advance(6.1)
-assert(s.lesson.fast)
-advance(5.1)
+s.arena:dash()
+advance(.1)
 advance(1)
-for i=4,6 do
+for i=4,8 do
     assert(s.lesson.index==i)
     advance(.01)
-    advance(s.arena.beat.eta)
-    assert(s.arena:dash(now)=="perfect")
-    if i==5 then assert(s.arena:overdrive()) end
+    if i==6 then s.arena.player.x=1075
+    else
+        advance(s.arena.beat.eta)
+        assert(s.arena:block(now)=="perfect")
+        if i==7 then assert(s.arena:overdrive()) end
+    end
     advance(.5)
     assert(s.lesson.success)
-    assert((advance(3.1)==true)==(i==6))
+    assert((advance(3.1)==true)==(i==8))
 end
 lesson.close(s)
 assert(s.track==original and not s.arena)
-print("PASS: all six interactive lessons and original track restoration")
+print("PASS: all eight interactive lessons and original track restoration")

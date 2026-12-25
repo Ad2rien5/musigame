@@ -12,14 +12,14 @@ for _,fps in ipairs({30,60,144}) do
     a.player:dash()
     down={}
     for i=1,fps do a:update(i/fps) end
-    assert(math.abs(a.player.x-640-150/math.sqrt(2))<0.001)
+    assert(math.abs(a.player.x-800-187.5/math.sqrt(2))<0.001)
     a.player:dash()
     assert(a.player.dashTime==0)
     a:update(1.51)
     down={a=true,lshift=true}
     local x=a.player.x
     a:update(2.51)
-    assert(math.abs(x-a.player.x-225)<0.001)
+    assert(math.abs(x-a.player.x-281.25)<0.001)
 end
 down={}
 local a=new()

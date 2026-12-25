@@ -37,7 +37,7 @@ moving=true
 frozen:update(1.41)
 moving=false
 assert(#frozen.groups==1 and shot.y==y and frozen.speed==0)
-assert(math.abs(frozen.player.x-x-200)<0.001)
+assert(math.abs(frozen.player.x-x-250)<0.001)
 frozen:contact({},0)
 frozen:update(1.6)
 frozen:contact({},0)
@@ -73,16 +73,16 @@ local a=Arena.new({beats=beats,list={}},"Normal",false)
 a.phase="hunt"
 for n=1,5 do
     local shots={}
-    for i=1,8 do shots[i]={x=680,y=360} end
+    for i=1,8 do shots[i]={x=840,y=450} end
     a.groups={{pattern="burst",start=0,manager={enemys=shots}}}
     a:shockwave(true)
     assert(#shots==0)
     a:reflect(1)
     assert(a.shield==math.max(0,100-25*n))
 end
-assert(a.score==2500 and a.reflected==32)
+assert(a.score==2500 and a.reflected==40)
 local e=wave(0,"rain")
 e.phase="final"
 a:activate({angle=0,event=e,pattern="rain",start=0,stop=4})
-assert(#a.groups[#a.groups].manager.enemys==15)
+assert(#a.groups[#a.groups].manager.enemys==18)
 print("PASS: pulses, rests, thaw grace, beat scheduling, deflection cap and shield break")

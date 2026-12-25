@@ -1,5 +1,7 @@
 # Musigame recording credits
 
+Music Run maps for Orbit Shift and Neon Transit were generated from bundled audio using [Demucs](https://github.com/facebookresearch/demucs) and [librosa](https://librosa.org/). The optional macOS setup downloads the model separately.
+
 - [Pompeii](https://freemusicarchive.org/music/Josh_Woodward/Ashes/JoshWoodward-Ashes-09-Pompeii/) by Josh Woodward and [2012](https://freemusicarchive.org/music/Kellee_Maize/Owl_Time/02__Kellee_Maize__2012__Owl_TIme__FROSTWIRECOM_FROSTCLICKCOM__CREATIVE_COMMONS_1356) by Kellee Maize, via Free Music Archive. [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Converted from MP3 to OGG Vorbis.
 - [Monkeys Spinning Monkeys](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400011) and [Cloud Dancer](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2300007) by Kevin MacLeod (incompetech.com). [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Converted from MP3 to OGG Vorbis.
 - [La Cucaracha](https://commons.wikimedia.org/wiki/File:Anonimo_-_La_cucaracha.ogg) by Pracchia-78, public domain recording via Wikimedia Commons.

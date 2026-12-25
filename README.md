@@ -1,6 +1,8 @@
-# Musigame 9.0 · Adaptive Rhythm Survival
+# Musigame 10.0 · Music Run
 
-Survive the song. Read the amber warnings, move out of marked targets and skim pink shots to build a combo. The Director learns where you stay and how you escape.
+**Music Run** turns a local song into a movement-only passage of up to 60 seconds. Press B, choose Orbit Shift and press N from the menu to try a bundled stem map. See [Music Run controls and macOS setup](docs/MUSIC_RUN.md).
+
+**Survival** · Survive the song. Read the amber warnings, move out of marked targets and skim pink shots to build a combo. The Director learns where you stay and how you escape.
 
 ## Play
 
@@ -8,6 +10,7 @@ Run with LÖVE 11.5 from the repository root using `love src/game`. On macOS use
 
 | Input | Action |
 | --- | --- |
+| N | Music Run on the selected track |
 | Enter / T | Play / replay four training exercises |
 | WASD or arrows / Shift | Move / focus for precision |
 | Space | Dash. Good timing reduces cooldown. Perfect timing near danger also clears shots and counters the boss |

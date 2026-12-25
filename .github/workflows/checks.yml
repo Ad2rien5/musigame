@@ -14,11 +14,19 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           version: v2.7.0
-          args: --check src/game/ai/behavior_tracker.lua src/game/ai/path_safety.lua src/game/ai/utility.lua src/game/config src/game/gameplay src/game/audio/spectrum.lua src/game/tutorial.lua tests/bots.lua tests/survival.lua tests/tutorial.lua
+          args: --check src/game/ai/behavior_tracker.lua src/game/ai/path_safety.lua src/game/ai/utility.lua src/game/config src/game/gameplay src/game/audio/spectrum.lua src/game/tutorial.lua tests/bots.lua tests/survival.lua tests/tutorial.lua src/game/music_run tests/music_run.lua
       - name: Lua simulation suite
         run: |
           set -e
           for test in tests/*.lua; do lua5.4 "$test"; done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Music feature and choreography tests
+        run: |
+          grep -Ev '^(torch|torchaudio|demucs)==' analysis/requirements.lock > "$RUNNER_TEMP/analysis.txt"
+          python -m pip install -r "$RUNNER_TEMP/analysis.txt"
+          python -m unittest discover -s tests -p 'test_*.py'
       - name: Validate release archive
         run: |
           git archive --format=zip --output=release.love HEAD:src/game

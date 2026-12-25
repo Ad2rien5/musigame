@@ -23,6 +23,7 @@ function Events.new(list,duration)
             if field=="tempos" then
                 assert(within(point.bpm,0,400),"Invalid local tempo")
             else
+                assert(not point.speed or within(point.speed,.3,2.8),"Invalid section speed")
                 assert(({intro=true,build=true,drop=true,breakdown=true,finale=true})[point.kind],"Invalid section")
             end
             last=point.time

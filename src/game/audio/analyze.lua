@@ -84,7 +84,12 @@ local function timeline(w,peak)
         for j=i,endAt do sum=sum+w[j].rms end
         local energy=sum/(endAt-i+1)/peak
         local t=w[i].time
-        if not bpm then bpm=0 end
+        if energy>.04 and last and last>0 then
+            if not bpm then bpm=last
+            elseif math.abs(bpm*2-last)<4 then bpm=bpm*2
+            elseif math.abs(bpm/2-last)<2 then bpm=bpm/2 end
+        end
+        bpm=bpm or 0
         if not last or math.abs(bpm-last)>2 then
             tempos[#tempos+1]={time=t,bpm=bpm}
             last=bpm
@@ -178,13 +183,20 @@ local function analyze(sound,progress,visualOnly,genre)
     local tempos,sections=timeline(w,peak)
     local beats=grid(w,attacks,tempos)
     local events,last,prev={},-10
-    local nextBeat=1
+    local nextBeat,marker=1,1
     for _,f in ipairs(w) do
         local attack=beats[nextBeat]==f.time
         if attack then nextBeat=nextBeat+1 end
         local level,gap=f.rms/peak,f.time-last
         if level>0.05 and gap>=1.499 and (attack or gap>=4) then
+            while tempos[marker+1] and tempos[marker+1].time<=f.time do marker=marker+1 end
+            local localBpm=tempos[marker].bpm
             local options=choices(f,level,attack,bpm)
+            if attack and localBpm>=135 then
+                table.insert(options,1,level>.55 and "crossfire" or "spiral")
+            elseif attack and localBpm>0 and localBpm<95 then
+                table.insert(options,1,level>.55 and "ring" or "rain")
+            end
             -- Rotate musically compatible alternatives when a section repeats.
             if bpm then
                 options[#options+1]="alignment"

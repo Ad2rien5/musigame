@@ -1,4 +1,4 @@
-# Musigame 7.0 · Neon Concert
+# Musigame 8.0 · Rhythm Rework
 
 Dodge neon waves until the music ends. The bright centre of the mint player
 is its hitbox (6 px). Pink objects and lit laser beams hurt. Amber previews
@@ -13,20 +13,21 @@ Use LÖVE 11.5. From the repository root, run `love src/game` or, on macOS,
 | Input | Action |
 | --- | --- |
 | Enter / Play track | Play the selected track |
-| B | Browse 14 tracks. Move with arrows or click a card to preview 15 seconds. Enter or click the selected card to choose it |
+| B | Browse 14 demos and linked local tracks. Move with arrows or click a card to preview 15 seconds. Enter or click the selected card to choose it |
 | H / G / F | Popular tracks / cycle filter in library / toggle favorite |
 | R in menu | Practice. Arrows seek, L changes loop length, I toggles safety, S toggles static speed. No records |
 | F2 | Live rhythm inspector |
-| Q during play | Rhythm shield |
+| J in menu | Loop a safe 30-second highlight. J during practice restarts it with fixed or synced bullet speed |
+| Q during play | Rhythm shield in Classic mode |
 | D | Cycle to the next track |
 | M / C in menu | Preview the selected track / view credits |
-| E during play | Activate Overdrive at full charge |
+| E during play | Activate Overdrive at full charge in Classic mode |
 | M in AI Lab | Toggle Music Lab with live tempo, energy, frequency bands, speed and Director decisions |
 | O / Choose song | Select local MP3, WAV or OGG audio |
 | Drop audio in the menu | Load and analyze a song |
 | Drop JSON after loading audio | Replace that song's chart |
 | L / Difficulty | Cycle difficulty. A Normal or Hard win unlocks Expert |
-| S / Settings | Toggle adaptation (A), Director (D), effects (E), shake (S), music (V), rhythm cues (H) and other SFX (X) |
+| S / Settings | Toggle Space-only mode (K), adaptation (A), Director (D), effects (E), shake (S), music (V), rhythm cues (H) and other SFX (X) |
 | WASD or arrows | Move at 625 world units/s in a 1600 × 900 arena |
 | Shift | Focus at 45% speed |
 | Space | Dash 187.5 units in 0.15 s, using the last heading when idle. Cooldown 1.2 s |
@@ -37,6 +38,18 @@ Use LÖVE 11.5. From the repository root, run `love src/game` or, on macOS,
 | R or Enter / Esc on results | Retry / return to menu |
 | P / AI Lab | Explore steering without damage |
 | Q in menu | Quit |
+
+The default three-step training (T) teaches movement, clearing and reflection.
+Space always dashes when ready. Within 180 ms of a beat it clears nearby shots,
+and within 100 ms it reflects them. Fast tempos shorten both windows. A timed
+dash recharges in 0.65 s. Overdrive starts automatically at full charge.
+
+The local Believer, Thunderstruck and Şımarık mixes have custom timing maps.
+Only exact SHA-256 matches use them. Other recordings use automatic analysis.
+Load a track with H and Enter, then press J for the highlight (43, 20 or 39 s
+respectively). Music files stay outside the package.
+
+### Classic controls (S then K)
 
 Press T to play eight lessons covering movement, rhythm, dash, shield,
 reflection, pickups, Overdrive and a mini boss. Enter skips a step. Esc exits

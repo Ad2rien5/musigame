@@ -89,7 +89,7 @@ function Beat:update(t,dt)
         elseif self.section=="drop" then gain=gain*1.14 end
         target=self.energy<0.015 and 0.45 or target*gain
     end
-    target=math.max(0.45,math.min(1.8,target))
+    target=section and section.speed or math.max(0.45,math.min(1.8,target))
     -- Reach 95% of the new cruising speed in 800 ms, independently of FPS.
     if not self.started or t<self.started then self.base=target end
     self.started=t

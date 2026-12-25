@@ -14,12 +14,17 @@ local songs={
 }
 local filters={"All","Favorites","Recent","Classical","Rock","Metal","EDM","Pop","Rap","Latin","Ragtime"}
 function Library.refresh(s,step)
-    local entries=Tracks.catalog()
-    if s.popular then
-        entries={}
+    local entries={}
+    if not s.popular then
+        for _,e in ipairs(Tracks.catalog()) do entries[#entries+1]=e end
+    end
+    do
         for _,v in ipairs(songs) do
             local id=v[2].." / "..v[1]
-            table.insert(entries,{id=id,name=v[1],artist=v[2],genre=v[3],path=s.links[id]})
+            if s.popular or s.links[id] then
+                table.insert(entries,{localFile=true,id=id,name=v[1],artist=v[2],genre=v[3],path=s.links[id],
+                    preview=({Believer=43,Thunderstruck=20,["Şımarık"]=39})[v[1]]})
+            end
         end
     end
     repeat

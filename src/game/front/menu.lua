@@ -37,7 +37,7 @@ end
 local function rows(s)
     if s.state=="settings" then
         local function flag(x) return x and "On" or "Off" end
-        return {{"adaptive","Adaptive difficulty",flag(s.adaptive)},{"effects","Visual effects",flag(s.effects)},
+        return {{"simple","Space only   /   K",flag(s.simple)},{"adaptive","Adaptive difficulty",flag(s.adaptive)},{"effects","Visual effects",flag(s.effects)},
             {"shake","Screen shake",flag(s.shake)},{"volume","Music",s.volume.."%"},
             {"sfx","Sound effects",s.sfx.."%"},{"rhythmVolume","Rhythm FX   /   H",s.rhythmVolume.."%"},{"director","AI Director",flag(s.director)},
             {"fullscreen","Fullscreen   /   F11",flag(s.fullscreen)},
@@ -56,7 +56,7 @@ end
 local function layout(s)
     if s.state=="paused" then return 445,315,390 end
     if s.state=="won" or s.state=="lost" then return 445,470,390 end
-    if s.state=="settings" then return 88,189,402 end
+    if s.state=="settings" then return 88,165,402 end
     return 88,188,430
 end
 
@@ -123,10 +123,10 @@ function Menu.draw(s)
     label(24,title,630,521,white,540)
     label(14,(track.tempo and track.tempo.." BPM" or track.events.bpm and track.events.bpm.." BPM" or "Free tempo").."     /     "..s.level,640,556,dim,520)
     if s.state=="menu" then
-        label(16,"D    /    Next track",690,585,violet,420)
+        label(16,"D   Next track      J   30s challenge",690,585,violet,420)
 
     end
-    for i,b in ipairs({{"clean","Flawless"},{"rhythm","10 Blocks"},{"master","Classic trio"}}) do
+    for i,b in ipairs({{"clean","Flawless"},{"rhythm","10 On beat"},{"master","Classic trio"}}) do
         label(14,(s.badges[b[1]] and "+ " or "- ")..b[2],680+(i-1)*150,621,s.badges[b[1]] and mint or dim,150)
     end
     if s.legacy then label(14,"Legacy best   "..s.legacy,750,501,dim,300) end
@@ -171,7 +171,7 @@ function Menu.library(s)
         g.rectangle("fill",x,y,564,114,12)
         if selected then g.setColor(mint);g.rectangle("line",x,y,564,114,12) end
         label(19,(s.favorites[entry.id] and "* " or "")..entry.name,x+20,y+13,white)
-        if s.popular then
+        if entry.localFile then
             label(16,entry.artist.."   /   "..entry.genre,x+20,y+48,dim)
             label(14,entry.path and "LOCAL AUDIO   /   Enter to load" or "ADD YOUR FILE   /   Enter or drop audio",x+20,y+80,color)
         else
@@ -203,10 +203,10 @@ function Menu.overlay(s)
         if s.message then label(14,s.message,0,309,pink,1280) end
         local rate=a.blocks>0 and string.format("%.0f%%",100*a.perfect/a.blocks) or "-"
         local err=a.timed>0 and string.format("%.0f ms",1000*a.errorSum/a.timed) or "-"
-        label(16,string.format("Shield rate   %s      /      Best streak   %d      /      Mean error   %s      /      Early   %d      Late   %d",rate,a.bestStreak,err,a.early,a.late),0,610,mint,1280)
-        label(16,string.format("Perfect   %d       /       Shots cleared   %d       /       Peak speed   %.2fx",a.perfectPlus,a.cleared,a.peakSpeed),0,642,violet,1280)
+        label(16,string.format("Rhythm   %s      /      Best streak   %d      /      Mean error   %s      /      Early   %d      Late   %d",rate,a.bestStreak,err,a.early,a.late),0,610,mint,1280)
+        label(16,string.format("%s   /   Perfect   %d   /   Reflected   %d   /   Cleared   %d   /   Peak speed   %.2fx",Menu.clock(a.time),a.perfectPlus,a.reflected,a.cleared,a.peakSpeed),0,642,violet,1280)
         local stats={{"PROGRESS",math.floor(100*a.time/s.track.duration).."%"},
-            {"BLOCKS",a.perfect},{"GRAZE",a.grazes},{"MAX COMBO",string.format("%.1fx",a.best)},{"HITS",#a.hits}}
+            {"ON BEAT",a.perfect},{"GRAZE",a.grazes},{"MAX COMBO",string.format("%.1fx",a.best)},{"HITS",#a.hits}}
         for i,v in ipairs(stats) do
             local x=140+(i-1)*200
             label(14,v[1],x,350,dim,205)

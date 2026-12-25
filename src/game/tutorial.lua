@@ -12,6 +12,12 @@ local steps={
     {"Mini boss","Use Q on beat. Reflect shots into the boss shield.","cipher",70,12}
 }
 
+local simpleSteps={
+    {"Movement","Move to the mint circle using WASD or arrows.","cipher",12,12},
+    {"Rhythm dash","Space always dashes when ready. Dash on a beat to clear the pink shots.","cipher",32,12},
+    {"Reflect","Press Space as the circles meet to reflect. Full charge slows bullets automatically.","cipher",51,12}
+}
+
 function Lesson.close(s)
     local l=s.lesson
     if not l then return end
@@ -21,7 +27,7 @@ end
 
 local function begin(s,index)
     local l=s.lesson
-    local step=steps[index]
+    local step=l.steps[index]
     s.track.source:stop()
     local id=step[3]
     if not l.cache[id] then l.cache[id]=Tracks.demo(id) end
@@ -33,7 +39,7 @@ local function begin(s,index)
     local events=track.events
     local chart={list={},beats=events.beats,bpm=events.bpm,tempos=events.tempos,
         levels=events.levels,bands=events.bands,rests=events.rests,sections=events.sections}
-    if index==2 or index==7 then
+    if not s.simple and index==2 or index==7 then
         local first
         for i,time in ipairs(events.beats) do
             if time>=from and time<from+l.length then
@@ -47,6 +53,8 @@ local function begin(s,index)
     end
     local a=Arena.new(chart,"Normal",false,false)
     s.arena=a
+    a.simple=s.simple
+    if s.simple and index==3 then a.charge=85 end
     a.training,a.time=true,from
     if index==7 then a.charge=85 end
     if index==6 then a.core={x=1075,y=450,expire=math.huge} end
@@ -60,13 +68,13 @@ end
 function Lesson.open(s,automatic)
     local cache={}
     if s.track.id and s.track.tempo then cache[s.track.id]=s.track end
-    s.lesson={original=s.track,cache=cache,automatic=automatic}
+    s.lesson={steps=s.simple and simpleSteps or steps,original=s.track,cache=cache,automatic=automatic}
     s.state="tutorial"
     begin(s,1)
 end
 
 function Lesson.next(s)
-    if s.lesson.index==#steps then return true end
+    if s.lesson.index==#s.lesson.steps then return true end
     begin(s,s.lesson.index+1)
 end
 
@@ -92,7 +100,7 @@ function Lesson.update(s)
     local i,p=l.index,a.player
     local elapsed=a.time-l.start
     if i==8 then a.remaining=l.length-elapsed end
-    if (i==3 or i==4 or i==5 or i==8) and not l.success and not a.groups[1] then targets(a) end
+    if (s.simple and i==2 or i==3 or i==4 or i==5 or i==8) and not l.success and not a.groups[1] then targets(a) end
     if i==7 and a.drive>0 then l.usedDrive=true end
     local done=(i==1 and p.focus and (p.x-1075)^2+(p.y-450)^2<56^2)
         or (i==2 and elapsed>=8)
@@ -102,6 +110,9 @@ function Lesson.update(s)
         or (i==6 and a.cores>0)
         or (i==7 and l.usedDrive)
         or (i==8 and a.shield<100)
+    if s.simple then
+        done=i==1 and (p.x-1075)^2+(p.y-450)^2<56^2 or i==2 and a.cleared>0 or i==3 and a.reflected>0
+    end
     if done and not l.success then l.success=a.time end
     if l.success then
         if a.time-l.success>=(i==7 and 3 or 0.9) then return Lesson.next(s) end
@@ -118,11 +129,11 @@ function Lesson.draw(s)
     if l.index==1 then
         g.setColor(mint)
         g.circle("line",860,360,45)
-        label(14,"SHIFT",810,352,mint,100)
+        label(14,s.simple and "GO" or "SHIFT",810,352,mint,100)
     end
     local a=s.arena
     local tag=""
-    if l.index==1 or l.index==3 or l.index==6 then
+    if l.index==1 or not s.simple and l.index==3 or l.index==6 then
         local x=640+220*((a.time-l.start)%2)/2
         g.setColor(0.33,1,0.84,0.4)
         g.polygon("fill",x+14,360,x-8,350,x-8,370)
@@ -133,10 +144,10 @@ function Lesson.draw(s)
     g.translate(0,-54)
     g.setColor(0.035,0.045,0.105,0.94)
     g.rectangle("fill",240,522,800,123,14)
-    label(19,string.format("%02d / 08     %s%s",l.index,l.title,tag),240,535,mint,800)
+    label(19,string.format("%02d / %02d     %s%s",l.index,#l.steps,l.title,tag),240,535,mint,800)
     label(16,l.success and "Good timing!  Moving on..." or l.hint,240,571,nil,800)
     label(14,"Enter   Skip step      /      Esc   Exit training",240,605,{0.7,0.72,0.88},800)
-    for i=1,8 do
+    for i=1,#l.steps do
         g.setColor(i<=l.index and mint or {0.26,0.25,0.38})
         g.rectangle("fill",315+(i-1)*82,634,76,3)
     end

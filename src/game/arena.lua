@@ -22,6 +22,7 @@ function Arena.new(chart,level,adaptive,enabled)
     },Arena)
     self.player.speed,self.player.dashSpeed=625,1250
     self.shieldCD,self.blocks,self.cores=0,0,0
+    self.authored=chart.authored
     self.genre=chart.genre
     self.bossName=({Rock="RIOT ENGINE",Metal="RIOT ENGINE",Rap="BASS REACTOR",Latin="HARMONIA",Classical="HARMONIA",Ragtime="HARMONIA"})[chart.genre] or "NOVA CORE"
     for i,e in ipairs(schedule(chart)) do
@@ -123,7 +124,20 @@ function Arena:dash(time)
     if self.player.cooldown>0 then return end
     self.player:dash()
     self.dashes=self.dashes+1
+    if self.simple then
+        if self:block(time)=="perfect" then
+            self.player.cooldown=.65
+            return "perfect"
+        end
+        self.verdict="DASH"
+    end
     return "dash"
+end
+
+function Arena:windows()
+    if not self.simple then return .13,.06 end
+    local period=60/math.max(1,self.beat.bpm)
+    return math.min(.18,period*.45),math.min(.1,period*.25)
 end
 
 function Arena:block(time)
@@ -136,7 +150,8 @@ function Arena:block(time)
         self.timed=self.timed+1
         if offset<0 then self.early=self.early+1 elseif offset>0 then self.late=self.late+1 end
     end
-    if offset and math.abs(offset)<=0.130001 then
+    local good,perfect=self:windows()
+    if offset and math.abs(offset)<=good+.000001 then
         self.charge=math.min(100,self.charge+15)
         self.streak=self.streak+1
         self.bestStreak=math.max(self.streak,self.bestStreak)
@@ -144,7 +159,7 @@ function Arena:block(time)
         self.combo=math.min(5,self.combo+0.2)
         self.best=math.max(self.best,self.combo)
         self.perfect=self.perfect+1
-        local plus=math.abs(offset)<=0.060001
+        local plus=math.abs(offset)<=perfect+.000001
         if plus then self.perfectPlus=self.perfectPlus+1 end
         self.verdict=plus and 'PERFECT' or 'GOOD'
         local cleared=self:shockwave(plus)
@@ -244,6 +259,7 @@ function Arena:activate(g)
     self.groups[#self.groups+1]=g
 end
 
+local staticBeat={bands={0,0,0},pulse=0,energy=0}
 local function advanceGroup(g,dt,p,time,speed,b)
     local m = g.manager
     local motion=math.max(0,math.min(dt,time-g.start))*speed
@@ -355,7 +371,8 @@ function Arena:step(dt)
     end
     p:update(dt)
     if self.core and b.index>=self.core.expire then self.core=nil end
-    if not self.training and not b.frozen and previous~=b.index and b.index%16==0 then
+    if self.simple and not b.frozen and self:overdrive() then self.cues.drive=true end
+    if not self.simple and not self.training and not b.frozen and previous~=b.index and b.index%16==0 then
         for j=1,16 do
             local x,y=140+(j*373+b.index*47)%1320,160+(j*233+b.index*53)%580
             local safe=(x-p.x)^2+(y-p.y)^2>120^2
@@ -399,7 +416,7 @@ function Arena:step(dt)
             local selected=self.director:choose(g.event,b)
             if selected~=g.event then g.event,g.pattern=selected,selected.pattern end
         end
-        if g.event.phase and g.pattern~="laser" then
+        if not self.authored and g.event.phase and g.pattern~="laser" then
             local styles={["RIOT ENGINE"]={"crossfire","burst"},["BASS REACTOR"]={"ring","wall"},HARMONIA={"spiral","ring"}}
             local style=styles[self.bossName]
             if style then g.pattern=style[1+g.id%2] end
@@ -433,7 +450,7 @@ function Arena:step(dt)
             end
         elseif t>=g.stop or (g.event.phase and self.phase=="defeated") then table.remove(self.groups,i)
         else
-            advanceGroup(g,dt,p,t,self.speed,b)
+            advanceGroup(g,dt,p,t,self.speed,self.static and staticBeat or b)
             if g.pattern=="laser" then
                 self:contact(g,math.abs((g.vertical and p.x or p.y)-g.line)-7)
             end

@@ -2,6 +2,7 @@ local Boss=require("ai.boss")
 
 -- Choose a beat first. The Director may change the pattern, never the clock.
 return function(chart)
+    if chart.authored then return chart.list end
     local events=chart.boss and Boss.events(chart) or chart.list
     local beats=chart.beats or {}
     if not chart.sync or #beats<4 then return events end
@@ -27,9 +28,9 @@ return function(chart)
         if event.pattern=="gate" and #result%2==0 then event.pattern="tunnel" end
         local period=(beats[i+1] or time+0.5)-time
         local step=4
-        if kind=="intro" or kind=="breakdown" or period<0.32 then step=8
-        elseif kind=="drop" and period>=0.5 then step=2 end
-        while beats[i+step] and beats[i+step]-time<1.1 and step<8 do step=step*2 end
+        if kind=="intro" or kind=="breakdown" then step=8
+        elseif kind=="drop" and period>=0.4 then step=2 end
+        while beats[i+step] and beats[i+step]-time<0.78 and step<8 do step=step*2 end
         i=i+step
     end
     if chart.boss then

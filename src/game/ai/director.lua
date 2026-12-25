@@ -1,3 +1,4 @@
+local family={rain=1,wall=1,crossfire=1,burst=2,ring=2,spiral=2,seek=3,arrive=3,pursuit=3}
 local Director={}
 Director.__index=Director
 function Director.new()
@@ -65,7 +66,8 @@ function Director:choose(event,beat)
         local counter=kind==target and 1 or 0.1
         local variety=kind==self.recent[1] and 0 or kind==self.recent[2] and 0.5 or 1
         local score=0.45*fit+0.35*counter+0.20*variety
-        if score>best and not (kind==self.recent[1] and kind==self.recent[2]) then
+        local compatible=not beat or kind==original or (family[original] and family[original]==family[kind])
+        if compatible and score>best and not (kind==self.recent[1] and kind==self.recent[2]) then
             best,chosen=score,kind
         end
     end

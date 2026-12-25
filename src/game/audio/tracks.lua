@@ -60,6 +60,13 @@ local function read(path)
     return bytes
 end
 
+function Tracks.preview(path)
+    local file=io.open(path,"rb")
+    if not file then return end
+    file:close()
+    return love.audio.newSource(love.filesystem.newFileData(read(path),path:match("[^/]+$")),"stream")
+end
+
 function Tracks.decode(path,progress,genre)
     local name = path:match("[^/\\]+$")
     local ext = name:lower():match("%.(%w+)$")
@@ -73,7 +80,17 @@ function Tracks.decode(path,progress,genre)
         "Choose a shorter track")
     local sound = love.sound.newSoundData(decoder)
     local id=digest(bytes)
-    local cache="chart-v7-"..id.."-"..(genre or "Auto")..".json"
+    local repertoire=require("audio.repertoire")
+    local rests={}
+    local custom,map=repertoire(id,sound:getDuration(),rests)
+    if custom then
+        local levels,bands,silences=analyze(sound,progress,true,map.genre)
+        for _,r in ipairs(silences) do rests[#rests+1]=r end
+        table.sort(rests,function(a,b) return a.time<b.time end)
+        return {name=map.name,preview=map.preview,sound=sound,genre=map.genre,chart=json.encode(custom),
+            audioId=id,levels=levels,bands=bands,rests=rests}
+    end
+    local cache="chart-v8-"..id.."-"..(genre or "Auto")..".json"
     local saved=love.filesystem.read(cache)
     if saved and pcall(Events.new,saved,sound:getDuration()) then
         local levels,bands,rests=analyze(sound,progress,true,genre)
@@ -91,11 +108,12 @@ function Tracks.ready(result)
     local track={name=result.name,duration=sound:getDuration(),levels=result.levels,bands=result.bands,rests=result.rests,
         -- Generated charts are deterministic for the same audio and analyzer.
         -- JSON object key order may differ between processes.
-        audioId=result.audioId,genre=result.genre,chartId="auto-v7-"..(result.genre or "Auto"),
+        audioId=result.audioId,genre=result.genre,preview=result.preview,chartId=result.preview and "live-v8" or "auto-v8-"..(result.genre or "Auto"),
         events=Events.new(result.chart,sound:getDuration()),source=love.audio.newSource(sound,"static")}
     track.events.levels,track.events.bands,track.events.rests=track.levels,track.bands,track.rests
     track.events.genre=result.genre
-    track.events.sync=#track.events.beats>=4 and (#track.events.tempos>1 or track.events.bpm~=nil)
+    track.events.authored=result.preview~=nil
+    track.events.sync=not track.events.authored and #track.events.beats>=4 and (#track.events.tempos>1 or track.events.bpm~=nil)
     return track
 end
 

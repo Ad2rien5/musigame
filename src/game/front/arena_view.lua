@@ -296,7 +296,8 @@ function View.draw(s)
         g.rectangle("fill",24+i*30,26,24,9,3)
     end
     local offset=b:offset(t)
-    local ready=offset and math.abs(offset)<=0.13 and not b.frozen and a.shieldCD<=0
+    local good,perfect=a:windows()
+    local ready=offset and math.abs(offset)<=good and not b.frozen and (a.simple and p.cooldown or a.shieldCD)<=0
     local function ability(x,title,value,on)
         g.setColor(0.04,0.055,0.12,0.88)
         g.rectangle("fill",x,625,145,38,7)
@@ -304,10 +305,14 @@ function View.draw(s)
         label(14,value,x,644,on and mint or purple,145)
     end
     ability(412,"SPACE   DASH",p.cooldown>0 and string.format("%.1fs",p.cooldown) or "READY",p.cooldown<=0)
-    ability(568,"Q   SHIELD",a.shieldCD>0 and string.format("%.1fs",a.shieldCD) or ready and "PARRY NOW" or "ON BEAT",ready)
-    ability(724,"E   OVERDRIVE",a.drive>0 and string.format("%.1fs",a.drive) or a.charge>=100 and "PRESS E" or a.charge.."%",a.charge>=100)
+    if a.simple then
+        ability(568,"ON BEAT",ready and (math.abs(offset)<=perfect and "REFLECT!" or "CLEAR!") or "TIME DASH",ready)
+    else
+        ability(568,"Q   SHIELD",a.shieldCD>0 and string.format("%.1fs",a.shieldCD) or ready and "PARRY NOW" or "ON BEAT",ready)
+    end
+    ability(724,a.simple and "AUTO DRIVE" or "E   OVERDRIVE",a.drive>0 and string.format("%.1fs",a.drive) or not a.simple and a.charge>=100 and "PRESS E" or a.charge.."%",a.charge>=100)
     label(14,string.format("%.0f BPM    /    %.2fx",b.bpm,a.speed),882,21,mint)
-    label(14,s.practice and "PRACTICE" or "SHIFT   FOCUS",54,44,dim)
+    label(14,s.practice and (a.static and "J   STATIC" or "J   SYNC") or "SHIFT   FOCUS",54,44,dim)
     if a.feedback and t-a.feedback<0.44 then
         label(19,a.verdict,0,594,a.shieldCD>0.5 and amber or mint,1280)
     end
@@ -327,7 +332,7 @@ function View.draw(s)
     label(24,string.format("%07d",math.floor(a.score)),970,14,nil,255,"right")
     label(14,string.format("%.1fx COMBO   /   %d GRAZE",a.combo,a.grazes),900,47,purple,325,"right")
     local section=b.section:upper()
-    if b.dropSoon then section="DROP IN "..math.ceil(b.untilNext*math.max(60,b.bpm)/60)
+    if b.nextSection and b.untilNext<=120/math.max(60,b.bpm) then section=b.nextSection:upper().." IN "..math.ceil(b.untilNext*math.max(60,b.bpm)/60)
     elseif b.nextSection then section=section.."  >  "..b.nextSection:upper() end
     label(14,section,54,677,b.dropSoon and amber or mint)
     label(14,"STREAK   "..a.streak,986,677,mint,238,"right")

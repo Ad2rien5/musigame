@@ -16,10 +16,16 @@ end
 
 local function preview(entry)
     stopPreview()
-    if entry and s.popular then return end
-    local source=entry and love.audio.newSource("assets/"..entry.id..".ogg","stream") or s.track.source
+    local source=s.track.source
+    if entry then
+        if entry.localFile then
+            source=entry.path and Tracks.preview(entry.path)
+            if not source then return end
+        else source=love.audio.newSource("assets/"..entry.id..".ogg","stream") end
+    end
     local start=entry and entry.preview or s.track.preview or s.track.duration*0.3
     source:setVolume(s.volume/150)
+    start=math.min(start,math.max(0,source:getDuration()-15))
     source:seek(start)
     if source:play() then s.preview,s.previewEnd=source,start+15 end
 end
@@ -54,7 +60,8 @@ local function attempt(action)
 end
 
 local function start()
-    s.arena=Arena.new(s.track.events,s.level,s.adaptive,s.director)
+    s.arena=Arena.new(s.track.events,s.level,not s.practice and s.adaptive,not s.practice and s.director)
+    s.arena.simple=s.simple
     local source=s.track.source
     source:stop()
     source:setVolume(s.volume/100)
@@ -119,7 +126,7 @@ local function finishLesson()
     local automatic=s.lesson.automatic
     s.practice=nil
     Lesson.close(s)
-    s.taught,s.tutorialVersion=true,7
+    s.taught,s.tutorialVersion=true,8
     Profile.save(s)
     if automatic then start() else back() end
 end
@@ -140,6 +147,10 @@ local function action(name)
     end
     if name=="preview" then
         attempt(function() preview(s.state=="library" and s.catalog[s.cursor] or nil) end)
+    elseif name=="challenge" then
+        local from=math.max(0,math.min(s.track.preview or 0,s.track.duration-30))
+        s.practice={from=from,length=30,safe=true,static=false}
+        attempt(start)
     elseif name=="practice" then
         s.practice={from=0,length=15,safe=true,static=false}
         s.state="practice"
@@ -150,7 +161,7 @@ local function action(name)
         s.state="library"
         attempt(function() preview(s.catalog[s.cursor]) end)
     elseif name=="credits" then s.state="credits"
-    elseif name=="tutorial" or (name=="play" and s.tutorialVersion<7) then
+    elseif name=="tutorial" or (name=="play" and s.tutorialVersion<8) then
         attempt(function() Lesson.open(s,name=="play") end)
     elseif name=="play" or name=="retry" then
         attempt(start)
@@ -159,7 +170,7 @@ local function action(name)
     elseif name=="quit" then love.event.quit()
     elseif name=="demo" or name=="select" then
         attempt(function()
-            if name=="select" and s.popular then
+            if name=="select" and s.catalog[s.cursor].localFile then
                 local entry=s.catalog[s.cursor]
                 local file=entry.path and io.open(entry.path,"rb")
                 if file then file:close() end
@@ -178,7 +189,7 @@ local function action(name)
         Profile.refresh(s)
         Profile.save(s)
     elseif name=="settings" then s.state="settings"
-    elseif name=="adaptive" or name=="effects" or name=="shake" or name=="director" then
+    elseif name=="simple" or name=="adaptive" or name=="effects" or name=="shake" or name=="director" then
         s[name]=not s[name]
         Profile.save(s)
     elseif name=="volume" or name=="sfx" or name=="rhythmVolume" then
@@ -211,7 +222,7 @@ function love.keypressed(key,_,repeated)
         return
     end
     if s.state=="menu" then
-        action(({["return"]="play",p="lab",b="library",h="popular",r="practice",t="tutorial",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
+        action(({["return"]="play",p="lab",b="library",h="popular",r="practice",j="challenge",t="tutorial",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
     elseif s.state=="practice" then
         local p=s.practice
         if key=="escape" then back()
@@ -231,17 +242,20 @@ function love.keypressed(key,_,repeated)
             s.cursor=(s.cursor-1+move)%#s.catalog+1
             attempt(function() preview(s.catalog[s.cursor]) end)
         else action(({escape="back",["return"]="select",m="preview"})[key]) end
-    elseif (s.state=="tutorial" or s.state=="music") and key=="q" then
+    elseif (s.state=="tutorial" or s.state=="music") and key=="q" and not s.simple then
         FX.play(s,s.arena:block(s.track.source:tell("seconds")))
     elseif s.state=="tutorial" then
         if key=="escape" then attempt(finishLesson)
         elseif key=="return" then
             attempt(function() if Lesson.next(s) then finishLesson() end end)
         elseif key=="space" then FX.play(s,s.arena:dash(s.track.source:tell("seconds")))
-        elseif key=="e" and s.arena:overdrive() then FX.play(s,"drive") end
+        elseif key=="e" and not s.simple and s.arena:overdrive() then FX.play(s,"drive") end
     elseif s.state=="music" or s.state=="countdown" then
-        if key=="escape" then action("pause")
-        elseif key=="e" and s.state=="music" and s.arena:overdrive() then FX.play(s,"drive")
+        if key=="j" and s.practice then
+            s.practice.static=not s.practice.static
+            attempt(start)
+        elseif key=="escape" then action("pause")
+        elseif key=="e" and not s.simple and s.state=="music" and s.arena:overdrive() then FX.play(s,"drive")
         elseif key=="space" and s.state=="music" then
             FX.play(s,s.arena:dash(s.track.source:tell("seconds")))
         end
@@ -250,7 +264,7 @@ function love.keypressed(key,_,repeated)
     elseif key=="escape" then back()
     elseif s.state=="lab" then s.lab:key(key)
     elseif s.state=="settings" then
-        action(({a="adaptive",v="volume",e="effects",s="shake",d="director",x="sfx",h="rhythmVolume"})[key])
+        action(({k="simple",a="adaptive",v="volume",e="effects",s="shake",d="director",x="sfx",h="rhythmVolume"})[key])
     elseif (s.state=="won" or s.state=="lost") and (key=="return" or key=="r") then action("retry") end
 end
 

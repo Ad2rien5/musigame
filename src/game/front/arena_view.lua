@@ -12,19 +12,37 @@ local function background(t,levels,effects,b)
     g.setColor(0.032+0.12*heat+0.04*v,0.045+0.032*(1-heat),0.16-0.086*heat+0.04*v)
     g.rectangle("fill",0,0,1280,720)
     if not effects then return end
+    local motion=b.motion or 0
+    local bass=b.pulse*(0.35+0.65*b.bands[1])
+    local inset=3+9*bass
+    g.setColor(0.55,0.65,1,0.15+0.4*bass)
+    g.rectangle("line",inset,inset,1280-2*inset,720-2*inset,10)
+    if b.dropSoon then
+        local progress=math.min(1,b.untilNext*math.max(60,b.bpm)/120)
+        g.setColor(1,0.73,0.34,0.82)
+        for k=1,56 do
+            local r=(120+(k*87)%620)*progress
+            g.circle("fill",640+r*math.cos(k*2.4),360+r*math.sin(k*2.4),2)
+        end
+    end
     g.setColor(0.45,0.37,0.75,0.12+0.26*b.bands[1])
     if b.pulse>0 then g.circle("line",640,360,122+310*(1-b.pulse)) end
     g.setColor(0.24+0.7*heat,0.34,0.95-0.65*heat,0.14+0.30*b.bands[1])
-    for x=0,1280,64 do g.line(x,0,x,720) end
-    for y=0,720,64 do g.line(0,y+t*16%64,1280,y+t*16%64) end
+    local gap=64+3*bass
+    for i=-10,10 do
+        local x=640+i*gap
+        local y=360+i*gap+motion*16%64
+        g.line(x,0,x,720)
+        g.line(0,y,1280,y)
+    end
     g.setColor(0.7,0.65,1,0.36)
     local stars={}
     for i=1,90 do
-        stars[2*i-1],stars[2*i]=(i*179)%1280,(i*i*31+12*t)%720
+        stars[2*i-1],stars[2*i]=(i*179)%1280,(i*i*31+22*motion)%720
     end
     g.points(stars)
     g.setColor(0.36,0.95,0.89,0.4)
-    for i=1,36 do g.circle("fill",(i*137)%1280,(i*211+32*t)%720,1.3) end
+    for i=1,36 do g.circle("fill",(i*137)%1280,(i*211+54*motion)%720,1.3) end
     for i=0,59 do
         local h=b.bands[3-math.floor(i/20)]*(12+22*math.sin(math.pi*(i%20)/20))
         g.setColor(0.33+0.67*v,0.96-0.65*v,0.9,0.46)
@@ -46,7 +64,7 @@ local function warning(w,time)
         beam(w,2)
         g.setColor(1,0.7,0.2,0.22)
         beam(w,28)
-    elseif kind=="wall" or kind=="crossfire" or kind=="gate" then
+    elseif kind=="wall" or kind=="crossfire" or kind=="gate" or kind=="tunnel" then
         for _,x in ipairs({10,1270}) do
             if kind=="crossfire" or (x==10)==w.vertical then
                 g.line(x,0,x,w.gap-w.half)
@@ -96,7 +114,7 @@ function View.player(p,inv)
     if p.focus then g.circle("line",x,y,23) end
 end
 
-local function projectile(e,kind,age,effects,speed)
+local function projectile(e,kind,age,effects,speed,b)
     local x,y,r=e.x,e.y,e.size
     if effects then
         g.setColor(1,0.29,0.49,0.32)
@@ -107,7 +125,7 @@ local function projectile(e,kind,age,effects,speed)
         end
         if age<0.22 then g.circle("line",x,y,r+18*(1-age/0.22)) end
     end
-    g.setColor(rose)
+    g.setColor(b.frozen and {0.64,0.85,1,0.68} or b.thawing and amber or rose)
     if kind=="ai" then
         g.polygon("fill",x-r,y,x,y-r,x+r,y,x,y+r)
     elseif kind=="rain" or kind=="wall" or kind=="crossfire" then
@@ -138,7 +156,11 @@ local function boss(a,effects)
     end
     label(16,phase=="intro" and "WARNING   /   NOVA CORE" or
         "NOVA   /   "..phase:upper().."   /   "..math.ceil(a.remaining).."s",0,76,color,1280)
-    local spin=effects and a.time or 0
+    label(14,a.shield>0 and ("SHIELD   "..a.shield) or "SHIELD BROKEN",710,145,mint)
+    g.setColor(mint)
+    g.rectangle("fill",710,168,a.shield,4,2)
+    if a.broken and a.time-a.broken<1 then label(16,"+2500",710,183,mint) end
+    local spin=effects and (a.beat.motion or 0) or 0
     g.push("all")
     g.translate(640,162)
     for layer=1,3 do
@@ -173,19 +195,33 @@ function View.draw(s)
             g.circle("fill",v.x,v.y,8)
         end
     end
+    if b.frozen or b.thawing then
+        g.setColor(0.15,0.47,0.87,0.23)
+        g.rectangle("fill",0,0,1280,720)
+        label(19,b.frozen and "HOLD   /   SAFE TO MOVE" or "RESUME",0,255,b.frozen and mint or amber,1280)
+    elseif s.effects and a.resumed and t-a.resumed<0.6 then
+        g.setColor(0.55,0.87,1,0.7-(t-a.resumed))
+        g.circle("line",640,360,(t-a.resumed)*1150)
+    end
     if a.phase then boss(a,s.effects) end
+    for _,shot in ipairs(a.returns) do
+        g.setColor(mint)
+        g.circle("fill",shot.x,shot.y,6)
+        g.circle("line",shot.x,shot.y,10)
+    end
     for _,w in ipairs(a.warnings) do warning(w,t) end
     for _,w in ipairs(a.groups) do
-        if w.pattern=="gate" and w.manager.enemys[1] then
+        if (w.pattern=="gate" or w.pattern=="tunnel") and w.manager.enemys[1] then
             local x=w.manager.enemys[1].x
             local h=w.half+42*b.pulse-9
             g.setColor(mint)
             for _,dy in ipairs({-h,h}) do
-                g.line(x-18,w.gap+dy,x+18,w.gap+dy)
+                local y=w.gap+(w.offset or 0)+dy
+                g.line(x-18,y,x+18,y)
             end
         end
         if w.pattern=="laser" then
-            g.setColor(rose); beam(w,14)
+            g.setColor(b.frozen and dim or b.thawing and amber or rose); beam(w,14)
             g.setColor(1,0.8,0.9); beam(w,4)
         end
         if w.manager.movement=="obstacle_avoidance" then
@@ -193,7 +229,7 @@ function View.draw(s)
             for _,o in ipairs(w.manager.obstacles) do g.circle("line",o.x,o.y,o.radius) end
         end
         for _,e in ipairs(w.manager.enemys) do
-            if t>=w.start+(e.delay or 0) then projectile(e,w.pattern,t-w.start-(e.delay or 0),s.effects,a.speed) end
+            if t>=w.start+(e.delay or 0) then projectile(e,w.pattern,t-w.start-(e.delay or 0),s.effects,a.speed,b) end
         end
     end
     if s.effects then
@@ -253,21 +289,21 @@ function View.draw(s)
         label(14,d.reason,54,99,mint)
         label(14,string.format("%.0f px/s   Edge %.0f%%   Centre %.0f%%",d.speed,100*(d.edge or 0),100*(d.center or 0)),54,120,dim)
     end
-    if a.beats[a.beatIndex] then
-        local i=a.beatIndex
-        while a.beats[i] and a.beats[i]<t-0.121 do i=i+1 end
-        for j=i,i+3 do
+    if b.eta<math.huge then
+        local span=math.max(1,(a.beats[b.index+4] or a.beats[#a.beats])-t)
+        span=math.max(span,240/math.max(60,b.bpm))
+        g.setColor(0.47,0.52,0.76,0.45)
+        g.line(410,683,870,683)
+        for j=b.index+1,b.index+4 do
             if a.beats[j] then
-                local delta=a.beats[j]-t
-                if delta<1 then
-                    g.setColor(math.abs(delta)<=0.12 and mint or purple)
-                    g.circle("fill",640+delta*135,683,4)
-                    g.circle("fill",640-delta*135,683,4)
-                end
+                local x=640+230*(a.beats[j]-t)/span
+                g.setColor(a.beats[j]-t<=0.12 and mint or purple)
+                g.circle("fill",x,683,5)
+                g.circle("fill",1280-x,683,5)
             end
         end
         g.setColor(mint)
-        g.circle("line",640,683,9)
+        g.circle("line",640,683,9+4*b.pulse)
     end
     if s.track.id=="orbit" and t<8 then
         label(16,t<3 and "WASD or arrows to move    /    Shift for precision" or "Space to dash through danger",0,615,mint,1280)

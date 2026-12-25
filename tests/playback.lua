@@ -11,7 +11,7 @@ local source={
     seek=function(_,t) time=t end,
     setVolume=noop
 }
-local track={source=source,name="Test",audioId="A",chartId="B",events={list={}},duration=10}
+local track={source=source,name="Test",audioId="A",chartId="B",events={list={},beats={}},duration=10}
 package.loaded["audio.tracks"]={demo=function() return track end}
 local function show(s) screen=s end
 package.loaded["audio.fx"]={load=noop,play=noop}
@@ -28,6 +28,9 @@ assert(screen.state=="menu")
 love.keypressed("return")
 assert(screen.state=="tutorial")
 love.keypressed("return")
+assert(screen.lesson.index==2)
+love.keypressed("escape")
+assert(screen.tutorialVersion==6)
 assert(screen.state=="countdown" and not playing)
 love.update(3)
 assert(playing and time==0)

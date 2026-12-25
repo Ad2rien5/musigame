@@ -66,7 +66,8 @@ function Menu.hit(s,mx,my)
         if mx>=x and mx<=x+w and my>=top and my<=top+48 then return b[1] end
     end
     if s.state=="menu" and mx>=780 and mx<=1020 and my>=345 and my<=390 then return "preview" end
-    if s.state=="menu" and mx>=88 and mx<=490 and my>=576 and my<=614 then return "library" end
+    if s.state=="menu" and mx>=321 and mx<=490 and my>=576 and my<=614 then return "tutorial" end
+    if s.state=="menu" and mx>=88 and mx<=320 and my>=576 and my<=614 then return "library" end
     if s.state=="menu" and mx>=690 and mx<=1110 and my>=568 and my<=612 then return "demo" end
 end
 
@@ -105,6 +106,7 @@ function Menu.draw(s)
     g.circle("line",900,279,107+power*14)
     if s.state=="menu" then
         label(16,"B    /    Browse all 8 tracks",90,584,mint)
+        label(16,"T    /    Tutorial",340,584,violet)
         label(14,s.preview and "M    /    Stop preview" or "M    /    Preview",780,350,mint,240)
         local pos=s.preview and s.track.source:tell("seconds")/track.duration or 0
         for i=0,119 do
@@ -210,19 +212,11 @@ function Menu.prompt(s)
         label(16,"Esc to cancel",0,416,dim,1280)
         return
     end
-    label(14,"F I R S T   F L I G H T",0,148,mint,1280)
-    label(52,"Ride the beat",0,196,white,1280)
-    label(19,"Move with WASD or arrows. Hold Shift to slow down.",0,308,dim,1280)
-    label(19,"Protect the bright core. Slip past pink shots to build combo.",0,350,white,1280)
-    label(19,"Space on beat clears nearby shots. Within 60 ms, Perfect+ clears a wider area.",0,392,mint,1280)
-    label(16,"Shots surge on the beat. Follow the mint openings through gates.",0,440,dim,1280)
-    label(16,"Charge with grazes and Perfect Dashes. Press E at 100% for slow shots and double points.",0,476,mint,1280)
-    label(19,"Enter to start    /    Esc to skip",0,536,violet,1280)
 end
 function Menu.credits()
     g.setColor(bg)
     g.rectangle("fill",0,0,1280,720)
-    label(52,"Rhythm Rush",0,86,mint,1280)
+    label(52,"Pulse Motion",0,86,mint,1280)
     label(19,"Grieg   /   Mountain King   /   Czech National Symphony Orchestra, Musopen",0,194,white,1280)
     label(19,"Mozart   /   Turkish March   /   Romuald Greiss",0,232,white,1280)
     label(19,"Offenbach   /   Can Can   /   Musopen",0,270,white,1280)

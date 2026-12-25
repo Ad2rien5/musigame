@@ -1,4 +1,4 @@
-# Musigame 5.0 · Rhythm Rush
+# Musigame 6.0 · Pulse Motion
 
 Dodge neon waves until the music ends. The bright centre of the mint player
 is its hitbox (6 px). Pink objects and lit laser beams hurt. Amber previews
@@ -34,7 +34,11 @@ Use LÖVE 11.5. From the repository root, run `love src/game` or, on macOS,
 | P / AI Lab | Explore steering without damage |
 | Q in menu | Quit |
 
-On first play, Enter, Space or Esc skips the tutorial. A three-second
+Press T to replay the six practice lessons. The first run of this version
+opens them automatically. Move with Shift, follow Cipher's pulses, compare
+slow and fast excerpts of Mountain King, then practise clearing, Overdrive
+and parrying. Enter skips a step. Esc exits to the selected run on first play
+or to the menu during replay. Training scores are never saved. A three-second
 countdown precedes each run. Watch the two dots converge near the bottom
 of the arena. Dash within 120 ms of a marked beat for **Perfect Dash**,
 250 extra points and a 0.75 s cooldown. The shockwave clears active shots within 90 px. Perfect+ (within 60 ms) expands the radius to 150 px. Lasers and delayed shots are immune. Without detected beats, the
@@ -43,13 +47,19 @@ standard dash remains available.
 The shrinking circle around the player predicts the next beat. Shots
 follow local tempo and energy. Before energy scaling, 80, 100, 120, 150 and
 180 BPM correspond to 0.65×, 0.85×, 1×, 1.3× and 1.6× speed. A change
-settles to within 5% in 0.8 seconds. Beats add a 20% kick or 35% on accents.
-The combined multiplier is capped at 2× and quiet breaks can reach 0.45×.
+settles to within 5% in 0.8 seconds. During the first fifth of each beat the speed multiplier is 2.2×
+(2.8× on accents), easing to 0.8× halfway and 0.25× over the last 40%.
+Combined speed is capped at 3×. Actual rests of at least 250 ms freeze shots.
+They remain harmless for 150 ms after the music resumes.
 The engine sound tracks sustained speed. Gates widen on
 the pulse. Player speed, dash cooldowns and laser timing use song seconds.
 Turn visual effects off to hide the extra rings, trails and spectrum.
 
 ### Scoring
+
+During a boss fight Perfect+ reflects shots toward the 100-point shield.
+Each hit deals 5 damage up to 25 per dash. Breaking it earns 2,500 points
+and reduces future boss projectile counts by 25%. Survival wins the run.
 
 Each cleared shot earns 25 points. Consecutive Perfect or Perfect+ dashes
 award 500, 1000 and 2500 points at streaks of 3, 5 and 10. The latter two
@@ -175,16 +185,21 @@ Optional metadata includes `bpm`, sorted `beats` in seconds, `director`
 and `boss` booleans. Explicit beats enable Perfect Dash. BPM alone sets cruising speed. Optional sorted arrays `tempos` and `sections` describe local changes. Each entry has a `time` in seconds and either a `bpm` (0 for energy only) or a `kind` (intro, build, drop, breakdown or finale). Boss mode requires at least 35 seconds and replaces events
 starting in the final 35 seconds. See [Nova Protocol](src/game/assets/nova.json).
 
-Optional event fields:
+Built-in tracks and rhythmic imports schedule waves every 2, 4 or 8 beats.
+External charts retain their authored times unless they opt in with `sync: true`
+and at least four beats. Optional `accents` contains one object per beat with
+`strength` from 0 to 1 and `band` set to bass, mid or high.
 
-- `pattern` selects ai, burst, spiral, laser, rain, wall, gate, crossfire or ring.
+Optional event fields
+
+- `pattern` selects ai, burst, spiral, laser, rain, wall, gate, tunnel, crossfire or ring.
   Explicit patterns override steering. Default is ai except explode uses burst.
 - `duration` is 0.1–30 s (default 4). Laser exposure is capped at 0.4 s.
 - `warning` is 0–5 s (default 0.6), clipped to track start.
 - `direction` sets the initial radial angle in radians.
 
 Waves coexist until expiration. The song clock drives simulation with
-substeps no longer than 1/120 s. [rxi/json.lua v0.1.2](https://github.com/rxi/json.lua/tree/v0.1.2)
+substeps no longer than 1/240 s. [rxi/json.lua v0.1.2](https://github.com/rxi/json.lua/tree/v0.1.2)
 is vendored with its MIT notice.
 
 ## Checks
@@ -201,6 +216,8 @@ lua tests/playback.lua
 lua tests/rhythm.lua
 lua tests/overdrive.lua
 lua tests/rush.lua
+lua tests/pulse.lua
+lua tests/tutorial.lua
 ```
 
 For a manual check, try all eight demos, dodge using Shift and Space, pause,

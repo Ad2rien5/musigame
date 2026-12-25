@@ -5,6 +5,7 @@ local Screen=require("front.screen")
 local View=require("front.arena_view")
 local Lab=require("front.lab")
 local Arena=require("arena")
+local Lesson=require("tutorial")
 local Profile=require("profile")
 local s={state="menu"}
 local function stopPreview()
@@ -34,6 +35,7 @@ function love.load()
 end
 
 local function back()
+    Lesson.close(s)
     stopPreview()
     s.track.source:stop()
     s.state,s.message,s.arena,s.lab="menu",nil,nil,nil
@@ -94,6 +96,21 @@ function love.filedropped(file)
     if s.state=="menu" then attempt(function() selectFile(file:getFilename()) end) end
 end
 
+local function finishLesson()
+    local automatic=s.lesson.automatic
+    Lesson.close(s)
+    s.taught,s.tutorialVersion=true,6
+    Profile.save(s)
+    if automatic then start() else back() end
+end
+
+local function cues(a)
+    for cue in pairs(a.cues) do
+        FX.play(s,cue)
+        a.cues[cue]=nil
+    end
+end
+
 local function action(name)
     if not name then return end
     FX.play(s,"menu")
@@ -109,9 +126,9 @@ local function action(name)
         s.state="library"
         attempt(function() preview(s.catalog[s.cursor]) end)
     elseif name=="credits" then s.state="credits"
-    elseif name=="play" and not s.taught then s.state="tutorial"
-    elseif name=="play" or name=="retry" or name=="continue" then
-        if not s.taught then s.taught=true;Profile.save(s) end
+    elseif name=="tutorial" or (name=="play" and s.tutorialVersion<6) then
+        attempt(function() Lesson.open(s,name=="play") end)
+    elseif name=="play" or name=="retry" then
         attempt(start)
     elseif name=="choose" then attempt(function() selectFile(Tracks.choose()) end)
     elseif name=="lab" then s.lab=Lab.new(s.track,s.volume);s.state="lab"
@@ -161,7 +178,7 @@ function love.keypressed(key,_,repeated)
         return
     end
     if s.state=="menu" then
-        action(({["return"]="play",p="lab",b="library",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
+        action(({["return"]="play",p="lab",b="library",t="tutorial",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="difficulty"})[key])
     elseif s.state=="library" then
         local move=({left=-1,right=1,up=-2,down=2})[key]
         if move then
@@ -169,7 +186,11 @@ function love.keypressed(key,_,repeated)
             attempt(function() preview(s.catalog[s.cursor]) end)
         else action(({escape="back",["return"]="select",m="preview"})[key]) end
     elseif s.state=="tutorial" then
-        if key=="return" or key=="space" or key=="escape" then action("continue") end
+        if key=="escape" then attempt(finishLesson)
+        elseif key=="return" then
+            attempt(function() if Lesson.next(s) then finishLesson() end end)
+        elseif key=="space" then FX.play(s,s.arena:dash(s.track.source:tell("seconds")))
+        elseif key=="e" and s.arena:overdrive() then FX.play(s,"drive") end
     elseif s.state=="music" or s.state=="countdown" then
         if key=="escape" then action("pause")
         elseif key=="e" and s.state=="music" and s.arena:overdrive() then FX.play(s,"drive")
@@ -198,7 +219,7 @@ function love.mousepressed(x,y,button)
             s.cursor=index
             attempt(function() preview(s.catalog[index]) end)
         end
-    elseif s.state=="tutorial" then action("continue")
+
     elseif s.state=="menu" or s.state=="settings" or s.state=="paused" or s.state=="won" or s.state=="lost" then
         action(Menu.hit(s,Screen.point(x,y)))
     end
@@ -209,6 +230,12 @@ function love.update(dt)
     s.fade=math.max(0,s.fade-dt)
     if s.preview and (not s.preview:isPlaying() or s.preview:tell("seconds")>=s.previewEnd) then stopPreview() end
     if FX.motor then FX.motor(s) end
+    if s.state=="tutorial" then
+        attempt(function()
+            if Lesson.update(s) then finishLesson() else cues(s.arena) end
+        end)
+        return
+    end
     if s.state=="loading" then attempt(poll);return end
     if s.state=="lab" then s.lab:update(dt); return end
     if s.state=="dying" then
@@ -237,10 +264,7 @@ function love.update(dt)
     end
     local hits,grazes,combo=#a.hits,a.grazes,a.combo
     a:update(ended and s.track.duration or source:tell("seconds"))
-    for cue in pairs(a.cues) do
-        FX.play(s,cue)
-        a.cues[cue]=nil
-    end
+    cues(a)
     if #a.hits>hits then FX.play(s,"hit")
     elseif a.grazes>grazes then FX.play(s,math.floor(a.combo)>math.floor(combo) and "combo" or "graze") end
     if ended or a.player.life<=0 then
@@ -258,7 +282,8 @@ local function render()
     if s.state=="menu" or s.state=="settings" then Menu.draw(s)
     elseif s.state=="library" then Menu.library(s)
     elseif s.state=="credits" then Menu.credits()
-    elseif s.state=="loading" or s.state=="tutorial" then Menu.prompt(s)
+    elseif s.state=="tutorial" then View.draw(s);Lesson.draw(s)
+    elseif s.state=="loading" then Menu.prompt(s)
     elseif s.state=="lab" then s.lab:draw()
     else
         View.draw(s)

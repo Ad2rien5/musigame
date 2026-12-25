@@ -72,6 +72,20 @@ end
 
 local function warning(w,time)
     g.setColor(amber)
+    if w.shots then
+        for _,e in ipairs(w.shots) do
+            g.setColor(purple)
+            g.circle("line",e.x,e.y,e.size+5)
+            if w.pattern=="sentinel" then
+                local x=e.x+math.min(.8,w.start-time)*90*(w.id%2==0 and 1 or -1)
+                g.polygon("fill",x-10,e.y,x,e.y-10,x+10,e.y,x,e.y+10)
+            end
+            g.setColor(amber)
+            g.line(e.x,e.y,e.x+e.vx*.48,e.y+e.vy*.48)
+            g.circle("fill",e.x,e.y,3+5*math.max(0,1-(w.start-time)/.8))
+        end
+        return
+    end
     local kind=w.pattern
     if kind=="laser" then
         beam(w,2)
@@ -141,7 +155,7 @@ local function projectile(e,kind,age,effects,speed,b)
         if age<0.22 then g.circle("line",x,y,r+18*(1-age/0.22)) end
     end
     g.setColor(b.frozen and {0.64,0.85,1,0.68} or b.thawing and amber or rose)
-    if kind=="ai" then
+    if kind=="ai" or kind=="hunter" or kind=="swarm" then
         g.polygon("fill",x-r,y,x,y-r,x+r,y,x,y+r)
     elseif kind=="rain" or kind=="wall" or kind=="crossfire" then
         g.rectangle("fill",x-r*0.8,y-r*0.8,r*1.6,r*1.6,2)
@@ -171,25 +185,25 @@ local function boss(a,effects)
     end
     label(16,phase=="intro" and "WARNING   /   "..a.bossName or
         a.bossName.."   /   "..phase:upper().."   /   "..math.ceil(a.remaining).."s",0,76,color,1600)
-    label(14,a.shield>0 and ("SHIELD   "..a.shield) or "SHIELD BROKEN",880,145,mint)
+    label(14,a.shield>0 and ("BOSS HP   "..a.shield) or "BOSS DOWN",880,145,mint)
     g.setColor(mint)
     g.rectangle("fill",880,168,a.shield,4,2)
     if a.broken and a.time-a.broken<1 then label(16,"+2500",880,183,mint) end
     local spin=effects and (a.beat.motion or 0) or 0
     g.push("all")
-    g.translate(800,202)
+    g.translate(a.bossX or 800,202)
     for layer=1,3 do
         g.setColor(color)
         local r=layer*12+11+(effects and a.beat.pulse*layer*4 or 0)
         g.rotate(spin*(layer==2 and -1.6 or 0.72))
         if a.shield<100 and a.shield>0 then
-            for j=1,math.floor((100-a.shield)/20) do
+            for _=1,math.floor((100-a.shield)/20) do
                 g.line(r,0,r-7,4,r-12,-2,r-17,5)
                 g.rotate(1.7)
             end
         end
         local sides=phase=='hunt' and 4 or phase=='final' and 8 or 6
-        for i=1,sides do
+        for _=1,sides do
             g.rotate(2*math.pi/sides)
             g.line(-r*0.44,-r,r*0.44,-r)
             g.polygon("fill",0,-r-6,-4,-r+2,4,-r+2)
@@ -224,6 +238,17 @@ function View.draw(s)
     elseif s.effects and a.resumed and t-a.resumed<0.6 then
         g.setColor(0.55,0.87,1,0.7-(t-a.resumed))
         g.circle("line",800,450,(t-a.resumed)*1150)
+    end
+    if a.zone then
+        local z=a.zone
+        g.setColor(z.spent and rose or amber)
+        g.circle("line",z.x,z.y,z.radius)
+        g.circle("line",z.x,z.y,z.radius*math.max(.02,math.min(1,(z.start-t)/.8)))
+        g.setColor(1,.24,.14,z.spent and .42 or .12)
+        g.circle("fill",z.x,z.y,z.radius)
+        if not z.spent then
+            label(16,"MOVE",math.max(0,math.min(1480,z.x-60)),math.max(96,math.min(770,z.y-48)),amber,120)
+        end
     end
     if a.core then
         local c=a.core
@@ -267,7 +292,7 @@ function View.draw(s)
             if v.bonus then
                 local f=math.min(1,v.age*3)
                 g.circle("fill",v.x+(p.x-v.x)*f,v.y+(p.y-v.y)*f,4)
-                label(14,"+"..v.bonus.."   +3 E",v.x+12,v.y-30-65*v.age,mint)
+                label(14,"+"..v.bonus.."   NEAR MISS",v.x+12,v.y-30-65*v.age,mint)
             end
         end
     end
@@ -279,6 +304,8 @@ function View.draw(s)
         g.setColor(b.eta<=0.13 and mint or purple)
         g.circle("line",p.x,p.y,19+b.eta*73)
     end
+    g.setColor(p.cooldown<=0 and mint or dim)
+    g.arc("line","open",p.x,p.y,16,-math.pi/2,-math.pi/2+math.pi*2*math.max(.01,1-p.cooldown/1.2))
     if s.state=="dying" then shatter(p.x,p.y,s.death*2)
     else View.player(p,a.invulnerable) end
     if a.flash and t-a.flash<0.48 then
@@ -286,7 +313,7 @@ function View.draw(s)
             g.setColor(0.33,1,0.84,1-(t-a.flash)*2)
             g.circle("line",a.wave.x,a.wave.y,a.wave.radius*math.min(1,(t-a.flash)/0.22))
         end
-        label(16,(a.wave.plus and "PARRY  +" or "BLOCK  +")..a.flashBonus,math.max(0,math.min(1400,p.x-100)),math.max(84,p.y-55),mint,200)
+        label(16,"COUNTER  +"..a.flashBonus,math.max(0,math.min(1400,p.x-100)),math.max(84,p.y-55),mint,200)
     end
     g.pop()
     g.setColor(0.14,0.15,0.26)
@@ -295,23 +322,10 @@ function View.draw(s)
         g.setColor(i<=p.life/20 and (p.life<=20 and rose or mint) or {0.24,0.23,0.35})
         g.rectangle("fill",24+i*30,26,24,9,3)
     end
-    local offset=b:offset(t)
-    local good,perfect=a:windows()
-    local ready=offset and math.abs(offset)<=good and not b.frozen and (a.simple and p.cooldown or a.shieldCD)<=0
-    local function ability(x,title,value,on)
-        g.setColor(0.04,0.055,0.12,0.88)
-        g.rectangle("fill",x,625,145,38,7)
-        label(14,title,x,627,dim,145)
-        label(14,value,x,644,on and mint or purple,145)
+    if s.inspect or s.debug then
+        label(14,string.format("%.0f BPM / %.2fx / %.0f%%",b.bpm,a.speed,100*(b.confidence or 0)),745,76,mint)
     end
-    ability(412,"SPACE   DASH",p.cooldown>0 and string.format("%.1fs",p.cooldown) or "READY",p.cooldown<=0)
-    if a.simple then
-        ability(568,"ON BEAT",ready and (math.abs(offset)<=perfect and "REFLECT!" or "CLEAR!") or "TIME DASH",ready)
-    else
-        ability(568,"Q   SHIELD",a.shieldCD>0 and string.format("%.1fs",a.shieldCD) or ready and "PARRY NOW" or "ON BEAT",ready)
-    end
-    ability(724,a.simple and "AUTO DRIVE" or "E   OVERDRIVE",a.drive>0 and string.format("%.1fs",a.drive) or not a.simple and a.charge>=100 and "PRESS E" or a.charge.."%",a.charge>=100)
-    label(14,string.format("%.0f BPM    /    %.2fx",b.bpm,a.speed),882,21,mint)
+    label(14,p.cooldown>0 and string.format("SPACE   %.1fs",p.cooldown) or "SPACE   DASH",540,641,mint,200)
     label(14,s.practice and (a.static and "J   STATIC" or "J   SYNC") or "SHIFT   FOCUS",54,44,dim)
     if a.feedback and t-a.feedback<0.44 then
         label(19,a.verdict,0,594,a.shieldCD>0.5 and amber or mint,1280)
@@ -328,6 +342,8 @@ function View.draw(s)
     end
     local _,lines=g.getFont():getWrap(s.track.name,420)
     label(16,lines[1],400,18,nil,480)
+    g.setColor(mint)
+    g.rectangle("fill",490,63,300*math.min(1,t/s.track.duration),3)
     label(14,Menu.clock(t).."    /    "..Menu.clock(s.track.duration),400,41,dim,480)
     label(24,string.format("%07d",math.floor(a.score)),970,14,nil,255,"right")
     label(14,string.format("%.1fx COMBO   /   %d GRAZE",a.combo,a.grazes),900,47,purple,325,"right")
@@ -358,7 +374,7 @@ function View.draw(s)
         g.setColor(mint)
         g.circle("line",640,683,9+4*b.pulse)
     end
-    if s.track.id=="orbit" and t<8 then
+    if not s.practice and s.state=="music" and t<5 then
         label(16,t<3 and "WASD or arrows to move    /    Shift for precision" or "Space to dash through danger",0,615,mint,1280)
     end
     g.setColor(mint)

@@ -22,8 +22,7 @@ function Library.refresh(s,step)
         for _,v in ipairs(songs) do
             local id=v[2].." / "..v[1]
             if s.popular or s.links[id] then
-                table.insert(entries,{localFile=true,id=id,name=v[1],artist=v[2],genre=v[3],path=s.links[id],
-                    preview=({Believer=43,Thunderstruck=20,["Şımarık"]=39})[v[1]]})
+                table.insert(entries,{localFile=true,id=id,name=v[1],artist=v[2],genre=v[3],path=s.links[id]})
             end
         end
     end

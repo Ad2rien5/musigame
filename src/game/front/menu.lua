@@ -37,7 +37,7 @@ end
 local function rows(s)
     if s.state=="settings" then
         local function flag(x) return x and "On" or "Off" end
-        return {{"simple","Space only   /   K",flag(s.simple)},{"adaptive","Adaptive difficulty",flag(s.adaptive)},{"effects","Visual effects",flag(s.effects)},
+        return {{"adaptive","Adaptive difficulty",flag(s.adaptive)},{"effects","Visual effects",flag(s.effects)},
             {"shake","Screen shake",flag(s.shake)},{"volume","Music",s.volume.."%"},
             {"sfx","Sound effects",s.sfx.."%"},{"rhythmVolume","Rhythm FX   /   H",s.rhythmVolume.."%"},{"director","AI Director",flag(s.director)},
             {"fullscreen","Fullscreen   /   F11",flag(s.fullscreen)},
@@ -204,7 +204,7 @@ function Menu.overlay(s)
         local rate=a.blocks>0 and string.format("%.0f%%",100*a.perfect/a.blocks) or "-"
         local err=a.timed>0 and string.format("%.0f ms",1000*a.errorSum/a.timed) or "-"
         label(16,string.format("Rhythm   %s      /      Best streak   %d      /      Mean error   %s      /      Early   %d      Late   %d",rate,a.bestStreak,err,a.early,a.late),0,610,mint,1280)
-        label(16,string.format("%s   /   Perfect   %d   /   Reflected   %d   /   Cleared   %d   /   Peak speed   %.2fx",Menu.clock(a.time),a.perfectPlus,a.reflected,a.cleared,a.peakSpeed),0,642,violet,1280)
+        label(16,string.format("%s   /   Perfect   %d   /   Near misses   %d   /   Cleared   %d   /   Peak speed   %.2fx",Menu.clock(a.time),a.perfectPlus,a.grazes,a.cleared,a.peakSpeed),0,642,violet,1280)
         local stats={{"PROGRESS",math.floor(100*a.time/s.track.duration).."%"},
             {"ON BEAT",a.perfect},{"GRAZE",a.grazes},{"MAX COMBO",string.format("%.1fx",a.best)},{"HITS",#a.hits}}
         for i,v in ipairs(stats) do
@@ -228,7 +228,7 @@ function Menu.prompt(s)
         label(36,"Analyzing track",0,298,mint,1280)
         g.setColor(dim);g.rectangle("line",390,375,500,8)
         g.setColor(mint);g.rectangle("fill",390,375,500*s.job.progress,8)
-        label(16,"Esc to cancel",0,416,dim,1280)
+        label(16,s.track and "Esc to cancel" or "Preparing your first track",0,416,dim,1280)
         return
     end
 end

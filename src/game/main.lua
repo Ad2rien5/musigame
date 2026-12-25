@@ -38,14 +38,22 @@ function love.load()
     if s.fullscreen then s.fullscreen=love.window.setFullscreen(true,"desktop") end
     Menu.load()
     FX.load()
-    s.track=Tracks.demo()
-    Profile.refresh(s)
+    if Tracks.load then
+        local entry=Tracks.catalog()[Tracks.index("king")]
+        s.job=Tracks.load("assets/king.ogg",entry.genre,true)
+        s.job.demo,s.job.initial,s.state=entry,true,"loading"
+    else
+        s.track=Tracks.demo()
+        Profile.refresh(s)
+    end
 end
 
 local function back()
     s.practice=nil
     Lesson.close(s)
     stopPreview()
+    s.job=nil
+    if not s.track then s.track=Tracks.demo("cipher");Profile.refresh(s) end
     s.track.source:stop()
     s.state,s.message,s.arena,s.lab="menu",nil,nil,nil
 end
@@ -60,8 +68,10 @@ local function attempt(action)
 end
 
 local function start()
-    s.arena=Arena.new(s.track.events,s.level,not s.practice and s.adaptive,not s.practice and s.director)
-    s.arena.simple=s.simple
+    s.arena=Arena.new(s.track.events,s.level,not s.practice and s.adaptive,s.director)
+    s.arena.simple=true
+    s.arena.survival=true
+    s.arena.custom=not s.track.events.survival
     local source=s.track.source
     source:stop()
     source:setVolume(s.volume/100)
@@ -69,6 +79,8 @@ local function start()
     if s.practice then
         local a=s.arena
         a.time=from
+        s.practice.volleys=s.practice.volleys or {}
+        a.volleys=s.practice.volleys
         a.static=s.practice.static
         a.training=s.practice.safe
         while a.queue[a.index] and a.queue[a.index].start<from do a.index=a.index+1 end
@@ -102,12 +114,17 @@ local function poll()
     elseif type(result)=="string" then error(result)
     else
         s.track=Tracks.ready(result)
-        if job.entry then
+        if job.demo then
+            local e=job.demo
+            s.track.id,s.track.name,s.track.tempo=e.id,e.name,e.tempo
+            s.track.preview=s.track.preview or e.preview
+            if not job.initial then Library.remember(s,e.id) end
+        elseif job.entry then
             s.links[job.entry.id]=job.path
             Library.remember(s,job.entry.id)
         end
         s.job,s.state=nil,"menu"
-        s.message="Audio analyzed. Drop a JSON chart to override."
+        s.message=not job.demo and "Audio analyzed. Drop a JSON chart to override." or nil
         Profile.refresh(s)
     end
 end
@@ -126,7 +143,7 @@ local function finishLesson()
     local automatic=s.lesson.automatic
     s.practice=nil
     Lesson.close(s)
-    s.taught,s.tutorialVersion=true,8
+    s.taught,s.tutorialVersion=true,9
     Profile.save(s)
     if automatic then start() else back() end
 end
@@ -161,7 +178,7 @@ local function action(name)
         s.state="library"
         attempt(function() preview(s.catalog[s.cursor]) end)
     elseif name=="credits" then s.state="credits"
-    elseif name=="tutorial" or (name=="play" and s.tutorialVersion<8) then
+    elseif name=="tutorial" or (name=="play" and s.tutorialVersion<9) then
         attempt(function() Lesson.open(s,name=="play") end)
     elseif name=="play" or name=="retry" then
         attempt(start)
@@ -179,17 +196,16 @@ local function action(name)
             end
             local entries=Tracks.catalog()
             local index=name=="select" and Tracks.index(s.catalog[s.cursor].id) or Tracks.index(s.track.id)%#entries+1
-            s.track=Tracks.demo(entries[index].id)
-            Library.remember(s,s.track.id)
-            s.state="menu"
-            Profile.refresh(s)
+            local entry=entries[index]
+            s.job=Tracks.load("assets/"..entry.id..".ogg",entry.genre,true)
+            s.job.demo,s.state=entry,"loading"
         end)
     elseif name=="difficulty" then
         s.level=({Normal="Hard",Hard=(s.badges.Normal or s.badges.Hard) and "Expert" or "Easy",Expert="Easy",Easy="Normal"})[s.level]
         Profile.refresh(s)
         Profile.save(s)
     elseif name=="settings" then s.state="settings"
-    elseif name=="simple" or name=="adaptive" or name=="effects" or name=="shake" or name=="director" then
+    elseif name=="adaptive" or name=="effects" or name=="shake" or name=="director" then
         s[name]=not s[name]
         Profile.save(s)
     elseif name=="volume" or name=="sfx" or name=="rhythmVolume" then
@@ -214,6 +230,10 @@ local function action(name)
 end
 
 function love.keypressed(key,_,repeated)
+    if s.state=="loading" then
+        if key=="escape" and s.track then back() end
+        return
+    end
     if repeated and s.state~="lab" then return end
     if key=="f2" then s.inspect=not s.inspect;return end
     if key=="f11" then action("fullscreen");return end
@@ -242,20 +262,17 @@ function love.keypressed(key,_,repeated)
             s.cursor=(s.cursor-1+move)%#s.catalog+1
             attempt(function() preview(s.catalog[s.cursor]) end)
         else action(({escape="back",["return"]="select",m="preview"})[key]) end
-    elseif (s.state=="tutorial" or s.state=="music") and key=="q" and not s.simple then
-        FX.play(s,s.arena:block(s.track.source:tell("seconds")))
     elseif s.state=="tutorial" then
         if key=="escape" then attempt(finishLesson)
         elseif key=="return" then
             attempt(function() if Lesson.next(s) then finishLesson() end end)
         elseif key=="space" then FX.play(s,s.arena:dash(s.track.source:tell("seconds")))
-        elseif key=="e" and not s.simple and s.arena:overdrive() then FX.play(s,"drive") end
+        end
     elseif s.state=="music" or s.state=="countdown" then
         if key=="j" and s.practice then
             s.practice.static=not s.practice.static
             attempt(start)
         elseif key=="escape" then action("pause")
-        elseif key=="e" and not s.simple and s.state=="music" and s.arena:overdrive() then FX.play(s,"drive")
         elseif key=="space" and s.state=="music" then
             FX.play(s,s.arena:dash(s.track.source:tell("seconds")))
         end
@@ -264,7 +281,7 @@ function love.keypressed(key,_,repeated)
     elseif key=="escape" then back()
     elseif s.state=="lab" then s.lab:key(key)
     elseif s.state=="settings" then
-        action(({k="simple",a="adaptive",v="volume",e="effects",s="shake",d="director",x="sfx",h="rhythmVolume"})[key])
+        action(({a="adaptive",v="volume",e="effects",s="shake",d="director",x="sfx",h="rhythmVolume"})[key])
     elseif (s.state=="won" or s.state=="lost") and (key=="return" or key=="r") then action("retry") end
 end
 

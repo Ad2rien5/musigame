@@ -1,6 +1,6 @@
 local json=require("vendor.json")
 local Profile={}
-local defaults={simple=true,level="Normal",effects=true,shake=true,adaptive=true,director=true,
+local defaults={level="Normal",effects=true,shake=true,adaptive=true,director=true,
     rhythmVolume=40,volume=70,sfx=50,fullscreen=false,taught=false,tutorialVersion=0}
 local function read(path)
     local ok,value=pcall(json.decode,love.filesystem.read(path) or "{}")
@@ -34,7 +34,8 @@ end
 
 local function key(s,track)
     track=track or s.track
-    return table.concat({track.audioId,track.chartId,s.level},"|")
+    local chartId=track.wave and 'auto-v9-'..track.genre or track.chartId
+    return table.concat({track.audioId,chartId,s.level},"|")
 end
 
 function Profile.best(s,track)

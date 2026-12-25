@@ -1,0 +1,6 @@
+# Neon Concert · additional recordings
+
+- [Pompeii](https://freemusicarchive.org/music/Josh_Woodward/Ashes/JoshWoodward-Ashes-09-Pompeii/) by Josh Woodward and [2012](https://freemusicarchive.org/music/Kellee_Maize/Owl_Time/02__Kellee_Maize__2012__Owl_TIme__FROSTWIRECOM_FROSTCLICKCOM__CREATIVE_COMMONS_1356) by Kellee Maize, via Free Music Archive. [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Converted from MP3 to OGG Vorbis.
+- [Monkeys Spinning Monkeys](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400011) and [Cloud Dancer](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2300007) by Kevin MacLeod (incompetech.com). [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Converted from MP3 to OGG Vorbis. Cloud Dancer uses half-time beats.
+- [La Cucaracha](https://commons.wikimedia.org/wiki/File:Anonimo_-_La_cucaracha.ogg) by Pracchia-78, public domain recording via Wikimedia Commons.
+- [The Entertainer](https://commons.wikimedia.org/wiki/File:Scott_Joplin_-_The_Entertainer_(1902).ogg) by Scott Joplin, recording by Gnissah via Wikimedia Commons. The unchanged recording and accompanying rag.json timing arrangement are available under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).

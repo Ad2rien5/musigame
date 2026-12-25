@@ -9,13 +9,17 @@ end
 
 function Profile.load(s)
     local prefs=read("preferences.json")
+    for _,field in ipairs({"favorites","recent","links","ranks"}) do
+        s[field]=type(prefs[field])=="table" and prefs[field] or {}
+    end
     for k,v in pairs(defaults) do
         s[k]=v
         if type(prefs[k])==type(v) then s[k]=prefs[k] end
     end
-    if not ({Easy=true,Normal=true,Hard=true})[s.level] then s.level="Normal" end
+    if not ({Easy=true,Normal=true,Hard=true,Expert=true})[s.level] then s.level="Normal" end
     for _,k in ipairs({"volume","sfx","rhythmVolume"}) do s[k]=math.min(100,math.max(0,s[k])) end
     s.badges=type(prefs.badges)=="table" and prefs.badges or {}
+    if s.level=='Expert' and not (s.badges.Normal or s.badges.Hard) then s.level='Hard' end
     s.records={}
     for k,v in pairs(read("scores.json")) do
         if type(k)=="string" and type(v)=="number" then s.records[k]=v end
@@ -23,7 +27,7 @@ function Profile.load(s)
 end
 
 function Profile.save(s)
-    local prefs={badges=s.badges}
+    local prefs={badges=s.badges,favorites=s.favorites,recent=s.recent,links=s.links,ranks=s.ranks}
     for k in pairs(defaults) do prefs[k]=s[k] end
     if not love.filesystem.write("preferences.json",json.encode(prefs)) then s.message="Settings not saved" end
 end
@@ -36,6 +40,8 @@ end
 function Profile.best(s,track)
     return s.records[key(s,track)] or 0
 end
+
+function Profile.rank(s,entry) return s.ranks[key(s,entry)] or '-' end
 
 function Profile.refresh(s)
     s.record=s.records[key(s)] or 0
@@ -50,6 +56,7 @@ function Profile.finish(s,won)
         if #a.hits==0 then b.clean=true end
         b.master=b.Easy and b.Normal and b.Hard
     end
+    if won and (not s.ranks[key(s)] or a.score>s.record) then s.ranks[key(s)]=a.rank end
     Profile.save(s)
     s.newBest=a.score>s.record
     if s.newBest then

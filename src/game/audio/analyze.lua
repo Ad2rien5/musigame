@@ -1,6 +1,6 @@
 -- Ten millisecond energy envelopes. Separate bass and treble with two
 -- one-pole filters before tracking positive energy changes in each band.
-local function features(sound,progress)
+local function features(sound,progress,genre)
     local rate,channels=sound:getSampleRate(),sound:getChannelCount()
     local frames=sound:getSampleCount()
     local stride=math.max(1,math.floor(rate/12000))
@@ -8,6 +8,7 @@ local function features(sound,progress)
     local mid=1-math.exp(-2*math.pi*2300*stride/rate)
     local windows,peak={},0
     local low,body=0,0
+    local weights=({Rock={1.5,0.65,1.3},Metal={1.6,0.5,1.35},Rap={1.75,0.45,1.1},EDM={1.6,0.6,1.15}})[genre] or {1.25,0.85,1.15}
     local prev={0,0,0}
     for k=0,math.ceil(frames*100/rate)-1 do
         local first,last=math.floor(k*rate/100),math.min(frames,math.floor((k+1)*rate/100))
@@ -25,7 +26,7 @@ local function features(sound,progress)
         end
         local b={math.sqrt(l/n),math.sqrt(m/n),math.sqrt(h/n)}
         local flux=0
-        for j=1,3 do flux=flux+math.max(0,b[j]-prev[j]) end
+        for j=1,3 do flux=flux+weights[j]*math.max(0,b[j]-prev[j]) end
         prev=b
         local rms=math.sqrt(energy/n)
         peak=math.max(peak,rms)
@@ -147,8 +148,8 @@ local function choices(f,level,attack,bpm)
 end
 
 local patterns={burst=true,ring=true,spiral=true,laser=true,crossfire=true,rain=true,wall=true}
-local function analyze(sound,progress,visualOnly)
-    local w,peak=features(sound,progress)
+local function analyze(sound,progress,visualOnly,genre)
+    local w,peak=features(sound,progress,genre)
     local levels,bands={},{}
     local maxima={0.00001,0.00001,0.00001}
     for _,frame in ipairs(w) do

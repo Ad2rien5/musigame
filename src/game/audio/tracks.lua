@@ -37,6 +37,7 @@ function Tracks.demo(id)
     local track=build(entry.name,sound,bytes,assert(love.filesystem.read(file..".json")))
     track.id,track.preview,track.tempo=id,entry.preview,entry.tempo
     track.events.levels,track.events.bands,track.events.rests=track.levels,track.bands,track.rests
+    track.genre,track.events.genre=entry.genre,entry.genre
     track.events.sync=true
     if #track.events.beats>0 and track.events.sections then
         track.events.snapBoss=true
@@ -59,7 +60,7 @@ local function read(path)
     return bytes
 end
 
-function Tracks.decode(path,progress)
+function Tracks.decode(path,progress,genre)
     local name = path:match("[^/\\]+$")
     local ext = name:lower():match("%.(%w+)$")
     assert(ext=="wav" or ext=="mp3" or ext=="ogg","Choose MP3, WAV or OGG")
@@ -71,10 +72,18 @@ function Tracks.decode(path,progress)
     assert(duration*decoder:getSampleRate()*decoder:getChannelCount() <= 60000000,
         "Choose a shorter track")
     local sound = love.sound.newSoundData(decoder)
-    local events,bpm,beats,levels,bands,tempos,sections,rests=analyze(sound,progress)
+    local id=digest(bytes)
+    local cache="chart-v7-"..id.."-"..(genre or "Auto")..".json"
+    local saved=love.filesystem.read(cache)
+    if saved and pcall(Events.new,saved,sound:getDuration()) then
+        local levels,bands,rests=analyze(sound,progress,true,genre)
+        return {name=name,sound=sound,genre=genre,chart=saved,audioId=id,levels=levels,bands=bands,rests=rests}
+    end
+    local events,bpm,beats,levels,bands,tempos,sections,rests=analyze(sound,progress,false,genre)
     if progress then progress(0.9) end
-    local chart=json.encode({events=events,bpm=bpm,beats=beats,director=true,tempos=tempos,sections=sections})
-    return {name=name,sound=sound,chart=chart,audioId=digest(bytes),levels=levels,bands=bands,rests=rests}
+    local chart=json.encode({events=events,boss=sound:getDuration()>=60,bpm=bpm,beats=beats,director=true,tempos=tempos,sections=sections})
+    love.filesystem.write(cache,chart)
+    return {name=name,genre=genre,sound=sound,chart=chart,audioId=id,levels=levels,bands=bands,rests=rests}
 end
 
 function Tracks.ready(result)
@@ -82,17 +91,18 @@ function Tracks.ready(result)
     local track={name=result.name,duration=sound:getDuration(),levels=result.levels,bands=result.bands,rests=result.rests,
         -- Generated charts are deterministic for the same audio and analyzer.
         -- JSON object key order may differ between processes.
-        audioId=result.audioId,chartId="auto-v6",
+        audioId=result.audioId,genre=result.genre,chartId="auto-v7-"..(result.genre or "Auto"),
         events=Events.new(result.chart,sound:getDuration()),source=love.audio.newSource(sound,"static")}
     track.events.levels,track.events.bands,track.events.rests=track.levels,track.bands,track.rests
+    track.events.genre=result.genre
     track.events.sync=#track.events.beats>=4 and (#track.events.tempos>1 or track.events.bpm~=nil)
     return track
 end
 
-function Tracks.load(path)
+function Tracks.load(path,genre)
     local channel=love.thread.newChannel()
     local thread=love.thread.newThread("audio/worker.lua")
-    thread:start(path,channel)
+    thread:start(path,channel,genre)
     return {thread=thread,channel=channel,progress=0}
 end
 

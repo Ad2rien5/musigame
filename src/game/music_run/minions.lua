@@ -239,9 +239,13 @@ function N.update(a, v)
         elseif e.swarm then
             while e.clock + dt <= math.min(a.time, e.burst) do
                 e.clock = e.clock + dt
-                flock(a, e, e.clock, v)
+                if a.frozen then
+                    e.at = e.clock
+                else
+                    flock(a, e, e.clock, v)
+                end
             end
-            if a.time >= e.burst and not e.done and not a.silent and e.center and #e.swarm > 0 then
+            if a.time >= e.burst and not e.done and not a.frozen and e.center and #e.swarm > 0 then
                 e.done = true
                 explode(a, e, v)
             end

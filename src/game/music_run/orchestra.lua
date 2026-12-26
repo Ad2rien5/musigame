@@ -125,6 +125,69 @@ local guests = {
 }
 local bends = { {}, {}, { "split" }, { "split", "turn" }, { "turn", "split" } }
 
+--- Short gaps in the music, compared with the seconds around them.
+local function hush(c)
+    local e, sum, mask, voice = c.features.energy, { 0 }, {}, {}
+    for i = 1, #e do
+        sum[i + 1], mask[i] = sum[i] + e[i], 0
+    end
+    local reach, from, last = 3 * c.fps, nil, -9 * c.fps
+    for i = 1, #e + 1 do
+        local a, b = math.max(1, i - reach), math.min(#e, i + reach)
+        if e[i] and e[i] < 0.25 * (sum[b + 1] - sum[a]) / (b - a + 1) then
+            from = from or i
+        elseif from then
+            local long = (i - from) / c.fps
+            if long >= 0.24 and long < 2.5 and from - last > 4 * c.fps then
+                last = i
+                for k = from, i - 1 do
+                    mask[k] = 1
+                end
+            end
+            from = nil
+        end
+    end
+    -- The voice leads. Instrumental songs hand the lead to the other layer.
+    local function loud(list)
+        local sorted = {}
+        for i, x in ipairs(list or {}) do
+            sorted[i] = x
+        end
+        table.sort(sorted)
+        return sorted[math.max(1, math.floor(0.9 * #sorted))] or 0
+    end
+    local lead = loud(c.features.vocals) > 0.25 and c.features.vocals or c.features.other or {}
+    local level, now, quiet = 0.35 * loud(lead), 0, 99
+    for i = 1, #e do
+        quiet = (lead[i] or 0) > level and level > 0.02 and 0 or quiet + 1 / c.fps
+        now = clamp(now + (quiet < 0.5 and 2.5 or -2.5) / c.fps, 0, 1)
+        voice[i] = now
+    end
+    c.features.hush, c.features.voice = mask, voice
+end
+
+--- Walls breathe with the bass, close in before the song opens up, then let go.
+local function walls(c, scenes)
+    local list, now, bass, j = {}, 0, 0, 1
+    for k = 1, #c.features.energy do
+        local t = (k - 1) / c.fps
+        while scenes[j + 1] and scenes[j].stop <= t do
+            j = j + 1
+        end
+        local s, after = scenes[j], scenes[j + 1]
+        bass = bass + ((c.features.bass[k] or 0) - bass) * 0.25
+        local want = 0
+        if t >= s.time and t < s.stop then
+            local rise = after and after.heat - s.heat > 0.12
+            local u = (t - s.time) / (s.stop - s.time)
+            want = 22 * clamp(bass, 0, 1) + (rise and 40 * u or s.index > 1 and 10 or 0)
+        end
+        now = now + clamp(want - now, -500 / c.fps, 70 / c.fps)
+        list[k] = clamp(now, 0, 60)
+    end
+    c.features.walls = list
+end
+
 --- One curve drives the whole level: how hot the song is right now, compared
 -- with the rest of this level. The opening and the ending are held back.
 local function warm(c, plan)
@@ -150,10 +213,12 @@ local function warm(c, plan)
     if not flow then
         return
     end
+    hush(c)
+    local still = c.features.hush
     local clock, steps = { 0 }, {}
     for k = 2, #flow do
         local speed = 0.46 + 0.46 * heat[k] + 0.5 * (flow[k] - 0.66)
-        clock[k] = clock[k - 1] + clamp(speed, 0.36, 1) / c.fps
+        clock[k] = clock[k - 1] + (still[k] > 0 and 0 or clamp(speed, 0.36, 1) / c.fps)
     end
     c.features.flowClock, plan.steps = clock, nil
     if not plan.grid then
@@ -183,15 +248,19 @@ local function warm(c, plan)
             j = j + 1
         end
         local from, to = steps[j], steps[j + 1]
-        if from and to and t >= from and to - from < 1.2 then
+        local before, reached = stepped[k - 1] or 0, nil
+        if still[k] > 0 then
+            reached = before
+        elseif from and to and t >= from and to - from < 1.2 then
             local hard = 0.5 + 0.2 * clamp(kick(from), 0, 1)
             local u = (t - from) / (to - from)
             local jump = 1 - (1 - math.min(1, u / 0.5)) ^ 2
-            stepped[k] = at(from) + (at(to) - at(from)) * ((1 - hard) * u + hard * jump)
-            stepped[k] = math.max(stepped[k], stepped[k - 1] or 0)
+            reached = at(from) + (at(to) - at(from)) * ((1 - hard) * u + hard * jump)
         else
-            stepped[k] = math.max(at(t), stepped[k - 1] or 0)
+            reached = at(t)
         end
+        -- After a freeze the world catches up quickly, never in one jump.
+        stepped[k] = clamp(reached, before, before + 3 / c.fps)
     end
     c.features.flowClock, plan.steps = stepped, steps
 end
@@ -245,6 +314,7 @@ function O.compose(c, plan, v)
         climax = (not climax or scene.heat > climax.heat) and scene or climax
     end
     plan.climax = climax
+    walls(c, scenes)
     local joined, bent = 0, 0
     for number, scene in ipairs(scenes) do
         local p = scene.phase
@@ -307,7 +377,7 @@ function O.compose(c, plan, v)
                     strongest = name
                 end
                 for _, o in ipairs(rhythm(c, bar, star, count, v, space)) do
-                    if o.time - last >= 0.9 * space then
+                    if o.time - last >= 0.9 * space and v(c, "hush", o.time + 0.1) < 0.1 then
                         step = step + 1
                         local lead = call.beats[math.floor(o.index)] or call.beats[#call.beats]
                         if o.index % 1 > 0 then

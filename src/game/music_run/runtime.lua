@@ -14,6 +14,7 @@ function M.compile(c, boss, path)
     return c
 end
 local B = require("music_run.barrage")
+local Ribbon = require("music_run.ribbon")
 local Risk = require("music_run.risk")
 local Hunters = require("music_run.hunters")
 local Director = require("music_run.director")
@@ -186,7 +187,7 @@ local function danger(kind, h, x, y, pad)
     if h.waiting then
         return false
     end
-    if h.disc or h.rects or h.wedges or h.lines then
+    if h.disc or h.band or h.rects or h.wedges or h.lines then
         return Machines.danger(h, x, y, pad)
     end
     if h.shots then
@@ -406,7 +407,7 @@ local function schedule(a, item)
         end
         -- Whoever stops reading the music gets a personal visit.
         local d = a.director
-        local still = d.style == "camping" or d.style == "edge"
+        local still = d.style == "camping" or d.style == "edge" or d.anchor and t - d.anchor.time > 5
         if still and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
             a.lastAim = t
             a.active[#a.active + 1] = Minions.fire(a, setmetatable({ visitor = true }, { __index = item }), M.value)
@@ -586,7 +587,9 @@ function M.update(a, at, dx, dy)
         a.time = a.time + dt
         local t, p = a.time, a.player
         local step = 430 * dt / math.max(1, math.sqrt(dx * dx + dy * dy))
-        p.x, p.y = limit(p.x + dx * step, 72, 1208), limit(p.y + dy * step, 80, 640)
+        local inset = c.features.walls and M.value(c, "walls", t) or 0
+        p.x = limit(p.x + dx * step, 72 + inset, 1208 - inset)
+        p.y = limit(p.y + dy * step, 80 + inset, 640 - inset)
         if dx ~= 0 or dy ~= 0 then
             p.fx, p.fy = dx * step / (430 * dt), dy * step / (430 * dt)
         end
@@ -601,8 +604,11 @@ function M.update(a, at, dx, dy)
             end
         end
         a.silent = c.rest[1 + math.floor(t * c.fps)]
+        -- In a scene a gap in the music freezes everything instead of ending it.
+        a.frozen = c.plan and c.plan.scenes and (a.silent or M.value(c, "hush", t) > 0.5)
         Director.observe(a)
         if c.plan and c.plan.events then
+            Ribbon.update(a, dt, M.value)
             Minions.update(a, M.value)
         end
         local item = a.memory.events[a.index]
@@ -631,11 +637,11 @@ function M.update(a, at, dx, dy)
                     a.faded[#a.faded + 1] = e
                 end
                 table.remove(a.active, i)
-            elseif a.silent and t >= e.time then
+            elseif a.silent and t >= e.time and not a.frozen then
                 e.held = e.held or t
             elseif e.held then
                 table.remove(a.active, i)
-            elseif t >= e.time and t >= a.immune then
+            elseif not a.frozen and t >= e.time and t >= a.immune then
                 local h = M.shape(c, e, t, e.machine ~= nil)
                 if danger(e.kind, h, p.x, p.y, c.barrage and 4 or 7) then
                     a.damage = a.damage or {}

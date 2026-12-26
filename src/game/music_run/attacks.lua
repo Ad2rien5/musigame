@@ -98,7 +98,7 @@ function build.turntable(c, q, v)
         end
         if free then
             local edge = math.min(576 / math.abs(math.cos(u)), 288 / math.abs(math.sin(u)))
-            e.wedges[#e.wedges + 1] = { u, edge * (0.86 + 0.18 * v(c, i % 2 == 0 and "vocals" or "other", q.time)) }
+            e.wedges[#e.wedges + 1] = { u, edge * (0.94 + 0.12 * v(c, i % 2 == 0 and "vocals" or "other", q.time)) }
         end
     end
     -- When the song is hot, every other strike also throws a ring.
@@ -141,14 +141,55 @@ local function slash(c, q)
     return { e }
 end
 
---- The kick wave jumps outward on every beat, the snare cuts, the hats rain.
+--- The kick slams at once and keeps slamming, one zone farther on every beat,
+-- so the ear can follow the wave as it walks across the room.
+local function shock(c, q)
+    local list, d, route, k = {}, Machines.drums.kick, c.plan.route, 0
+    local deep = 122
+    for _, t in ipairs(c.plan.steps) do
+        if t > q.time - 0.05 and k < 6 and t < q.scene.clear then
+            local e = Machines.event(q, "kick")
+            t = k == 0 and q.time or t
+            local near = d[3] + deep * k
+            e.time, e.impactTime, e.launchTime = t, t, t
+            e.warningTime = k == 0 and q.warningTime or t - 0.9
+            e.rise, e.hold = 0.07, 0.2
+            e.stop = t + e.hold
+            local lo, hi, middle = 0, 0, nil
+            for j = 0, 6 do
+                local x, y = Route.at(route, t + e.hold * j / 6)
+                local dx, dy = x - d[1], y - d[2]
+                local r = math.max(1, math.sqrt(dx * dx + dy * dy))
+                local u = atan(dy, dx)
+                middle = middle or u
+                local off = (u - middle + pi) % (2 * pi) - pi
+                local room = math.asin(math.min(0.95, 1.35 * route.width / math.max(r, near)))
+                lo, hi = math.min(lo, off - room), math.max(hi, off + room)
+            end
+            e.band = { d[1], d[2], near, near + deep, middle + (lo + hi) / 2, (hi - lo) / 2 }
+            list[#list + 1] = e
+            k = k + 1
+        end
+    end
+    return list
+end
+
+--- The kick shocks the room, the snare cuts it, the hats rain.
 function build.drumkit(c, q, v)
-    if q.drum == "kick" then
+    if q.drum == "kick" and not c.plan.steps then
         local d = Machines.drums.kick
         return { ring(c, q, v, "kick", d[1], d[2], d[3]) }
     end
     if q.drum == "snare" then
         return slash(c, q)
+    end
+    if q.drum == "kick" then
+        local list = shock(c, q)
+        if q.force > 0.6 and q.step % 2 == 0 then
+            local d = Machines.drums.kick
+            list[#list + 1] = ring(c, q, v, "kick", d[1], d[2], d[3])
+        end
+        return list
     end
     local e = Machines.event(q, "hat")
     local fast = Machines.arrive(c, v, q.time, speed(q), function(t)

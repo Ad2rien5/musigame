@@ -200,9 +200,11 @@ local function field(s, a)
     local t, p = a.time, a.player
     -- Expand the playfield without scaling HUD typography or collision units.
     g.push("all")
+    -- Every kick punches the camera a little. Hits and controls stay unscaled.
+    local kick = s.effects and a.chart.features.heat and sim.value(a.chart, "kick", t) or 0
     local zoom = 1.052
     g.translate(640, 360)
-    g.scale(zoom)
+    g.scale(zoom * (1 + 0.014 * kick))
     g.translate(-640, -360)
     Stage.background(a, s.effects)
     local sx, sy, sc = require("front.screen").transform()

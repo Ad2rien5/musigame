@@ -2,6 +2,7 @@ local g = love.graphics
 local sim = require("music_run.runtime")
 local Machines = require("music_run.machines")
 local Route = require("music_run.route")
+local Ribbon = require("music_run.ribbon")
 local label = require("front.menu").label
 -- Pink hurts, amber warns, mint is safe. Nothing else may use those colors.
 local V = {}
@@ -90,7 +91,12 @@ local function shots(a, e, faint)
         end
     end
     -- The stage clears by fading. Faded shots are already gone from the collision list.
-    g.setColor(1, 1, 1, faint or e.held and 0.35 or 1)
+    if a.frozen then
+        -- No music, no motion and no harm.
+        g.setColor(0.45, 0.7, 1, 0.7)
+    else
+        g.setColor(1, 1, 1, faint or e.held and 0.35 or 1)
+    end
     for i, b in ipairs(rays.shots) do
         if clock < b.out and clock >= (b.from or 0) then
             local shake = b.kind == "big" and 0.16 * soon * math.sin(now * 70 + i) or 0
@@ -108,6 +114,17 @@ function V.slab(h, mode, grow)
         local half = pi / Machines.slices - 0.012
         g.arc(mode, 640, 360, w[2] + grow, w[1] - half, w[1] + half, 10)
     end
+    if h.band then
+        local b = h.band
+        local from, to, r1, r2 = b[5] + b[6], b[5] + 2 * pi - b[6], b[3] - grow, b[4] + grow
+        if mode == "fill" then
+            g.setLineWidth(math.max(1, r2 - r1))
+            g.arc("line", "open", b[1], b[2], (r1 + r2) / 2, from, to, 72)
+        else
+            g.arc("line", "open", b[1], b[2], r1, from, to, 72)
+            g.arc("line", "open", b[1], b[2], r2, from, to, 72)
+        end
+    end
     for _, l in ipairs(h.lines or {}) do
         local x, y, k = l[4] * 1500, -l[3] * 1500, (h.thick or 0) + grow
         local ox, oy = l[3] * k, l[4] * k
@@ -124,11 +141,13 @@ local function announce(a, e, nearest)
     if alpha <= 0 then
         return
     end
-    if e.kind == "disc" then
+    if e.band and not nearest then
+        return
+    elseif e.kind == "disc" then
         tint(amber, 0.4 + 0.5 * u)
         g.setLineWidth(3)
         g.circle("line", e.disc[1], e.disc[2], e.disc[3] + 6)
-    elseif e.kind == "groove" or e.kind == "kick" then
+    elseif e.kind == "groove" or e.kind == "kick" and e.from then
         -- The ring closes in on its source and lets go on the beat.
         local d = e.from
         tint(amber, alpha)
@@ -140,7 +159,7 @@ local function announce(a, e, nearest)
         for _, b in ipairs(e.shots) do
             g.line(b.x, 76, b.x, 92 + 16 * u)
         end
-    elseif e.wedges or e.lines then
+    elseif e.wedges or e.lines or e.band then
         if nearest then
             tint(amber, 0.16 * alpha)
             V.slab(e, "fill")
@@ -181,7 +200,7 @@ local function strike(a, e)
     end
     local h = sim.shape(a.chart, e, a.time)
     local u = math.max(0, 1 - (a.time - e.time) / math.max(0.01, e.stop - e.time))
-    if h.wedges or h.lines then
+    if h.wedges or h.lines or h.band then
         tint(pink, 0.32 + 0.4 * u)
         V.slab(h, "fill")
         tint(pink)
@@ -191,6 +210,10 @@ local function strike(a, e)
         g.setLineWidth(5)
         for _, w in ipairs(h.wedges or {}) do
             g.arc("line", "open", 640, 360, w[2] - 3, w[1] - pi / Machines.slices, w[1] + pi / Machines.slices, 10)
+        end
+        if h.band then
+            local b = h.band
+            g.arc("line", "open", b[1], b[2], b[4] - 3, b[5] + b[6], b[5] + 2 * pi - b[6], 72)
         end
         for _, l in ipairs(h.lines or {}) do
             g.line(l[1] - l[4] * 1500, l[2] + l[3] * 1500, l[1] + l[4] * 1500, l[2] - l[3] * 1500)
@@ -378,6 +401,60 @@ local function minions(a, scene)
     end
 end
 
+--- The arena closes in from every side. Its edge is as tense as the song.
+local function room(a)
+    local w = sim.value(a.chart, "walls", a.time)
+    local x, y, wide, high = 64 + w, 72 + w, 1152 - 2 * w, 576 - 2 * w
+    g.setColor(0.035, 0.02, 0.1, 0.94)
+    g.rectangle("fill", 64, 72, 1152, w)
+    g.rectangle("fill", 64, 648 - w, 1152, w)
+    g.rectangle("fill", 64, y, w, high)
+    g.rectangle("fill", 1216 - w, y, w, high)
+    local bass = sim.value(a.chart, "bass", a.time)
+    for i = 0, 35 do
+        local h = w * (0.25 + 0.6 * bass * (0.6 + 0.4 * math.sin(2.1 * i + 3 * a.time)))
+        g.setColor(0.62, 0.5, 1, 0.3)
+        g.rectangle("fill", 68 + 32 * i, y - h, 24, h)
+        g.rectangle("fill", 68 + 32 * i, y + high, 24, h)
+    end
+    g.setColor(0.72, 0.6, 1, 0.45 + 0.5 * w / 60)
+    g.setLineWidth(2 + 2 * bass)
+    g.rectangle("line", x, y, wide, high, 6)
+end
+
+--- The voice leaves a ribbon of light. A thread ties it to a ship that rides it.
+local function voice(a)
+    local t, c = a.time, a.chart
+    local x, y, alpha = Ribbon.at(c, t, sim.value)
+    if alpha <= 0.02 then
+        return
+    end
+    local loud = sim.value(c, "voice", t) * (0.6 + 0.6 * sim.value(c, "vocals", t))
+    local px, py = x, y
+    for k = 1, 26 do
+        local qx, qy, qa = Ribbon.at(c, t - 0.04 * k, sim.value)
+        if qa <= 0.02 then
+            break
+        end
+        local u = 1 - k / 27
+        g.setColor(0.66, 0.9, 1, 0.55 * u * alpha)
+        g.setLineWidth(1 + 15 * u * loud)
+        g.line(px, py, qx, qy)
+        px, py = qx, qy
+    end
+    local near = a.riding and t - a.riding < 0.1
+    g.setColor(0.66, 0.9, 1, (near and 0.2 or 0.08) * alpha)
+    g.circle("fill", x, y, Ribbon.near)
+    g.setColor(0.66, 0.9, 1, (near and 0.9 or 0.35) * alpha)
+    g.setLineWidth(2)
+    g.circle("line", x, y, Ribbon.near)
+    if near then
+        g.line(x, y, a.player.x, a.player.y)
+    end
+    g.setColor(1, 1, 1, alpha)
+    g.circle("fill", x, y, 6 + 6 * loud)
+end
+
 --- A full Flow ring paid for one hit. The shield bursts outward.
 function V.power(a)
     local w = a.rescued
@@ -434,6 +511,8 @@ function V.scene(a)
         g.setColor(0.75, 0.6, 1, 0.45 * (1 - (t - scene.time) / 0.35))
         g.rectangle("fill", 64, 72, 1152, 576)
     end
+    room(a)
+    voice(a)
     local size = math.min(1, (t - scene.time) / 0.7, (scene.stop - t) / 0.4)
     if size > 0 then
         body[scene.machine](a, scene, size, pulse)

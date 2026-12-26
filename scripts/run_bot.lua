@@ -26,6 +26,7 @@ return function(chart, bot, options)
                 -- Machines call one bar ahead, so a person plans further than 0.35 s.
                 horizon = chart.plan and chart.plan.scenes and 28 or 14
             end
+            local inset = chart.features.walls and M.value(chart, "walls", game.time) or 0
             local frames = {}
             for j = 1, horizon do
                 local frame = {}
@@ -54,10 +55,11 @@ return function(chart, bot, options)
                 for j = 1, horizon do
                     local dt = j * 0.025
                     local u, v = p.x + x * 430 * dt, p.y + y * 430 * dt
-                    if u < 72 or u > 1208 or v < 80 or v > 640 then
+                    if u < 72 + inset or u > 1208 - inset or v < 80 + inset or v > 640 - inset then
                         score = score - 10
                     end
-                    u, v = math.max(72, math.min(1208, u)), math.max(80, math.min(640, v))
+                    u = math.max(72 + inset, math.min(1208 - inset, u))
+                    v = math.max(80 + inset, math.min(640 - inset, v))
                     score = score - (math.abs(u - 640) + math.abs(v - 360)) * 0.0001
                     for _, e in ipairs(game.active) do
                         local t = game.time + dt

@@ -26,13 +26,17 @@ Playtest of `d85c84a`: the Equalizer is good, the other machines are not there y
 - [x] Pick shot speeds that reach the opening exactly on a step.
 - [x] Turn the arena into a record whose slices burst on the beat.
 - [x] Give each drum its own attack: a jumping kick wave, crossing snare cuts and hi-hat rain.
-- [ ] Playtest Believer and Thunderstruck. Do the record and drums feel as good as the Equalizer?
+Playtest of `a403b4f`: stepped shots do not tire the eyes, but the drums still felt stiff. The kick wave needed two seconds to reach the player, too long for the ear to connect it to a kick.
+
+- [x] Turn the kick into a solid shock that slams at once and walks one zone closer on every beat.
+- [x] Punch the camera a little on real kicks.
 
 ## 3. A living stage
 
-- [ ] Let the walls breathe with the bass and open on the drop.
-- [ ] Freeze everything in short silences and release it together.
-- [ ] Draw the sung melody as a ribbon that pays Flow to those who stay near it.
+- [x] Let the walls breathe with the bass, close in before the song opens up and let go on the rise.
+- [x] Freeze everything in short gaps of the music. Nothing hurts until it returns.
+- [x] Draw the sung melody as a light that pays Flow to those who stay near it. It is not a sign for the safe way.
+- [ ] Playtest: can the player tell which element follows which part of the song?
 
 ## 4. The drop escape
 

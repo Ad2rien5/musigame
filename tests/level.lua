@@ -266,6 +266,49 @@ do
     M.update(g, now + 0.05, 0, 0)
     assert(g.rescues == 1 and g.hp == 6 and shot.gone and later.gone and not far.gone and g.score.flow < 100)
 end
+-- A gap in the music stops the world without hurting anyone, then it goes on.
+do
+    local g = M.new(c, plan.start, c.duration)
+    M.update(g, plan.start + 1, 0, 0)
+    g.memory.events, g.active = {}, {}
+    local hush, clock, now = c.features.hush, c.features.flowClock, g.time
+    local mask, still, k = {}, {}, math.floor(now * c.fps) + 2
+    for i = 1, #clock do
+        mask[i] = i >= k and i < k + 12 and 1 or 0
+        still[i] = i < k and clock[i] or i < k + 12 and clock[k] or clock[i] - clock[k + 12] + clock[k]
+    end
+    c.features.hush, c.features.flowClock = mask, still
+    local e = { machine = "turntable", kind = "groove", barrage = true, motion = "Pulse", grazed = {}, scene = plan.scenes[1] }
+    e.time, e.impactTime, e.stop = now, now, now + 5
+    e.shots = { { x = g.player.x, y = g.player.y, dx = 1, dy = 0, speed = 0.01, out = 1e9 } }
+    g.immune = (k + 1) / c.fps
+    g.active = { e }
+    M.update(g, (k + 9) / c.fps, 0, 0)
+    assert(g.frozen and g.memory.hits == 0 and g.active[1] == e)
+    M.update(g, (k + 16) / c.fps, 0, 0)
+    assert(not g.frozen and g.memory.hits == 1)
+    c.features.hush, c.features.flowClock = hush, clock
+end
+-- Walls push but never reach the route, and the voice pays only those near it.
+do
+    local Ribbon = require("music_run.ribbon")
+    local heard
+    for t = plan.start, plan.finish, 0.05 do
+        local w = M.value(c, "walls", t)
+        local x, y = Route.at(plan.route, t)
+        assert(w >= 0 and w <= 60 and x > 80 + w and x < 1200 - w and y > 82 + w and y < 638 - w)
+        local rx, ry, alpha = Ribbon.at(c, t, M.value)
+        assert(alpha == 0 or rx > 130 and rx < 1150 and ry > 140 and ry < 580)
+        heard = heard or alpha > 0.9 and { t, rx, ry }
+    end
+    if heard then
+        for _, off in ipairs({ 0, 300 }) do
+            local g = { chart = c, time = heard[1], player = { x = heard[2] + off, y = heard[3] }, score = { flow = 0, points = 0, mult = 1 } }
+            Ribbon.update(g, 0.1, M.value)
+            assert((g.score.flow > 0) == (off == 0))
+        end
+    end
+end
 -- An independent search agrees that a real scene can be crossed.
 do
     local g = M.new(c, plan.start, c.duration)

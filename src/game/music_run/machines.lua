@@ -10,7 +10,7 @@ end
 
 M.info = {
     turntable = { name = "TURNTABLE", hint = "Ride the record as it turns" },
-    drumkit = { name = "DRUM KIT", hint = "Kick jumps, snare cuts, hats rain" },
+    drumkit = { name = "DRUM KIT", hint = "Kick walks closer, snare cuts, hats rain" },
     equalizer = { name = "EQUALIZER", hint = "Cross to the open columns" },
 }
 --- The balance of the mix casts the machines, so a song always keeps its own.
@@ -170,6 +170,9 @@ function M.shape(e, t)
             wedges[i] = { w[1], M.disc + (w[2] - M.disc) * u }
         end
         return { wedges = wedges }
+    elseif u < 1 and e.band then
+        local b = e.band
+        return { band = { b[1], b[2], b[3], b[3] + (b[4] - b[3]) * u, b[5], b[6] } }
     elseif u < 1 and e.lines then
         return { lines = e.lines, thick = e.thick * u }
     end
@@ -186,6 +189,13 @@ end
 function M.danger(h, x, y, pad)
     if h.disc then
         return (x - h.disc[1]) ^ 2 + (y - h.disc[2]) ^ 2 < (h.disc[3] + pad) ^ 2
+    end
+    if h.band then
+        local b = h.band
+        local dx, dy = x - b[1], y - b[2]
+        local r = math.sqrt(dx * dx + dy * dy)
+        local off = math.abs((atan(dy, dx) - b[5] + pi) % (2 * pi) - pi)
+        return r > b[3] - pad and r < b[4] + pad and off > b[6] - pad / math.max(1, r)
     end
     if h.wedges then
         local dx, dy = x - 640, y - 360

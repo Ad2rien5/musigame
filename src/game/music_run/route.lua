@@ -8,10 +8,10 @@ local function clamp(x, l, h)
 end
 
 -- Half the width that attacks must leave open, from one to five stars.
-R.width = { 95, 80, 68, 58, 50 }
+R.width = { 95, 82, 72, 64, 55 }
 -- Eased steps peak at pi/2 times their mean speed. 300 is 70% of the player's.
 local pace = 300 / (pi / 2)
-local reach = { 0.5, 0.6, 0.74, 0.88, 1 }
+local reach = { 0.5, 0.58, 0.68, 0.76, 0.88 }
 
 -- Every machine shapes the room: an orbit around the record, a line elsewhere.
 local rooms = {}

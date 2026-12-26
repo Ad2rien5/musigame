@@ -40,18 +40,31 @@ end
 local designer
 --- The designer works on its own copy. The running chart changes only here,
 -- before the count, and never during play.
-local function adopt(s)
+local function adopt(s, any)
     local r = s.run
+    local Habits = require("music_run.habits")
     local Designer = require("music_run.designer")
     local ok, saved = pcall(json.decode, love.filesystem.read(Designer.file(r.chart)) or "")
     if ok and Designer.valid(r.chart, saved) then
+        -- A personal level is only replaced when the player clearly changed.
+        local old, new = type(saved.person) == "table" and saved.person or {}, r.person or {}
+        if not any and Habits.drift(old, new) > 0.4 then
+            return false
+        end
         r.chart = Runtime.redesign(r.chart, saved.design)
         r.design = saved
         return true
     end
 end
 local function design(s, c, bytes)
-    if not bytes or s.director == false or not c.plan.slots or #c.plan.slots < 3 or adopt(s) then
+    if not bytes or s.director == false or not c.plan.slots or #c.plan.slots < 3 then
+        return false
+    end
+    local Habits = require("music_run.habits")
+    local known = s.habits and Habits.load()
+    s.run.person = known and known.runs >= 3 and Habits.ratios(known) or nil
+    s.run.reason = s.run.person and Habits.reason(known, c.plan.cast)
+    if adopt(s) then
         return false
     end
     if designer and designer.thread:isRunning() then
@@ -61,7 +74,7 @@ local function design(s, c, bytes)
     end
     designer = { channel = love.thread.newChannel(), stop = love.thread.newChannel() }
     designer.thread = love.thread.newThread("music_run/design_worker.lua")
-    designer.thread:start("lead", bytes, s.track.duration, s.track.bossStage, designer.channel, designer.stop)
+    designer.thread:start("lead", bytes, s.track.duration, s.track.bossStage, designer.channel, designer.stop, nil, s.run.person and json.encode(s.run.person))
     s.run.mode, s.run.board = "designing", { drafts = 0, played = {}, wait = 0 }
     return true
 end
@@ -237,6 +250,7 @@ begin = function(s, retry)
     if retry then
         memory = r.arena.memory
         start = require("music_run.memory").retry(memory, r.arena.time)
+        require("music_run.power").rewind(memory, start)
         for _, p in ipairs(memory.parts) do
             if p.time >= start then
                 if p.cleared and not p.damaged then
@@ -283,8 +297,9 @@ function Run.key(s, key)
             designer.stop:push(true)
             s.run, s.state = nil, "menu"
         elseif key == "return" then
-            -- Play the song's default level now.
+            -- Play the last level of this song now, or its default one.
             designer.stop:push(true)
+            adopt(s, true)
             begin(s)
         end
         return
@@ -420,6 +435,10 @@ function Run.update(s, dt)
             stop(s)
             r.mode = a.hp <= 0 and "lost" or "won"
             FX.play(s, r.mode)
+            if s.habits then
+                local Habits = require("music_run.habits")
+                Habits.save(Habits.observe(Habits.load(), a))
+            end
             if r.mode == "won" then
                 local rank, stars = Score.rank(a)
                 local id = "clear18:" .. s.track.audioId

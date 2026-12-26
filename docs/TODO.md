@@ -83,7 +83,9 @@ Playtest of `a403b4f`: stepped shots do not tire the eyes, but the drums still f
 
 ## 10. An AI that knows the player
 
-- [ ] Estimate personal risk per machine across runs and design the next level with it.
+- [x] Estimate personal risk per machine across runs and design the next level with it.
+- [x] Compare it with the default on unseen artificial players. It brings the weak machine earlier and calmer, but lands farther from the target difficulty (0.52 against 0.36 hits per minute), so it stays off until Settings switches it on.
+- [ ] Judge it again with real runs of real players.
 
 ## 11. Release
 

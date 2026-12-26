@@ -1,6 +1,7 @@
 local Runtime = require("music_run.runtime")
 local Orchestra = require("music_run.orchestra")
 local pilot = require("music_run.pilot")
+local Habits = require("music_run.habits")
 -- The level designer. It drafts many versions of a level, judges them on paper,
 -- lets simulated players try the best ones and repairs their weakest scenes.
 -- The search is seeded by the song, so a recording always gets the same level.
@@ -11,18 +12,19 @@ end
 
 -- Hits per minute that suit each star, measured with the delayed pilot.
 D.target = { 0.35, 0.6, 1, 1.7, 2.3 }
-D.weights = { fit = 0.28, challenge = 0.27, shape = 0.15, variety = 0.15, recall = 0.15 }
+D.weights = { fit = 0.28, challenge = 0.27, shape = 0.15, variety = 0.15, recall = 0.15, care = 0.12 }
 D.reasons = {
     fit = "machines match the instruments",
     challenge = "difficulty close to its stars",
     shape = "hardest where the song peaks",
     variety = "more variety between scenes",
     recall = "returning phrases return to their machine",
+    care = "the machine that catches you comes early and calm",
 }
-local order = { "fit", "challenge", "shape", "variety", "recall" }
-local pilots = { { delay = 0.15, x = 640, y = 360 }, { delay = 0.25, x = 305, y = 215 } }
+local order = { "fit", "challenge", "shape", "variety", "recall", "care" }
+local pilots = { { delay = 0.15, x = 640, y = 360 }, { delay = 0.25, x = 305, y = 215 }, { delay = 0.33, x = 940, y = 400 } }
 -- Finalists also meet players they were not selected for.
-local jury = { { delay = 0.3, x = 640, y = 520 }, { delay = 0.1, x = 900, y = 210 } }
+local jury = { { delay = 0.3, x = 640, y = 520 }, { delay = 0.2, x = 900, y = 210 }, { delay = 0.36, x = 420, y = 480 } }
 
 local function mean(c, key, from, to)
     local f, sum, n = c.features[key] or {}, 0, 0
@@ -66,7 +68,7 @@ local function study(c)
 end
 
 --- Everything that can be judged without playing.
-local function judge(design, slots, fits)
+local function judge(design, slots, fits, weak)
     local fit, weight, fresh, changes, pairsSeen, returned, same = 0, 0, 0, 0, {}, 0, 0
     local home, known, crowded = {}, {}, 0
     for i, s in ipairs(slots) do
@@ -99,7 +101,15 @@ local function judge(design, slots, fits)
         kinds = kinds + 1
     end
     local count = math.max(1, #slots)
+    -- A machine this player struggles with should first appear in a calm scene.
+    local care
+    for i, s in ipairs(slots) do
+        if weak and not care and not design.scenes[i].special and design.scenes[i].machine == weak then
+            care = clamp(1.2 - s.heat - 0.5 * (i - 1) / count, 0, 1)
+        end
+    end
     return {
+        care = weak and (care or 0.6) or nil,
         fit = fit / math.max(0.01, weight),
         variety = clamp(0.6 * fresh / math.max(1, changes) + 0.4 * math.min(1, kinds / math.min(count, 6)) - 0.25 * crowded, 0, 1),
         recall = returned > 0 and same / returned or 1,
@@ -116,8 +126,9 @@ local function total(s)
     return sum / all
 end
 
---- One simulated player finishes one draft. Returns the hits per scene.
-function D.run(c, design, p)
+--- One simulated player finishes one draft. Returns the hits per scene. With
+-- `person`, every hit weighs as much as that machine troubles the real player.
+function D.run(c, design, p, person)
     if c.plan.design ~= design then
         Runtime.redesign(c, design)
     end
@@ -132,7 +143,7 @@ function D.run(c, design, p)
         onhit = function(game, n)
             local scene = Orchestra.scene(plan, math.min(game.time, plan.finish - 0.01))
             if scene then
-                hits[scene.slot.index] = hits[scene.slot.index] + n
+                hits[scene.slot.index] = hits[scene.slot.index] + n * (person and person[Habits.source(game.source)] or 1)
             end
         end,
     })
@@ -223,13 +234,14 @@ function D.search(c, report, options)
         or function(jobs)
             local list = {}
             for i, job in ipairs(jobs) do
-                list[i] = D.run(c, job[1], job[2])
+                list[i] = D.run(c, job[1], job[2], options.person)
             end
             return list
         end
     local slots = c.plan.slots
     local cast, guests = Orchestra.choices(c.plan)
     local fits, seed = study(c), 7
+    local weak = options.person and Habits.weakest(options.person, cast)
     for i = 1, #(c.audioId or "") do
         seed = (seed * 31 + c.audioId:byte(i)) % 2147483647
     end
@@ -306,7 +318,7 @@ function D.search(c, report, options)
             return
         end
         seen[k] = true
-        local d = { design = design, score = judge(design, slots, fits), number = count }
+        local d = { design = design, score = judge(design, slots, fits, weak), number = count }
         d.paper = total(d.score)
         return d
     end
@@ -407,7 +419,7 @@ function D.search(c, report, options)
     end
     local why, gain = "fit", -1
     for _, k in ipairs(order) do
-        local g = D.weights[k] * (best.score[k] - (best == first and 0 or first.score[k]))
+        local g = best.score[k] and D.weights[k] * (best.score[k] - (best == first and 0 or first.score[k])) or -1
         if g > gain + 1e-9 then
             why, gain = k, g
         end
@@ -417,7 +429,14 @@ function D.search(c, report, options)
         score[k] = best.score[k]
     end
     Runtime.redesign(c, best.design)
+    -- Records belong to one design, so a new one starts a new list.
+    local mark = 7
+    for ch in key(best.design):gmatch(".") do
+        mark = (mark * 31 + ch:byte()) % 2147483647
+    end
     return {
+        person = options.person,
+        mark = options.person and mark or nil,
         fingerprint = D.fingerprint(c),
         design = best.design,
         drafts = count,

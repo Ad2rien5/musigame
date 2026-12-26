@@ -19,7 +19,7 @@ R.names = names
 function R.mark(a, kind, source)
     local m = a.memory
     m.marks = m.marks or {}
-    m.marks[#m.marks + 1] = { time = a.time, kind = kind, source = source }
+    m.marks[#m.marks + 1] = { time = a.time, kind = kind, source = source, side = a.side }
 end
 
 function R.comment(a)

@@ -219,6 +219,12 @@ local function action(name)
     elseif name=="adaptive" or name=="effects" or name=="shake" or name=="director" then
         s[name]=not s[name]
         Profile.save(s)
+    elseif name=="habits" then
+        -- Switching it off also forgets everything it learned.
+        s.habits=not s.habits
+        local Habits=require("music_run.habits")
+        if not s.habits then Habits.save(Habits.new()) end
+        Profile.save(s)
     elseif name=="volume" or name=="sfx" or name=="rhythmVolume" then
         s[name]=(s[name]+10)%110
         Profile.save(s)
@@ -309,7 +315,7 @@ function love.keypressed(key,_,repeated)
     elseif key=="escape" then back()
     elseif s.state=="lab" then s.lab:key(key)
     elseif s.state=="settings" then
-        action(({a="adaptive",v="volume",e="effects",s="shake",d="director",x="sfx",h="rhythmVolume"})[key])
+        action(({a="adaptive",v="volume",e="effects",s="shake",d="director",l="habits",x="sfx",h="rhythmVolume"})[key])
     elseif (s.state=="won" or s.state=="lost") and (key=="return" or key=="r") then action("retry") end
 end
 

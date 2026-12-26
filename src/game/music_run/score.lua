@@ -68,6 +68,7 @@ function S.key(track, r)
         r.chart.version or (r.chart.basic and "basic" or "stems"),
         r.full and "full" or r.chart.plan and r.chart.plan.bossStage and "boss" or "level",
         math.floor(r.start * 1000 + 0.5),
+        r.design and r.design.mark,
     }, "|")
 end
 return S

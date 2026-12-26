@@ -25,7 +25,7 @@ function rooms.drumkit(u, side)
     return u, 490 + 60 * side
 end
 function rooms.strings(u, side)
-    return 640 + 120 * side, u
+    return 640 + 210 * side, u
 end
 function rooms.lasers(u, side)
     return u, 490 + 50 * side

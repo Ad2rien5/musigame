@@ -41,7 +41,7 @@ M.columns = 8
 M.slices = 12
 -- Six strings share the height of the room. Lamps hang under the ceiling.
 M.strings = { 120, 216, 312, 408, 504, 600 }
-M.light = { 185, 165, 145, 130, 118 }
+M.light = { 185, 165, 155, 130, 118 }
 M.lamps = { 160, 400, 640, 880, 1120 }
 -- Sources at a wall open the whole circle as a fan: { first angle, span }.
 M.fans = {

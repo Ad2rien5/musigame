@@ -259,13 +259,14 @@ function build.strings(c, q, v)
         local y = (lo + hi) / 2 < 360 and 600 or 120
         e.lines[1], edges[1] = { 640, y, 0, 1 }, y
     end
-    if q.force <= 0.6 or q.step % 2 == 1 then
+    local hard = q.star - 2
+    if q.force <= math.max(0.3, 0.6 - 0.1 * hard) or q.step % 2 == 1 and (hard < 2 or q.force < 0.6) then
         return { e }
     end
-    -- At the peak a strummed string throws its notes across the neck.
+    -- A strummed string throws its notes across the neck. Hard songs do it often.
     local spray = Machines.event(q, "notes")
     spray.shots = {}
-    local n = math.floor(1152 / (1.5 * spacing[q.star]))
+    local n = math.floor(1152 / (1.15 * spacing[q.star]))
     for _, y in ipairs(edges) do
         local side = y < lo and 1 or -1
         for i = 0, n do
@@ -337,7 +338,7 @@ function build.cover(c, q, v)
     local function block(angle, half, far)
         e.blocks[#e.blocks + 1] = { angle = angle, half = half, far = far, seed = q.step + #e.blocks }
     end
-    local half = 1.2 * (hi - lo) / 2
+    local half = ({ 1.3, 1.2, 1.3, 1.5, 1.7 })[q.star] * (hi - lo) / 2
     local mine = middle + (lo + hi) / 2
     block(mine, half, math.max(120, near - 95))
     -- Easy levels offer more places to hide.

@@ -59,7 +59,7 @@ end
 function P.rescue(a, shape)
     local p, t = a.player, a.time
     a.score.flow = 0
-    Report.mark(a, "rescue")
+    Report.mark(a, "rescue", a.source)
     a.rescues, a.rescued = (a.rescues or 0) + 1, { x = p.x, y = p.y, time = t }
     a.immune = t + 1.2
     P.clear(a, shape, p.x, p.y, P.reach)
@@ -88,6 +88,20 @@ function P.cracks(a)
         n = n + (s.clean and 1 or 0) + (s.trap and 1 or 0)
     end
     return n, a.chart.plan.toughness or math.huge
+end
+
+--- A checkpoint replays the scenes after it, so their notes start over.
+function P.rewind(m, start)
+    for i, s in ipairs(m.plan and m.plan.scenes or {}) do
+        if m.scenes and s.time >= start - 0.1 then
+            m.scenes[i] = {}
+        end
+    end
+    for i = #(m.marks or {}), 1, -1 do
+        if m.marks[i].time >= start then
+            table.remove(m.marks, i)
+        end
+    end
 end
 
 --- On the last beat of the climax a cracked machine falls apart.

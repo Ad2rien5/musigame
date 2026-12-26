@@ -45,6 +45,7 @@ local function rows(s)
         return {{"adaptive","Adaptive difficulty",flag(s.adaptive)},{"effects","Visual effects",flag(s.effects)},
             {"shake","Screen shake",flag(s.shake)},{"volume","Music",s.volume.."%"},
             {"sfx","Sound effects",s.sfx.."%"},{"rhythmVolume","Rhythm FX   /   H",s.rhythmVolume.."%"},{"director","AI Director",flag(s.director)},
+            {"habits","AI learns your play   /   Off forgets",flag(s.habits)},
             {"fullscreen","Fullscreen   /   Ctrl+Enter",flag(s.fullscreen)},
             {"back","Back","ESC"}}
     elseif s.state=="paused" then

@@ -9,8 +9,9 @@ require("love.system")
 if jit then
     jit.off()
 end
-local role, bytes, duration, boss, out, stop, jobs = ...
+local role, bytes, duration, boss, out, stop, jobs, person = ...
 local json = require("vendor.json")
+person = person and json.decode(person)
 local Designer = require("music_run.designer")
 local function open()
     local c = json.decode(bytes)
@@ -30,7 +31,7 @@ if role == "helper" then
                 last, design = job.design, json.decode(job.design)
             end
             if not stop:peek() then
-                out:push({ index = job.index, hits = Designer.run(c, design, job.player) })
+                out:push({ index = job.index, hits = Designer.run(c, design, job.player, person) })
             end
         end
     end)
@@ -45,13 +46,14 @@ local ok, value = pcall(function()
     local c, plays = open(), 0
     for i = 1, math.max(2, math.min(4, love.system.getProcessorCount() - 2)) do
         helpers[i] = love.thread.newThread("music_run/design_worker.lua")
-        helpers[i]:start("helper", bytes, duration, boss, results, stop, todo)
+        helpers[i]:start("helper", bytes, duration, boss, results, stop, todo, person and json.encode(person))
     end
     local from = love.timer.getTime()
     local result = Designer.search(c, function(drafts, played, score, best, final)
         out:push({ drafts = drafts, played = played, value = score, best = best, final = final })
         return stop:peek() and "quit" or love.timer.getTime() - from > 9 and "end"
     end, {
+        person = person,
         play = function(list)
             local hits = {}
             for i, job in ipairs(list) do

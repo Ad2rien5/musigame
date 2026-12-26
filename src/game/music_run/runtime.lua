@@ -603,6 +603,12 @@ function M.update(a, at, dx, dy)
         if dx ~= 0 or dy ~= 0 then
             p.fx, p.fy = dx * step / (430 * dt), dy * step / (430 * dt)
         end
+        -- Which way the player runs, so habits can be told apart from chance.
+        a.side = dx < -0.3 and "left" or dx > 0.3 and "right" or dx == 0 and dy == 0 and "still" or nil
+        if a.side then
+            a.moves = a.moves or { left = 0, right = 0, still = 0 }
+            a.moves[a.side] = a.moves[a.side] + dt
+        end
         local hp = a.hp
         a.level = Director.level(a.memory, t)
         local m = a.memory

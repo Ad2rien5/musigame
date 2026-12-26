@@ -51,6 +51,9 @@ local function drafting(s, r)
     local b = r.board
     label(36, "AI is designing your level", 0, 190, mint, 1280)
     label(19, s.track.name or "", 0, 240, dim, 1280)
+    if r.reason then
+        label(16, r.reason, 0, 268, gold, 1280)
+    end
     local n = 15
     for i = 1, n do
         local v, x = b.played[i], 640 + (i - 0.5 - n / 2) * 44

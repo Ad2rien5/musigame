@@ -661,6 +661,7 @@ function M.update(a, at, dx, dy)
                         a.worst = source
                     end
                     e.damaged = true
+                    a.source = source
                     if not Power.absorb(a, M.shape) then
                         a.hp, a.immune = a.hp - 1, t + (c.plan and balance.immunity or 1.5)
                     end

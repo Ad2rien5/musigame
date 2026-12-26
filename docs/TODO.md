@@ -78,8 +78,8 @@ Playtest of `a403b4f`: stepped shots do not tire the eyes, but the drums still f
 
 ## 9. Play screen
 
-- [ ] Song palette, lives around the ship, thin progress line and stronger moments.
-- [ ] Result screen, after agreeing with Ad2rien5.
+- [x] Song palette, lives around the ship, thin progress line and stronger moments.
+- [x] Result screen with a heat map of the run. It lives in our own flow until we agree with Ad2rien5.
 
 ## 10. An AI that knows the player
 

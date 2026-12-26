@@ -374,6 +374,27 @@ do
         assert(Power.cracks(M.new(c, c.plan.last.time, c.duration, false, g.memory)) == Power.cracks(g))
     end
 end
+-- The stage never borrows a color that means danger, warning or help.
+do
+    local Palette, Report = require("music_run.palette"), require("music_run.report")
+    for v = 0, 0.6, 0.1 do
+        for o = 0, 0.6, 0.1 do
+            local p = Palette.of({ profile = { vocals = v, other = o, drums = 0.2, bass = 0.25, hat = 0.04 } })
+            for _, name in ipairs({ "line", "sun", "beam" }) do
+                local red, green, blue = p[name][1], p[name][2], p[name][3]
+                assert(red <= blue or green > red, name)
+                assert(not (green > 0.9 and blue > 0.7 and red < 0.5), name)
+            end
+        end
+    end
+    local g = { memory = {}, time = 5, finish = 10, chart = { plan = { start = 0 } } }
+    assert(Report.comment(g):find("Nothing"))
+    for k = 6, 9 do
+        g.time = k
+        Report.mark(g, "hit", "strings")
+    end
+    assert(Report.comment(g):find("the Strings") and Report.comment(g):find("first half") and #g.memory.marks == 4)
+end
 -- A rescue takes nearby shots out of the world, including their later parts.
 do
     local g = M.new(c, plan.start, c.duration)

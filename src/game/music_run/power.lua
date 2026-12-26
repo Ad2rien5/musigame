@@ -1,5 +1,6 @@
 local Shots = require("music_run.shots")
 local Score = require("music_run.score")
+local Report = require("music_run.report")
 -- A full Flow ring is one last-moment escape. It takes a hit for the player
 -- and pushes nearby shots out of the world.
 local P = { reach = 210 }
@@ -40,6 +41,9 @@ end
 
 --- Note hits per scene. A scene hit once can no longer crack the machine.
 function P.note(a, hit)
+    if hit then
+        Report.mark(a, "hit", a.source)
+    end
     local i, scene = P.at(a)
     if not i then
         return
@@ -55,6 +59,7 @@ end
 function P.rescue(a, shape)
     local p, t = a.player, a.time
     a.score.flow = 0
+    Report.mark(a, "rescue")
     a.rescues, a.rescued = (a.rescues or 0) + 1, { x = p.x, y = p.y, time = t }
     a.immune = t + 1.2
     P.clear(a, shape, p.x, p.y, P.reach)
@@ -64,6 +69,7 @@ end
 function P.trap(a, shape, x, y)
     local m, s = a.memory, a.score
     local worth = 500 * s.mult
+    Report.mark(a, "trap")
     a.traps, a.trapped = (a.traps or 0) + 1, { x = x, y = y, time = a.time, points = worth }
     s.points, s.flow = s.points + worth, math.min(100, s.flow + 35)
     -- One scene can add one crack by traps, also after a retry.
@@ -99,6 +105,7 @@ function P.finale(a, shape)
     if n < need then
         return
     end
+    Report.mark(a, "break")
     a.broken, m.broken = a.time, true
     a.score.points = a.score.points + 3000
     P.clear(a, shape, a.player.x, a.player.y, 5000)

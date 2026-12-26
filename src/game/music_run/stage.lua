@@ -1,10 +1,63 @@
 local g = love.graphics
 local S = {}
 local sim = require("music_run.runtime")
+local Palette = require("music_run.palette")
 local mint = { 0.29, 1, 0.86 }
 local function line(x, y, r, angle)
     g.line(x, y, x + r * math.cos(angle), y + r * math.sin(angle))
 end
+
+--- Four skylines, one for each instrument that can lead a song.
+local skyline = {}
+function skyline.city(k, bass)
+    for i = 0, 79 do
+        local h = (14 + ((i * 37) % 57)) * (0.5 + bass * 0.5)
+        g.setColor(0.06, 0.046, 0.16)
+        g.rectangle("fill", i * 16, 432 - h, 15, h)
+        g.setColor(k.line[1], k.line[2], k.line[3], 0.25)
+        g.rectangle("fill", i * 16, 432 - h, 15, 2)
+    end
+end
+function skyline.peaks(k, bass)
+    for row = 0, 1 do
+        local px, py
+        for i = 0, 16 do
+            local x = i * 80 + 30 * row
+            local y = 432 - (i % 2 == 0 and 14 or 50 + (i * 53) % 70) * (1 - 0.35 * row) * (0.75 + 0.35 * bass)
+            if px then
+                g.setColor(0.04 + 0.02 * row, 0.035, 0.12 + 0.05 * row)
+                g.polygon("fill", px, 432, px, py, x, y, x, 432)
+                g.setColor(k.line[1], k.line[2], k.line[3], 0.35)
+                g.line(px, py, x, y)
+            end
+            px, py = x, y
+        end
+    end
+end
+function skyline.aurora(k, bass, motion)
+    for row = 0, 2 do
+        for i = 0, 63 do
+            local x = i * 20
+            local y = 150 + 44 * row + 34 * math.sin(0.21 * i + 0.5 * motion + 1.7 * row) + 16 * math.sin(0.47 * i - 0.3 * motion)
+            local c = row == 1 and k.sun or k.line
+            g.setColor(c[1], c[2], c[3], 0.05 + 0.05 * bass)
+            g.rectangle("fill", x, y, 18, 150)
+            g.setColor(c[1], c[2], c[3], 0.22)
+            g.rectangle("fill", x, y + 146, 18, 3)
+        end
+    end
+end
+function skyline.spires(k, bass)
+    for i = 0, 25 do
+        local x, h = 24 + i * 50, (34 + (i * 61) % 96) * (0.7 + 0.4 * bass)
+        g.setColor(0.035, 0.06, 0.12)
+        g.polygon("fill", x - 9, 432, x, 432 - h, x + 9, 432)
+        g.setColor(k.line[1], k.line[2], k.line[3], 0.34)
+        g.line(x - 9, 432, x, 432 - h, x + 9, 432)
+        g.line(x, 432 - h, x, 432)
+    end
+end
+local plain = { line = { 0.48, 0.38, 0.98 }, sun = { 0.6, 0.28, 0.8 } }
 
 function S.background(a, effects)
     local t, c = a.time, a.chart
@@ -19,16 +72,22 @@ function S.background(a, effects)
         and ({ Hunter = 0.88, Architect = 0.35, Phantom = 0.54, Storm = 0.75, Conductor = 0.16 })[profile.boss]
     local hue = tone or 0.26 + 0.5 * warmth
     local focus = c.features.heat and v(c, "heat", t) or part and part.norm or 0
+    local k = c.features.heat and c.plan and c.plan.scenes and Palette.of(c.plan)
     g.setColor(0.021, 0.022, 0.074)
     g.rectangle("fill", 0, 0, 1280, 720)
     -- A low contrast horizon, with all decorative light behind the hit layer.
     for i = 1, 48 do
         local u = i / 48
-        g.setColor(
-            0.025 + 0.15 * hue * u * u,
-            0.028 + (0.018 + 0.09 * (1 - hue)) * u,
-            0.085 + (0.09 + 0.08 * focus) * u * u
-        )
+        if k then
+            local w = (0.55 + 0.45 * focus) * u * u
+            g.setColor(0.021 + k.sky[1] * w, 0.022 + k.sky[2] * w, 0.07 + k.sky[3] * w)
+        else
+            g.setColor(
+                0.025 + 0.15 * hue * u * u,
+                0.028 + (0.018 + 0.09 * (1 - hue)) * u,
+                0.085 + (0.09 + 0.08 * focus) * u * u
+            )
+        end
         g.rectangle("fill", 0, (i - 1) * 9, 1280, 9)
     end
     if effects then
@@ -36,10 +95,17 @@ function S.background(a, effects)
             g.setColor(0.48, 0.65, 1, 0.18 + 0.13 * math.cos(i + motion))
             g.circle("fill", (i * 347) % 1280, 78 + (i * i * 31) % 321, i % 3 == 0 and 1.4 or 0.8)
         end
-        for i = 0, 5 do
-            local x = 66 + i * 230
+        local beams = k and k.beams or 6
+        for i = 0, beams - 1 do
+            local x = 66 + i * 1150 / math.max(1, beams - 1)
             local foot = x + 210 * math.sin(i * 1.7 + motion * 0.37)
-            g.setColor(i % 2 == 0 and hue or 0.2, 0.28, 1, 0.045 + 0.06 * v(c, "vocals", t))
+            local glow = 0.045 + 0.06 * v(c, "vocals", t)
+            if k then
+                local tone = i % 2 == 0 and k.beam or k.line
+                g.setColor(tone[1], tone[2], tone[3], glow)
+            else
+                g.setColor(i % 2 == 0 and hue or 0.2, 0.28, 1, glow)
+            end
             g.polygon("fill", x - 3, 60, x + 3, 60, foot + 125, 432, foot - 125, 432)
         end
     end
@@ -52,24 +118,27 @@ function S.background(a, effects)
     end
     local radius = 98 + 7 * bass
     for j = 5, 1, -1 do
-        g.setColor(hue, 0.22, 0.85, 0.027)
+        if k then
+            g.setColor(k.sun[1], k.sun[2], k.sun[3], 0.03)
+        else
+            g.setColor(hue, 0.22, 0.85, 0.027)
+        end
         g.circle("fill", 640, 408, radius + 19 * j)
     end
     for i = 0, 13 do
         local dy = (13 - i) * 7
         local w = math.sqrt(radius * radius - dy * dy)
-        g.setColor(hue, 0.28, 0.8, 0.21 + 0.06 * pulse)
+        if k then
+            g.setColor(k.sun[1], k.sun[2], k.sun[3], 0.24 + 0.08 * pulse)
+        else
+            g.setColor(hue, 0.28, 0.8, 0.21 + 0.06 * pulse)
+        end
         g.rectangle("fill", 640 - w, 408 - dy, 2 * w, 6 - i * 0.26)
     end
-    for i = 0, 79 do
-        local h = (14 + ((i * 37) % 57)) * (0.5 + bass * 0.5)
-        g.setColor(0.06, 0.046, 0.16)
-        g.rectangle("fill", i * 16, 432 - h, 15, h)
-        g.setColor(0.48, 0.38, 0.98, 0.25)
-        g.rectangle("fill", i * 16, 432 - h, 15, 2)
-    end
+    skyline[k and k.scenery or "city"](k or plain, bass, motion)
     g.setLineWidth(1)
-    g.setColor(0.42, 0.27, 0.87, 0.28)
+    local floor = k and k.line or { 0.42, 0.27, 0.87 }
+    g.setColor(floor[1], floor[2], floor[3], k and 0.2 or 0.28)
     for i = -16, 16 do
         g.line(640 + i * 40, 432, 640 + i * 152, 720)
     end
@@ -77,12 +146,16 @@ function S.background(a, effects)
         local y = 432 + 288 * ((j + motion * 0.7 % 1) / 12) ^ 2
         g.line(0, y, 1280, y)
     end
-    g.setColor(0.51, 0.32, 0.92, 0.35 + 0.22 * pulse)
+    g.setColor(floor[1], floor[2], floor[3], 0.35 + 0.22 * pulse)
     g.line(0, 432, 1280, 432)
     for _, x in ipairs({ 63, 1217 }) do
         for j = 0, 31 do
             local h = 5 + 23 * bass * (0.6 + 0.4 * math.cos(j * 0.8 + motion * 3)) + 10 * pulse
-            g.setColor(0.34, 0.59, 1, 0.42)
+            if k then
+                g.setColor(k.line[1], k.line[2], k.line[3], 0.42)
+            else
+                g.setColor(0.34, 0.59, 1, 0.42)
+            end
             g.rectangle("fill", x < 640 and x - h - 7 or x + 7, 80 + 18 * j, h, 3)
         end
     end
@@ -97,7 +170,34 @@ function S.background(a, effects)
     end
 end
 
-function S.ship(a, effects)
+--- Six lives circle the ship, so nobody looks away to count them. They are
+-- quiet until one is lost or few are left.
+local function lives(a, hitAt)
+    local since = hitAt and a.time - hitAt or 9
+    local pulse = sim.value(a.chart, "pulse", a.time)
+    local loud = a.hp <= 2 and 1 or math.max(0.38, 1 - math.max(0, since - 1) / 0.8)
+    local n = require("music_run.balance").lives
+    for i = 1, n do
+        local from = -math.pi / 2 + (i - 1) * 2 * math.pi / n + 0.13
+        local to = from + 2 * math.pi / n - 0.26
+        if i <= a.hp then
+            if a.hp == 1 then
+                g.setColor(1, 0.19, 0.4, 0.7 + 0.3 * pulse)
+            else
+                g.setColor(mint[1], mint[2], mint[3], loud)
+            end
+            g.setLineWidth(a.hp == 1 and 3 + 2 * pulse or 3)
+            g.arc("line", "open", 0, 0, 36, from, to, 8)
+        elseif i == a.hp + 1 and since < 0.7 then
+            -- The lost piece breaks away.
+            g.setColor(1, 0.3, 0.45, 1 - since / 0.7)
+            g.setLineWidth(5)
+            g.arc("line", "open", 0, 0, 36 + 50 * since, from, to, 8)
+        end
+    end
+end
+
+function S.ship(a, effects, hitAt)
     local p = a.player
     if effects then
         -- The flight path is view-only and never feeds the simulation.
@@ -136,6 +236,9 @@ function S.ship(a, effects)
         g.setColor(mint[1], mint[2], mint[3], flow >= 1 and 1 or 0.75)
         g.setLineWidth(3)
         g.arc("line", "open", 0, 0, 26, -math.pi / 2, -math.pi / 2 + 2 * math.pi * flow, 40)
+    end
+    if a.chart.plan and a.chart.plan.scenes then
+        lives(a, hitAt)
     end
     -- The hull eases into turns and stretches with speed. Control stays instant.
     local want = math.atan2(p.fy, p.fx)

@@ -226,6 +226,31 @@ local function hazard(a, e)
     g.setLineWidth(1)
 end
 
+--- The camera answers strong moments. It follows song time, so pausing holds it.
+local function jolt(s, a)
+    if not (s.effects and s.shake and a.chart.plan and a.chart.plan.scenes) then
+        return 0, 0, 0
+    end
+    local t, x, y, punch = a.time, 0, 0, 0
+    local function kick(at, long, size, zoom)
+        local u = at and (t - at) / long or 1
+        if u >= 0 and u < 1 then
+            local w = (1 - u) ^ 2
+            x, y = x + size * w * math.sin(71 * (t - at)), y + size * w * math.cos(57 * (t - at))
+            punch = punch + zoom * w
+        end
+    end
+    kick(s.run.hit, 0.35, 13, 0.012)
+    kick(a.trapped and a.trapped.time, 0.3, 8, 0.012)
+    kick(a.rescued and a.rescued.time, 0.3, 6, 0.02)
+    kick(a.broken, 0.8, 18, 0.05)
+    local scene = require("music_run.orchestra").scene(a.chart.plan, t)
+    if scene and scene.special == "rush" then
+        kick(scene.time, 0.6, 5, 0.04)
+    end
+    return x, y, punch
+end
+
 local function field(s, a)
     local r = s.run
     local t, p = a.time, a.player
@@ -234,8 +259,9 @@ local function field(s, a)
     -- Every kick punches the camera a little. Hits and controls stay unscaled.
     local kick = s.effects and a.chart.features.heat and sim.value(a.chart, "kick", t) or 0
     local zoom = 1.052
-    g.translate(640, 360)
-    g.scale(zoom * (1 + 0.014 * kick))
+    local jx, jy, punch = jolt(s, a)
+    g.translate(640 + jx, 360 + jy)
+    g.scale(zoom * (1 + 0.014 * kick + punch))
     g.translate(-640, -360)
     Stage.background(a, s.effects)
     local sx, sy, sc = require("front.screen").transform()
@@ -275,7 +301,7 @@ local function field(s, a)
             Sparks.draw(a, r.hit)
         end
     end
-    Stage.ship(a, s.effects)
+    Stage.ship(a, s.effects, r.hit)
     if a.spark and t - a.spark < 0.38 then
         if s.effects then
             local u = (t - a.spark) / 0.38
@@ -295,6 +321,80 @@ local function field(s, a)
     g.pop()
 end
 
+--- The song as one thin line on the ceiling of the arena.
+local function thread(a, start)
+    local width, t = 1152 * 1.052, a.time
+    local x0 = 640 - width / 2
+    for _, x in ipairs(a.chart.plan.scenes) do
+        local from = x0 + width * math.max(0, x.time - start) / (a.finish - start)
+        local to = x0 + width * math.min(1, (x.stop - start) / (a.finish - start)) - 3
+        g.setColor(0.75, 0.78, 1, 0.16)
+        g.rectangle("fill", from, 51, math.max(1, to - from), 3)
+        if t > x.time then
+            local u = math.min(1, (t - x.time) / (x.stop - x.time))
+            local note = a.memory.scenes and a.memory.scenes[x.index]
+            local tone = u >= 1 and note and note.clean and mint or { 0.75, 0.78, 1 }
+            g.setColor(tone[1], tone[2], tone[3], 0.9)
+            g.rectangle("fill", from, 51, math.max(1, (to - from) * u), 3)
+        end
+    end
+end
+
+--- The whole run on one map: how hot the song was and what happened where.
+local function result(s, r, a)
+    local m, score, plan = a.memory, a.score, a.chart.plan
+    g.setColor(0.02, 0.02, 0.06, 0.62)
+    g.rectangle("fill", 0, 0, 1280, 720)
+    card(170, 104, 940, 500)
+    local title = ({ won = a.broken and "MACHINE BROKEN" or "SONG SURVIVED", lost = "THE MACHINE WINS" })[r.mode]
+    label(36, title, 170, 130, r.mode == "won" and mint or pink, 940)
+    label(52, string.format("%d", math.floor(score.points)), 170, 176, nil, 940)
+    local rank, stars = require("music_run.score").rank(a)
+    local best = score.points >= r.best and score.points > 0 and "New best" or "Best  " .. math.floor(r.best)
+    label(19, (r.mode == "won" and "Rank " .. rank .. "  " .. string.rep("*", stars) .. "      " or "") .. best, 170, 246, gold, 940)
+    local left, wide, floor, high = 214, 852, 424, 96
+    local function at(t)
+        return left + wide * math.max(0, math.min(1, (t - plan.start) / (a.finish - plan.start)))
+    end
+    for i = 0, 141 do
+        local t = plan.start + (a.finish - plan.start) * i / 142
+        local h = 8 + (high - 8) * sim.value(a.chart, "heat", t)
+        local seen = t <= a.time
+        g.setColor(0.62, 0.53, 1, seen and 0.35 + 0.5 * h / high or 0.13)
+        g.rectangle("fill", at(t), floor - h, wide / 142 - 1.5, h)
+    end
+    local colors = { hit = pink, trap = mint, rescue = mint, ["break"] = { 1, 1, 1 } }
+    for _, x in ipairs(m.marks or {}) do
+        local y = floor - high - 12
+        g.setColor(colors[x.kind])
+        g.setLineWidth(2)
+        g.line(at(x.time), y + 8, at(x.time), floor)
+        if x.kind == "hit" then
+            g.circle("fill", at(x.time), y, 7)
+        elseif x.kind == "rescue" then
+            g.circle("line", at(x.time), y, 7)
+        else
+            g.polygon("fill", at(x.time), y - 9, at(x.time) + 9, y, at(x.time), y + 9, at(x.time) - 9, y)
+        end
+    end
+    local n, need = require("music_run.power").cracks(a)
+    local list = {
+        { "Hits", m.hits, pink },
+        { "Saved by Flow", a.rescues or 0, mint },
+        { "Traps", a.traps or 0, mint },
+        { "Cracks", math.min(n, need) .. " / " .. need, { 1, 1, 1 } },
+        { "On beat", score.rhythm, gold },
+    }
+    for i, x in ipairs(list) do
+        local px = 214 + (i - 1) * 170
+        label(24, tostring(x[2]), px, 446, x[3], 170)
+        label(14, x[1], px, 478, dim, 170)
+    end
+    label(19, require("music_run.report").comment(a), 190, 516, { 0.78, 0.7, 1 }, 900)
+    local keys = r.mode == "lost" and #m.checkpoints > 1 and "Enter   Checkpoint      R   Restart      Esc   Menu" or "R   Play again      Esc   Menu"
+    label(16, keys .. (r.unsaved and "      Score not saved" or ""), 170, 566, dim, 940)
+end
+
 return function(s)
     local r = s.run
     g.push("all")
@@ -311,14 +411,16 @@ return function(s)
         field(s, a)
     end)
     local scenes = a.chart.plan and a.chart.plan.scenes
-    g.setColor(0.024, 0.024, 0.079, 0.94)
-    g.rectangle("fill", 0, 0, 1280, 56)
-    g.rectangle("fill", 0, 664, 1280, 56)
+    if not scenes then
+        g.setColor(0.024, 0.024, 0.079, 0.94)
+        g.rectangle("fill", 0, 0, 1280, 56)
+        g.rectangle("fill", 0, 664, 1280, 56)
+    end
     local m, score = a.memory, a.score
     local part = m.parts[m.index]
     -- Lives. A lost one flashes, and the last one beats with the song.
     local pulse = sim.value(a.chart, "pulse", t)
-    for i = 1, a.chart.plan and balance.lives or 5 do
+    for i = 1, scenes and 0 or a.chart.plan and balance.lives or 5 do
         local x, full = 40 + (i - 1) * 32, i <= a.hp
         local shape = { x + 8, 18, x + 28, 18, x + 20, 38, x, 38 }
         local lost = i == a.hp + 1 and r.hit and math.max(0, 1 - (t - r.hit) / 0.6) or 0
@@ -331,7 +433,7 @@ return function(s)
             g.polygon(lost > 0 and "fill" or "line", shape)
         end
     end
-    if a.hp == 1 then
+    if a.hp == 1 and not scenes then
         g.setColor(pink[1], pink[2], pink[3], 0.7 * pulse)
         g.setLineWidth(2 + 3 * pulse)
         g.polygon("line", 45, 14, 73, 14, 63, 42, 35, 42)
@@ -340,7 +442,10 @@ return function(s)
     local function progress(at)
         return 390 + 500 * (at - r.start) / (a.finish - r.start)
     end
-    local blocks = scenes or m.parts
+    if scenes then
+        thread(a, r.start)
+    end
+    local blocks = scenes and {} or m.parts
     for i, x in ipairs(blocks) do
         local from, to = progress(x.time) + 2, progress(math.min(a.finish, x.stop or a.finish)) - 2
         if i == 1 then
@@ -357,14 +462,20 @@ return function(s)
         end
     end
     local boosted = score.bonus > t
-    label(36, string.format("%d", math.floor(score.points)), 930, 10, boosted and gold or { 0.95, 0.97, 1 }, 310, "right")
+    if scenes then
+        label(24, string.format("%d", math.floor(score.points)), 990, 20, { 0.95, 0.97, 1, 0.85 }, 226, "right")
+    else
+        label(36, string.format("%d", math.floor(score.points)), 930, 10, boosted and gold or { 0.95, 0.97, 1 }, 310, "right")
+    end
     local mult = score.mult * (boosted and 2 or 1)
     if mult > 1 then
-        label(19, string.format("x%.1f", mult), 906, 19, boosted and gold or mint, 80, "left")
+        label(19, string.format("x%.1f", mult), scenes and 1224 or 906, scenes and 23 or 19, boosted and gold or mint, 80, "left")
     end
     local e = not scenes and a.active[#a.active]
     if scenes and r.mode == "play" then
-        MachineView.rhythm(a)
+        if r.f2 then
+            MachineView.rhythm(a)
+        end
         MachineView.banner(a)
     end
     label(
@@ -528,6 +639,8 @@ return function(s)
             local text = "AI level   /   best of " .. d.drafts .. " drafts, " .. d.played .. " played   /   " .. d.why
             label(16, text, 0, 520, { 0.72, 0.62, 1 }, 1280)
         end
+    elseif scenes and (r.mode == "won" or r.mode == "lost") then
+        result(s, r, a)
     elseif r.mode ~= "play" then
         card(330, 244, 620, 232)
         local title = ({ won = "RUN COMPLETE", lost = "TRY AGAIN", interrupted = "Audio interrupted" })[r.mode]

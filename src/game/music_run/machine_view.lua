@@ -893,7 +893,7 @@ function V.scene(a)
     -- Dim the scenery while a machine is performing.
     -- The room wakes up with the song: dark and slow, then bright and fast.
     local heat = sim.value(a.chart, "heat", t)
-    g.setColor(0.01, 0.01, 0.04, (t < scene.clear and 0.78 or 0.55) - 0.3 * heat)
+    g.setColor(0.01, 0.01, 0.04, (t < scene.clear and 0.7 or 0.5) - 0.28 * heat)
     g.rectangle("fill", 64, 72, 1152, 576)
     local nearest = {}
     for _, e in ipairs(a.active) do
@@ -986,7 +986,6 @@ function V.banner(a)
         return
     end
     local info, age = Machines.info[scene.machine], a.time - scene.time
-    label(16, info.name, 64, 666, amber, 300, "left")
     local hint = info.hint
     if scene == a.chart.plan.last and not a.broken then
         local n, need = Power.cracks(a)
@@ -1004,11 +1003,10 @@ function V.banner(a)
             break
         end
     end
-    label(14, hint, 64, 690, { 0.63, 0.69, 0.83 }, 420, "left")
     -- Say out loud what the Director noticed about the player.
     local note = a.notice
     if note and a.time - note.time < 1.8 then
-        label(14, note.text, 880, 676, { amber[1], amber[2], amber[3], math.min(1, (note.time + 1.8 - a.time) * 2) }, 360, "right")
+        label(14, note.text, 850, 676, { amber[1], amber[2], amber[3], math.min(1, (note.time + 1.8 - a.time) * 2) }, 360, "right")
     end
     if age < 2.2 and not signing then
         local alpha = math.min(1, age * 4, (2.2 - age) * 2)

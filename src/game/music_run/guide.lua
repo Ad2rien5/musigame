@@ -9,6 +9,8 @@ function Guide.open(s)
     end
     local c = Runtime.prepare({
         basic = true,
+        lesson = true,
+        beats = { 2, 4, 6, 8, 10, 12, 13 },
         features = f,
         duration = 16,
         fps = 25,

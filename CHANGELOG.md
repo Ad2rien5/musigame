@@ -1,5 +1,11 @@
 # Changes
 
+## 14.0 · Rhythm Hunters
+
+- Start a recommended highlight automatically after a three-second countdown.
+- Add six pursuit patterns, beat-aligned launches and a neon concert arena.
+- Train the director across multiple starts with delayed bot reactions and projectile features.
+
 ## 13.0 · Trained director
 
 - Added a local six-policy simulation pipeline, song-disjoint evaluation and a portable risk tree.

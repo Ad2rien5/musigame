@@ -47,22 +47,21 @@ local function rows(s)
     elseif s.state=="won" or s.state=="lost" then
         return {{"retry","Retry","R"},{"back","Main menu","ESC"}}
     end
-    return {{"run","Play","ENTER"},{"guide","Learn to dodge","T"},{"library","Song library","B"},{"popular","My music","H"},
-        {"choose","Open local audio","O"},{"demo","Next track","D"},{"lab","Music & AI Lab","P"},
-        {"settings","Settings","S"},{"credits","Credits","C"}}
+    return {{"run","Play","ENTER"},{"popular","My music","H"},{"library","Demo tracks","B"},
+        {"guide","Tutorial","T"},{"settings","Settings","S"},{"lab","AI Lab","P"}}
 end
 
 local function layout(s)
     if s.state=="paused" then return 445,315,390 end
     if s.state=="won" or s.state=="lost" then return 445,470,390 end
     if s.state=="settings" then return 88,165,402 end
-    return 88,174,430
+    return 88,212,430
 end
 
 function Menu.hit(s,mx,my)
     local x,y,w=layout(s)
     for i,b in ipairs(rows(s)) do
-        local top=y+(i-1)*((s.state=="settings" or s.state=="menu") and 52 or 58)
+        local top=y+(i-1)*((s.state=="settings" or s.state=="menu") and (s.state=="menu" and 62 or 52) or 58)
         if mx>=x and mx<=x+w and my>=top and my<=top+48 then return b[1] end
     end
     if s.state=="menu" and mx>=780 and mx<=1020 and my>=345 and my<=390 then return "preview" end
@@ -73,7 +72,7 @@ end
 
 local function buttons(s)
     local x,y,w=layout(s)
-    for i,b in ipairs(rows(s)) do button(b,x,y+(i-1)*((s.state=="settings" or s.state=="menu") and 52 or 58),w,48,i==1) end
+    for i,b in ipairs(rows(s)) do button(b,x,y+(i-1)*((s.state=="settings" or s.state=="menu") and (s.state=="menu" and 62 or 52) or 58),w,48,i==1) end
 end
 
 function Menu.draw(s)
@@ -95,17 +94,17 @@ function Menu.draw(s)
         g.line(900+r*math.cos(a),279+r*math.sin(a),900+(r+energy*28)*math.cos(a),279+(r+energy*28)*math.sin(a))
         g.circle("fill",900+r*math.cos(a),279+r*math.sin(a),2.6)
     end
-    label(14,"N E O N    /    C O N C E R T",90,70,mint)
+    label(14,"R H Y T H M    /    H U N T E R S",90,70,mint)
     label(74,s.state=="menu" and "Musigame" or "Settings",84,94)
 
     buttons(s)
-    label(14,"T R A C K   L E N G T H",755,222,dim,290)
-    label(52,Menu.clock(track.duration),755,245,mint,290)
+    label(14,"R U N   T I M E",755,222,dim,290)
+    label(52,Menu.clock(math.min(60,track.duration)),755,245,mint,290)
     label(16,"5 LEVELS   /   5 LIVES",755,318,white,290)
     g.setColor(0.33,0.96,0.85,0.15+power*0.4)
     g.circle("line",900,279,107+power*14)
     if s.state=="menu" then
-        label(16,"Drop audio to import",90,647,mint)
+        label(16,"O    /    Open audio",90,647,mint)
         label(16,"Q    /    Quit",390,647,violet)
         label(14,s.preview and "M    /    Stop preview" or "M    /    Preview",780,350,mint,240)
         local pos=s.preview and s.track.source:tell("seconds")/track.duration or 0
@@ -122,7 +121,7 @@ function Menu.draw(s)
     label(24,title,630,521,white,540)
     label(14,(track.tempo and track.tempo.." BPM" or track.events.bpm and track.events.bpm.." BPM" or "Free tempo").."     /     Adaptive Rhythm",640,556,dim,520)
     if s.state=="menu" then
-        label(16,"Quick Run    /    Full Song",690,585,violet,420)
+        label(16,"D    /    Next track",690,585,violet,420)
 
     end
     label(14,"WASD    /    Move       ·       Graze shots for bonus points",640,621,dim,520)
@@ -153,7 +152,7 @@ end
 function Menu.library(s)
     g.setColor(bg)
     g.rectangle("fill",0,0,1280,720)
-    label(36,s.popular and "My music" or "Song library",66,26)
+    label(36,s.popular and "My music" or "Demo tracks",66,26)
     if #s.catalog==0 then
         label(24,"O   Open local music     /     Drop audio here     /     Esc   Back",0,330,mint,1280)
         return
@@ -172,7 +171,7 @@ function Menu.library(s)
         label(19,(s.favorites[entry.id] and "* " or "")..entry.name,x+20,y+13,white)
         if entry.localFile then
             label(16,entry.artist.."   /   "..entry.genre,x+20,y+48,dim)
-            label(14,entry.status.."   /   Enter to load",x+20,y+80,color)
+            label(14,entry.status.."   /   Enter to play",x+20,y+80,color)
         else
         label(14,Menu.clock(entry.duration),x+430,y+16,color,112,"right")
         label(14,entry.genre.."   /   "..entry.tempo.." BPM   /   "..entry.level,x+20,y+44,dim)
@@ -185,7 +184,7 @@ function Menu.library(s)
         end
         end
     end
-    label(16,s.popular and "Arrows   Browse      /      Enter   Link or load      /      O   Add file      /      Esc   Back" or "Arrows   Browse      /      M   Preview      /      Enter or click selected card   Choose      /      Esc   Back",0,656,dim,1280)
+    label(16,s.popular and "Arrows   Browse      /      Enter   Play      /      O   Add file      /      Esc   Back" or "Arrows   Browse      /      M   Preview      /      Enter or click   Play      /      Esc   Back",0,656,dim,1280)
 end
 
 function Menu.overlay(s)

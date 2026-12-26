@@ -2,21 +2,18 @@ local Runtime = require("music_run.runtime")
 local json = require("vendor.json")
 local Run = {}
 local Score = require("music_run.score")
-local Memory = require("music_run.memory")
+local FX = require("audio.fx")
+local begin
 local job
 
 local function stop(s)
     s.track.source:stop()
-    s.run.preview = false
 end
 local function ready(s, c)
     local r = s.run
     r.chart = Runtime.prepare(c)
     r.start = math.min(math.max(0, c.selectedStart), math.max(0, s.track.duration - 60))
-    if r.full then
-        r.quick, r.start = r.start, 0
-    end
-    r.mode = "ready"
+    begin(s)
 end
 
 local function valid(c)
@@ -37,6 +34,18 @@ local function valid(c)
             if type(v) ~= "number" or v < 0 or v > 1 then
                 return false
             end
+        end
+    end
+    for _, field in ipairs({ "beats", "downbeats" }) do
+        if c[field] ~= nil and type(c[field]) ~= "table" then
+            return false
+        end
+        local prev = -1
+        for _, v in ipairs(c[field] or {}) do
+            if type(v) ~= "number" or v < 0 or v <= prev or v > c.duration + 0.04 then
+                return false
+            end
+            prev = v
         end
     end
     local last = 0
@@ -75,9 +84,9 @@ local function accept(s, bytes, spectral)
     ready(s, c)
 end
 
-function Run.open(s, full)
+function Run.open(s)
     local id = s.track.audioId
-    s.run = { mode = "loading", progress = 0, full = full }
+    s.run = { mode = "loading", progress = 0 }
     s.state = "run"
     stop(s)
     local cache = "mr-" .. id .. "-htdemucs-1.json"
@@ -131,21 +140,19 @@ function Run.open(s, full)
     end
 end
 
-local function begin(s, retry)
+begin = function(s)
     local r = s.run
     stop(s)
-    local memory = retry and r.arena.memory
-    local start = retry and Memory.retry(memory, r.arena.time) or r.start
-    if not retry then
-        r.model = s.director ~= false and require("music_run.risk").load() or nil
-    end
-    r.arena = Runtime.new(r.chart, start, s.track.duration, r.full, memory, r.model)
+    local start = r.start
+    r.model = s.director ~= false and require("music_run.risk").load() or nil
+    r.arena = Runtime.new(r.chart, start, s.track.duration, false, nil, r.model)
     r.arena.noAI = s.director == false
     r.arena.noAssist = s.adaptive == false
     r.key = Score.key(s.track, r)
     r.best = s.records[r.key] or 0
     r.unsaved = nil
-    r.mode, r.count, r.hit = "count", 2, nil
+    r.mode, r.count, r.hit = "count", 3, nil
+    r.tick = nil
     s.track.source:setVolume(s.volume / 100)
     s.track.source:seek(start)
 end
@@ -156,16 +163,7 @@ function Run.pause(s)
         r.mode = "paused"
     elseif r.mode == "count" then
         r.mode = "pausedCount"
-    elseif r.preview then
-        stop(s)
     end
-end
-function Run.seek(s, at)
-    if s.run.full then
-        return
-    end
-    stop(s)
-    s.run.start = math.max(0, math.min(s.track.duration - 60, at))
 end
 
 function Run.key(s, key)
@@ -178,10 +176,6 @@ function Run.key(s, key)
     if key == "escape" then
         if r.mode == "play" or r.mode == "count" then
             Run.pause(s)
-        elseif r.arena then
-            stop(s)
-            r.arena = nil
-            r.mode = "ready"
         else
             stop(s)
             s.run = nil
@@ -189,52 +183,25 @@ function Run.key(s, key)
         end
     elseif key == "f1" or key == "f2" or key == "f3" then
         r[key] = not r[key]
-    elseif key == "b" and r.mode == "ready" and r.chart.basic then
-        stop(s)
-        Run.open(s, r.full)
-    elseif key == "b" and not r.arena then
-        stop(s)
-        ready(s, Runtime.basic(s.track))
     elseif key == "r" and r.chart then
         begin(s)
-    elseif r.full and r.mode == "lost" and key == "return" then
-        begin(s, true)
     elseif r.mode == "paused" and key == "return" then
         source:play()
         r.mode = "play"
     elseif r.mode == "pausedCount" and key == "return" then
         r.mode = "count"
-    elseif r.mode == "ready" then
-        if key == "return" then
-            begin(s)
-        elseif key == "tab" then
-            stop(s)
-            r.full = not r.full
-            if r.full then
-                r.quick = r.start
-                r.start = 0
-            else
-                r.start = r.quick
-            end
-        elseif key == "left" or key == "right" then
-            local step = love.keyboard.isDown("lshift", "rshift") and 5 or 1
-            Run.seek(s, r.start + (key == "left" and -step or step))
-        elseif key == "home" then
-            Run.seek(s, r.chart.selectedStart)
-        elseif key == "m" then
-            if r.preview then
-                stop(s)
-            else
-                source:setVolume(s.volume / 100)
-                source:seek(r.start)
-                source:play()
-                r.preview = true
-            end
-        end
     end
 end
 function Run.update(s, dt)
     local r, source = s.run, s.track.source
+    -- Keep separation in the worker. Never change charts under a live run.
+    if r.mode == "loading" or r.mode == "busy" then
+        r.wait = (r.wait or 0) + dt
+        if r.wait >= 1.5 then
+            ready(s, Runtime.basic(s.track))
+            return
+        end
+    end
     if r.mode == "loading" then
         local v = job.channel:pop()
         if type(v) == "number" then
@@ -251,8 +218,16 @@ function Run.update(s, dt)
             r.mode = "error"
         end
     elseif r.mode == "busy" and (not job or not job.thread:isRunning()) then
-        Run.open(s, r.full)
+        Run.open(s)
+    elseif r.mode == "error" then
+        ready(s, Runtime.basic(s.track))
     elseif r.mode == "count" then
+        local beat = math.max(0.32, math.min(0.75, 60 / math.max(1, r.chart.bpm or 120)))
+        local tick = math.floor(r.count / beat)
+        if tick ~= r.tick then
+            FX.play(s, "pulse")
+            r.tick = tick
+        end
         r.count = r.count - dt
         if r.count <= 0 then
             source:play()
@@ -286,20 +261,18 @@ function Run.update(s, dt)
         Runtime.update(a, t, x, y)
         if a.hp < hp then
             r.hit = t
+            FX.play(s, "hit")
         end
         if a.hp <= 0 or a.time >= a.finish then
             stop(s)
             r.mode = a.hp <= 0 and "lost" or "won"
+            FX.play(s, r.mode)
             if r.mode == "won" and a.score.points > r.best then
                 r.best = a.score.points
                 s.records[r.key] = r.best
                 r.unsaved = not love.filesystem.write("scores.json", json.encode(s.records))
             end
         end
-    elseif
-        r.preview and (not source:isPlaying() or (not r.full and source:tell("seconds") >= r.start + 60))
-    then
-        stop(s)
     end
 end
 return Run

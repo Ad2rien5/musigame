@@ -2,7 +2,7 @@ local Risk = require("music_run.risk")
 local D = {
     caps = { 12, 20, 30, 42, 56 },
     speed = { 0.85, 1, 1.1, 1.2, 1.3 },
-    names = { "Warm Up", "Groove", "Pressure", "Overdrive", "Finale" },
+    names = { "Awakening", "Pursuit", "Pressure", "Chaos", "Finale" },
 }
 
 -- A rising phrase with a clear drum entrance can outrank a nearer quiet cut.
@@ -129,6 +129,23 @@ function D.choose(a, item, level, intensity, value)
                 + ((d.style == "circle" or d.style:find("drift") or d.style == "camping") and 1.1 or 0),
         }
     end
+    if a.chart.beats or a.chart.features.onset then
+        local function candidate(name, weight)
+            choices[#choices + 1] = { name, weight + (d.last == name and -0.4 or 0.24) }
+        end
+        candidate("hunter", feature("kick") + 0.35 + (d.style == "camping" and 0.6 or 0))
+        if level >= 2 then
+            candidate("echo", feature("vocals") + 0.24)
+            candidate("sentinel", feature("onset") + 0.32)
+        end
+        if level >= 3 then
+            candidate("intercept", feature("snare") + (d.style:find("drift") and 0.85 or 0.38))
+        end
+        if level >= 4 then
+            candidate("swarm", feature("hat") + 0.48)
+            candidate("orbit", feature("bass") + 0.28)
+        end
+    end
     local best, score
     for _, pair in ipairs(choices) do
         local n = pair[2] - (pair[1] == d.last and 0.55 or 0)
@@ -137,9 +154,15 @@ function D.choose(a, item, level, intensity, value)
             local target = d.recovery and 0.04 or d.style == "camping" and 0.85 or a.model.targets[level]
             n = n - 1.2 * math.abs(target - risk)
         end
+        if a.usage then
+            n = n - 0.32 * (a.usage[pair[1]] or 0)
+        end
         if not score or n > score then
             best, score = pair[1], n
         end
+    end
+    if a.chart.lesson then
+        best = level < 4 and "hunter" or "intercept"
     end
     local strong = level >= 3 and intensity > 0.7 and not d.recovery and t >= (a.nextPair or 0)
     local bullets = a.lastFamily == "obstacle"
@@ -173,6 +196,9 @@ function D.choose(a, item, level, intensity, value)
                 item.slot.pattern.kind, item.slot.pattern.bullets = kind, false
             end
         end
+    end
+    if item.slot and item.slot.actor then
+        best = item.slot.actor
     end
     return kind, best, bullets, strong
 end

@@ -1,6 +1,6 @@
-# Musigame 13.0 · Adaptive Rhythm Survival
+# Musigame 14.0 · Rhythm Hunters
 
-**Musigame** opens with Orbit Shift and a bundled stem map. Press Enter twice to play a movement-only highlight. Use Tab before starting for the full song with checkpoints. Listen for returning phrases to anticipate familiar routes. See [Music Run controls and macOS setup](docs/MUSIC_RUN.md).
+Press **Enter** to play Orbit Shift or **H** to choose a local track. The game selects up to 60 seconds and counts down automatically. Move as the violet scouts follow you, watch for the amber lock and dodge pink attacks. See [controls and macOS setup](docs/MUSIC_RUN.md).
 
 Five levels mix moving passages with bursts of projectiles. Read the amber warnings, move out of marked targets and skim pink shots to build a combo. The Director learns where you stay and how you escape.
 
@@ -11,8 +11,7 @@ Run with LÖVE 11.5 from the repository root using `love src/game`. On macOS use
 | Input | Action |
 | --- | --- |
 | Enter or N | Play the selected track |
-| Tab in selection | Switch between Quick Run and Full Song |
-| 0 / 1 / 2 / 3 | Restore automatic passage / director / rhythm / layers |
+| 1 / 2 / 3 | Director / rhythm / layers |
 | T | Rehearse openings and shots in a 16-second movement tutorial |
 | WASD or arrows | Move |
 | B / H / O | Library / My music / open local MP3, WAV or OGG |
@@ -22,7 +21,7 @@ Run with LÖVE 11.5 from the repository root using `love src/game`. On macOS use
 | Esc / Ctrl+Enter | Pause or back / toggle fullscreen |
 | P / C / Q in menu | AI Lab / credits / quit |
 
-H lists playable local files. Use O to add audio. Press 1 during play to inspect attack decisions and the estimated bot hit probability. See [training and local imports](docs/MUSIC_RUN.md#local-training). Drag audio onto the menu to analyze it. Use [the batch lab](docs/MUSIC_RUN.md#batch-lab) to benchmark a local collection. Local paths, scores and caches live in the LÖVE save directory. Imports are limited to 64 MiB, 10 minutes and 60 million decoded channel samples. The 14 bundled recordings use the same analyzer as imports. [Recording credits](src/game/CREDITS.md).
+H lists playable local files. Use O to add audio. Press 1 during play to inspect attack decisions and the estimated bot hit probability. See [training and local imports](docs/MUSIC_RUN.md#local-training). Drag audio onto the menu to analyze it. Use [the batch lab](docs/MUSIC_RUN.md#local-training) to benchmark a local collection. Local paths, scores and caches live in the LÖVE save directory. Imports are limited to 64 MiB, 10 minutes and 60 million decoded channel samples. The 14 bundled recordings use the same analyzer as imports. [Recording credits](src/game/CREDITS.md).
 
 ## Development
 

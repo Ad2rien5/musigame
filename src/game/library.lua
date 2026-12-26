@@ -33,7 +33,7 @@ function Library.refresh(s,step)
     end
     local seen={}
     local function add(id,name,artist,genre,path,digest)
-        if type(path)~="string" or seen[path] then return end
+        if not s.popular or type(path)~="string" or seen[path] then return end
         local f=io.open(path,"rb")
         if not f then return end
         f:close()

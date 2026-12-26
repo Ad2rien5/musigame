@@ -131,8 +131,9 @@ local function poll()
             Profile.save(s)
         end
         s.job,s.state=nil,"menu"
-        s.message=not job.demo and "Audio ready. Enter to select a passage." or nil
+        s.message=nil
         Profile.refresh(s)
+        if not job.initial and not s.legacyTest then Run.open(s) end
     end
 end
 function love.threaderror(_,err)
@@ -322,20 +323,11 @@ end
 
 function love.mousepressed(x,y,button)
     if button~=1 then return end
-    if s.state=='run' and s.run.mode=='ready' then
-        local u,v=Screen.point(x,y)
-        if u>=200 and u<=1172 and v>=197 and v<=489 then Run.seek(s,math.floor((u-200)/972*s.track.duration-30+.5)) end
-        return
-    end
     if s.state=="library" then
         local index=Menu.cardAt(Screen.point(x,y))
         if index then index=index+math.floor((s.cursor-1)/8)*8 end
         if index and not s.catalog[index] then return end
-        if index==s.cursor then action("select")
-        elseif index then
-            s.cursor=index
-            attempt(function() preview(s.catalog[index]) end)
-        end
+        if index then s.cursor=index;action("select") end
 
     elseif s.state=="menu" or s.state=="settings" or s.state=="paused" or s.state=="won" or s.state=="lost" then
         action(Menu.hit(s,Screen.point(x,y)))

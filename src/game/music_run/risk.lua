@@ -1,6 +1,22 @@
 -- Only observations known before the warning can enter the predictor.
 local R = {}
-local names = { "fan", "pulse", "cross", "predict", "gate", "ring", "flow", "beam", "tiles" }
+local names = {
+    "fan",
+    "pulse",
+    "cross",
+    "predict",
+    "gate",
+    "ring",
+    "flow",
+    "beam",
+    "tiles",
+    "hunter",
+    "orbit",
+    "intercept",
+    "echo",
+    "swarm",
+    "sentinel",
+}
 function R.vector(a, t, kind, level, value)
     local d = a.director
     local x = {
@@ -20,6 +36,39 @@ function R.vector(a, t, kind, level, value)
     for _, name in ipairs(names) do
         x[#x + 1] = kind == name and 1 or 0
     end
+    local nearest, closing, open = 1, 0, 8
+    for _, e in ipairs(a.active) do
+        if e.shots then
+            local shape = require("music_run.runtime").shape(a.chart, e, math.max(a.time, e.time))
+            for _, b in ipairs(shape.shots) do
+                local dx, dy =
+                    a.player.x - b.x - b.dx * shape.distance, a.player.y - b.y - b.dy * shape.distance
+                local dist = math.sqrt(dx * dx + dy * dy)
+                if dist < nearest * 1280 then
+                    nearest = dist / 1280
+                    closing = (dx * (b.dx * 505 - d.vx) + dy * (b.dy * 505 - d.vy)) / math.max(1, dist) / 1000
+                end
+            end
+        end
+    end
+    local sim = require("music_run.runtime")
+    for j = 1, 8 do
+        local u, v = a.player.x + 80 * math.cos(j * math.pi / 4), a.player.y + 80 * math.sin(j * math.pi / 4)
+        local blocked = u < 72 or u > 1208 or v < 80 or v > 640
+        for _, e in ipairs(a.active) do
+            if
+                a.time + 0.2 >= e.time
+                and a.time + 0.2 < e.stop
+                and sim.danger(e.kind, sim.shape(a.chart, e, a.time + 0.2), u, v, 15)
+            then
+                blocked = true
+            end
+        end
+        if blocked then
+            open = open - 1
+        end
+    end
+    x[28], x[29], x[30], x[31] = nearest, closing, open / 8, value(a.chart, "pulse", t)
     return x
 end
 function R.predict(model, x)
@@ -40,7 +89,7 @@ function R.decode(bytes)
     if
         not ok
         or type(m) ~= "table"
-        or m.version ~= 1
+        or m.version ~= 2
         or type(m.nodes) ~= "table"
         or type(m.targets) ~= "table"
     then
@@ -66,7 +115,7 @@ function R.decode(bytes)
         return type(n[1]) == "number"
             and n[1] % 1 == 0
             and n[1] >= 1
-            and n[1] <= 21
+            and n[1] <= 31
             and valid(n[3], depth + 1)
             and valid(n[4], depth + 1)
     end
@@ -75,7 +124,7 @@ function R.decode(bytes)
     end
 end
 function R.load()
-    return R.decode(love.filesystem.read("risk13.json"))
-        or R.decode(love.filesystem.read("assets/risk13.json"))
+    return R.decode(love.filesystem.read("risk14.json"))
+        or R.decode(love.filesystem.read("assets/risk14.json"))
 end
 return R

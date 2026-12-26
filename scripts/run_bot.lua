@@ -5,6 +5,11 @@ return function(chart, bot, options)
         game.trace = {}
     end
     local hits = 0
+    local delay = options and options.delay
+    local step = 0
+    if delay then
+        game.player.x, game.player.y = options.x, options.y
+    end
     while game.time < game.finish and game.hp > 0 do
         local dx, dy = 0, 0
         if bot == "corner" then
@@ -16,13 +21,13 @@ return function(chart, bot, options)
         elseif bot and bot ~= "still" then
             local p = game.player
             local best = -math.huge
-            local horizon = bot == "aggressive" and 13 or 36
+            local horizon = delay and (bot == "aggressive" and 11 or 22) or bot == "aggressive" and 13 or 36
             local frames = {}
             for j = 1, horizon do
                 local frame = {}
                 local t = game.time + j * 0.025
                 for _, e in ipairs(game.active) do
-                    if t >= e.time and t < e.stop then
+                    if t >= e.time and t < e.stop and (not delay or game.time >= e.time - 0.95 + delay) then
                         frame[#frame + 1] = { kind = e.kind, h = M.shape(chart, e, t) }
                     end
                 end
@@ -44,7 +49,12 @@ return function(chart, bot, options)
                     score = score - (math.abs(u - 640) + math.abs(v - 360)) * 0.0001
                     for _, e in ipairs(game.active) do
                         local t = game.time + dt
-                        if bot == "guided" and (e.kind == "gate" or e.kind == "flow") and t <= e.stop then
+                        if
+                            bot == "guided"
+                            and (not delay or game.time >= e.time - 0.95 + delay)
+                            and (e.kind == "gate" or e.kind == "flow")
+                            and t <= e.stop
+                        then
                             local cue = M.shape(chart, e, math.max(e.time, t))
                             -- Follow the visible opening instead of waiting for an imminent hit.
                             score = score - math.abs(v - cue.y) * 0.002 / j
@@ -64,7 +74,12 @@ return function(chart, bot, options)
                 end
             end
         end
-        M.update(game, game.time + 0.1, dx, dy)
+        -- Repeatable mistakes keep paired policy comparisons on the same inputs.
+        step = step + 1
+        if delay and bot ~= "corner" and bot ~= "still" and bot ~= "circle" and step % 19 == 0 then
+            dx, dy = -dy, dx
+        end
+        M.update(game, game.time + (delay or 0.1), dx, dy)
         hits = 5 - game.hp
     end
     return hits, game

@@ -10,8 +10,14 @@ local dim = { 0.63, 0.69, 0.83 }
 local colors = { pink, violet, mint, gold }
 local layers = { "drums", "bass", "vocals", "other" }
 local D = require("music_run.director")
-local Score = require("music_run.score")
+local Stage = require("music_run.stage")
 local tips = {
+    hunter = "Sidestep the charge",
+    echo = "Leave your trail",
+    intercept = "Break your heading",
+    orbit = "Escape the spiral",
+    swarm = "Slip past the flock",
+    sentinel = "Read the fan",
     fan = "Slip between rays",
     pulse = "Find a lane",
     cross = "Watch both edges",
@@ -27,89 +33,20 @@ local function card(x, y, w, h)
     g.setColor(0.075, 0.085, 0.16)
     g.rectangle("fill", x, y, w, h, 10)
 end
-local function selection(s, r)
-    local c = r.chart
-    label(16, "M U S I G A M E     /     01    SELECT A PASSAGE", 75, 47, mint)
-    local _, lines = g.getFont():getWrap(s.track.name, 460)
-    label(36, lines[1], 75, 82)
-    if not c then
-        local info = {
-            loading = "Separating audio   /   " .. r.progress .. "%",
-            busy = "Finishing previous recording",
-            error = "Stem analysis unavailable. Run scripts/setup-music-run.sh on macOS.",
-        }
-        label(24, info[r.mode], 0, 299, nil, 1280)
-        card(260, 363, 760, 8)
-        g.setColor(mint)
-        g.rectangle("fill", 260, 363, 7.6 * r.progress, 8, 4)
-        label(16, "B   Use basic frequency analysis       /       Esc   Menu", 0, 418, dim, 1280)
-        if r.mode == "loading" then
-            label(
-                14,
-                "First analysis can take several minutes. You can play while it finishes locally.",
-                0,
-                463,
-                violet,
-                1280
-            )
-        end
-        return
-    end
-    local duration = s.track.duration
-    local right = r.full and duration or math.min(duration, r.start + 60)
-    card(765, 46, 440, 64)
-    label(19, r.full and "FULL SONG" or "QUICK RUN", 780, 66, mint, 170)
-    label(16, r.full and "Tab    /    Quick Run" or "Tab    /    Full Song", 955, 69, dim, 225)
-    label(16, c.basic and "BASIC    /    FREQUENCY ESTIMATES" or "DEMUCS    /    FOUR STEMS", 77, 143, violet)
-    label(19, menu.clock(r.start) .. "   —   " .. menu.clock(right), 790, 140, mint, 411, "right")
-    label(16, "BEST   " .. (s.records[Score.key(s.track, r)] or 0), 490, 143, gold, 300)
-    card(72, 185, 1136, 316)
-    for i, k in ipairs(layers) do
-        local y = 163 + i * 72
-        label(14, c.basic and ({ "LOW", "BASS", "—", "MID" })[i] or k:upper(), 98, y - 8, colors[i])
-        for j = 0, 323 do
-            local t = duration * j / 324
-            local h = 1 + sim.value(c, k, t) * 25
-            local col = colors[i]
-            g.setColor(col[1], col[2], col[3], t >= r.start and t <= right and 0.96 or 0.26)
-            g.rectangle("fill", 200 + 3 * j, y - h, 2, h * 2)
-        end
-    end
-    g.setColor(mint)
-    g.rectangle("line", 200 + 972 * r.start / duration, 197, 972 * (right - r.start) / duration, 292, 5)
-    if r.preview then
-        local x = 200 + 972 * s.track.source:tell("seconds") / duration
-        g.setColor(1, 1, 1)
-        g.line(x, 197, x, 489)
-    end
-    label(
-        16,
-        r.full and "Five hits    /    Retry from checkpoint        M   Preview        Esc   Menu"
-            or "Click timeline    /    Arrows ±1s    /    Shift ±5s    /    0   Auto    /    M   Preview    /    Esc   Menu",
-        0,
-        521,
-        dim,
-        1280
-    )
+local function selection(_, r)
+    label(36, "Preparing your run", 0, 257, mint, 1280)
     label(
         19,
-        "Move with WASD or arrows. Amber warns you. Pink hurts. Follow the mint opening.",
+        r.mode == "busy" and "Waiting for analysis" or "Separating audio   /   " .. r.progress .. "%",
         0,
-        578,
-        nil,
-        1280
-    )
-    label(24, "ENTER    /    START RUN", 0, 625, mint, 1280)
-    label(
-        14,
-        c.version == "spectral-1" and "B    /    Check for finished stem analysis"
-            or c.basic and "B    /    Return to stem analysis"
-            or "B    /    Compare basic analysis",
-        0,
-        673,
+        317,
         dim,
         1280
     )
+    card(260, 363, 760, 8)
+    g.setColor(mint)
+    g.rectangle("fill", 260, 363, 7.6 * r.progress, 8)
+    label(16, "Starting shortly with available analysis        Esc   Menu", 0, 420, dim, 1280)
 end
 
 local function hazard(a, e)
@@ -126,10 +63,33 @@ local function hazard(a, e)
         g.rectangle("line", x, y, w, height)
     end
     g.setLineWidth(2)
+    if pre and e.emitter then
+        local u = e.emitter
+        local radius = 10 + 12 * math.min(1, (e.time - a.time) / 0.95)
+        tint(0.6)
+        g.circle("line", u.x, u.y, radius)
+        Stage.enemy("sentinel", u.x, u.y, 1, 0, c)
+    end
     if e.shots then
+        if pre and e.actor then
+            local prev = h
+            for i = 1, 30 do
+                local nextFrame = sim.shape(a.chart, e, e.time + e.life * i / 30)
+                tint(0.48)
+                for k, pt in ipairs(nextFrame.shots) do
+                    local last = prev.shots[k]
+                    if i % 2 == 1 then
+                        g.line(last.x, last.y, pt.x, pt.y)
+                    end
+                end
+                prev = nextFrame
+            end
+        end
         for _, b in ipairs(e.shots) do
             local x, y = b.x + b.dx * h.distance, b.y + b.dy * h.distance
-            if pre then
+            if e.actor then
+                Stage.enemy(e.kind, x, y, b.dx, b.dy, c)
+            elseif pre then
                 tint(0.24)
                 g.line(x, y, x + b.dx * 1350, y + b.dy * 1350)
                 tint(0.95)
@@ -230,32 +190,24 @@ return function(s)
     end
     local a = r.arena
     local t, p = a.time, a.player
-    local bass = sim.value(r.chart, "bass", t)
-    local kick = sim.value(r.chart, "kick", t)
-    local snare = sim.value(r.chart, "snare", t)
-    card(62, 70, 1156, 580)
-    g.setColor(0.14, 0.20, 0.32, 0.5 + 0.28 * bass)
-    for i = 0, 16 do
-        g.line(64 + i * 72, 72, 64 + i * 72, 648)
-    end
-    for i = 0, 8 do
-        g.line(64, 72 + i * 72, 1216, 72 + i * 72)
-    end
-    if s.effects then
-        g.setColor(0.36, 0.86, 1, 0.18 + 0.65 * kick)
-        g.setLineWidth(1 + 4 * kick)
-        g.rectangle("line", 62, 70, 1156, 580, 9)
-        g.setLineWidth(1)
-        g.setColor(0.7, 0.47, 1, 0.2 + 0.65 * snare)
-        for i = 0, 15 do
-            local y = 90 + 36 * i
-            local h = 3 + 14 * snare
-            g.rectangle("fill", 49 - h, y, h, 3)
-            g.rectangle("fill", 1231, y, h, 3)
-        end
-    end
+    -- Expand the playfield without scaling HUD typography or collision units.
+    g.push("all")
+    local zoom = 1.052
+    g.translate(640, 360)
+    g.scale(zoom)
+    g.translate(-640, -360)
+    Stage.background(a, s.effects)
     local sx, sy, sc = require("front.screen").transform()
-    g.intersectScissor(sx + 64 * sc, sy + 72 * sc, 1152 * sc, 576 * sc)
+    g.intersectScissor(
+        sx + (640 - 576 * zoom) * sc,
+        sy + (360 - 288 * zoom) * sc,
+        1152 * zoom * sc,
+        576 * zoom * sc
+    )
+    if a.scout and a.scout.item == a.memory.events[a.index] then
+        local u = a.scout
+        Stage.enemy("hunter", u.x, u.y, p.x - u.x, p.y - u.y, violet)
+    end
     for _, e in ipairs(a.active) do
         hazard(a, e)
     end
@@ -268,13 +220,14 @@ return function(s)
         g.setLineWidth(1)
         label(16, "-1", p.x - 24, p.y - 36 - u * 32, pink, 48)
     end
-    g.setColor(0.25, 1, 0.82, 0.22)
-    g.circle("fill", p.x, p.y, 16 + 4 * bass)
-    g.setColor(mint)
-    g.circle("line", p.x, p.y, 12)
-    g.setColor(1, 1, 1, t < a.immune and 0.6 + 0.35 * math.cos(t * 30) or 1)
-    g.circle("fill", p.x, p.y, 7)
-    g.setScissor(sx, sy, 1280 * sc, 720 * sc)
+    Stage.ship(a, s.effects)
+    if a.spark and t - a.spark < 0.38 then
+        label(14, "GRAZE", p.x - 45, p.y - 38, mint, 90)
+    end
+    g.pop()
+    g.setColor(0.024, 0.024, 0.079, 0.94)
+    g.rectangle("fill", 0, 0, 1280, 56)
+    g.rectangle("fill", 0, 664, 1280, 56)
     for i = 1, 5 do
         g.setColor(i <= a.hp and mint or dim)
         g.rectangle(i <= a.hp and "fill" or "line", 44 + i * 26, 36, 20, 9, 3)
@@ -292,9 +245,7 @@ return function(s)
     label(16, caption, 390, 21, accent, 500)
     local score = a.score
     label(16, string.format("%07d   x%.1f", math.floor(score.points), score.mult), 212, 28, mint)
-    if a.spark and t - a.spark < 0.38 then
-        label(14, "GRAZE", p.x - 45, p.y - 38, mint, 90)
-    end
+
     if m.flash and t - m.flash < 0.85 then
         label(14, "CLEAN", 800, 23, mint, 90)
     end
@@ -302,13 +253,13 @@ return function(s)
         return 500 * (at - r.start) / (a.finish - r.start)
     end
     g.setColor(dim)
-    g.rectangle("fill", 390, 52, 500, 2)
+    g.rectangle("fill", 390, 48, 500, 2)
     g.setColor(accent)
-    g.rectangle("fill", 390, 51, progress(t), 4)
-    for i = 2, #m.checkpoints do
-        local at = m.checkpoints[i]
+    g.rectangle("fill", 390, 47, progress(t), 4)
+    for i = 2, #m.levels do
+        local at = m.levels[i]
         g.setColor(at <= t and mint or dim)
-        g.circle("fill", 390 + progress(at), 53, 4)
+        g.circle("fill", 390 + progress(at), 49, 4)
     end
     label(24, menu.clock(a.finish - t), 997, 23, mint, 217, "right")
     local e = a.active[#a.active]
@@ -323,8 +274,7 @@ return function(s)
     )
     label(
         14,
-        r.guide and "Enter   Play     R   Rehearse     Esc   Menu"
-            or "1   Director     2   Rhythm     3   Layers",
+        r.guide and "Enter   Play     R   Rehearse     Esc   Menu" or "Esc    Pause     /     R    Retry",
         740,
         674,
         dim,
@@ -374,22 +324,26 @@ return function(s)
     end
     if r.guide and r.mode == "play" then
         local hint = t < 5 and "WASD    /    Move into the mint opening"
-            or t < 9 and "Amber lines warn you. Dodge the pink shots."
+            or t < 9 and "Violet tracks you. Sidestep when it turns amber."
             or "Pass close to shots for a bonus. No extra keys."
         card(398, 83, 484, 39)
         label(16, hint, 398, 93, mint, 484)
     end
-    if r.mode ~= "play" then
+    if r.mode == "count" then
+        local bpm = math.max(1, a.chart.bpm or 120)
+        local beat = math.max(0.32, math.min(0.75, 60 / bpm))
+        local k = (r.count / beat) % 1
+        g.setColor(0.05, 0.04, 0.14, 0.95)
+        g.circle("fill", 640, 360, 76)
+        g.setColor(0.25, 1, 0.8, 0.42 + 0.5 * k)
+        g.setLineWidth(3)
+        g.circle("line", 640, 360, 77 + 9 * k)
+        label(74, tostring(math.ceil(r.count)), 520, 312, mint, 240)
+        label(16, "WASD    /    MOVE", 440, 466, mint, 400)
+    elseif r.mode ~= "play" then
         card(330, 244, 620, 232)
         local title = ({ won = "RUN COMPLETE", lost = "TRY AGAIN", interrupted = "Audio interrupted" })[r.mode]
-        label(
-            36,
-            r.mode == "count" and tostring(math.ceil(r.count)) or title or "PAUSED",
-            356,
-            270,
-            mint,
-            568
-        )
+        label(36, title or "PAUSED", 356, 270, mint, 568)
         if title then
             label(
                 19,
@@ -411,10 +365,10 @@ return function(s)
             label(
                 16,
                 string.format(
-                    "Hits   %d       Retries   %d       Clean sections   %d",
-                    m.hits,
-                    m.retries,
-                    m.clean
+                    "Time   %s       Dodged   %d       Hits   %d",
+                    menu.clock(a.time - a.from),
+                    a.dodged or 0,
+                    m.hits
                 ),
                 356,
                 358,
@@ -425,10 +379,8 @@ return function(s)
         label(
             16,
             r.guide and r.mode == "won" and "Enter   Play      R   Rehearse      Esc   Menu"
-                or r.mode == "lost" and r.full and "Enter   Checkpoint      R   Restart      Esc   Selection"
-                or r.mode == "count" and "WASD   /   Move"
-                or title and "R   Retry      Esc   Selection"
-                or "Enter   Resume      Esc   Selection",
+                or title and "R   Retry      Esc   Menu"
+                or "Enter   Resume      Esc   Menu",
             356,
             409,
             nil,

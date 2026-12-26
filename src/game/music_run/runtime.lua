@@ -1,5 +1,6 @@
 -- Simulation uses the audio clock and a 1152 x 576 field in screen coordinates.
 local M = {}
+local Hunters = require("music_run.hunters")
 local Director = require("music_run.director")
 local Shots = require("music_run.shots")
 local Score = require("music_run.score")
@@ -52,7 +53,7 @@ function M.basic(track)
         features = f,
         fps = 25,
         bpm = e.bpm or 0,
-        confidence = 0,
+        confidence = #(e.beats or {}) >= 8 and 0.25 or 0,
         gameplayEvents = events,
         selectedStart = track.preview or 0,
         beats = e.beats,
@@ -62,6 +63,7 @@ end
 
 --- Move only as fast as an unassisted player can follow.
 function M.prepare(c)
+    Hunters.prepare(c, M.value)
     c.rest = {}
     local first
     for i = 1, #c.features.energy + 1 do
@@ -86,7 +88,15 @@ function M.prepare(c)
         -- Smooth motion between accents and a brief, audible drum impulse.
         local kick = math.max(M.value(c, "kick", t), 0.65 * M.value(c, "kick", t - 0.04))
         c.motion[i] = c.motion[i - 1]
-            + (0.4 + 0.65 * M.value(c, "bass", t) + 1.55 * kick + 0.6 * M.value(c, "snare", t)) / c.fps
+            + (
+                    0.28
+                    + 0.5 * M.value(c, "bass", t)
+                    + 1.55 * kick
+                    + 0.6 * M.value(c, "snare", t)
+                    + 0.64 * c.features.pulse[i]
+                )
+                * c.features.tempo[i]
+                / c.fps
     end
     c.features.motion, c.features.route = c.motion, c.route
     return c
@@ -94,6 +104,9 @@ end
 
 -- One geometry definition for previews, the route filter and contact tests.
 function M.shape(c, e, t)
+    if e.actor then
+        return Hunters.shape(c, e, t, M.value)
+    end
     if e.shots then
         return Shots.shape(e, t, M.value(c, "motion", t))
     end
@@ -250,7 +263,9 @@ local function accept(a, item, e)
     for _ = 1, 3 do
         if safe(a, e) then
             if item.slot then
-                if e.shots then
+                if e.actor then
+                    item.slot.actor = e.kind
+                elseif e.shots then
                     item.slot.paths = item.slot.paths or e.shots
                 else
                     item.slot.geometry = item.slot.geometry or e
@@ -266,7 +281,6 @@ local function accept(a, item, e)
                 )
                 a.trace[#a.trace + 1] = { x = x, event = e }
             end
-            a.active[#a.active + 1] = e
             if a.model and not a.noAI then
                 local risk = require("music_run.risk")
                 a.risk = risk.predict(
@@ -274,12 +288,21 @@ local function accept(a, item, e)
                     risk.vector(a, e.time, e.kind, Director.level(a.memory, e.time), M.value)
                 )
             end
+            a.active[#a.active + 1] = e
             stats.kinds[e.kind] = (stats.kinds[e.kind] or 0) + 1
             a.lastFamily = e.shots and "bullet" or "obstacle"
             if e.shots then
                 a.director.last = e.kind
+                a.usage = a.usage or {}
+                a.usage[e.kind] = (a.usage[e.kind] or 0) + 1
             end
             local cue = ({
+                hunter = "kick",
+                orbit = "bass",
+                intercept = "snare",
+                echo = "vocals",
+                swarm = "hat",
+                sentinel = "accent",
                 fan = "snare",
                 pulse = "kick",
                 predict = "velocity",
@@ -335,19 +358,24 @@ local function schedule(a, item)
         bullets = not ongoing.shots
     end
     local function spawn(shoot)
-        local e = shoot and Shots.new(a, item, best, level, intensity, M.value)
+        local actor = shoot and Hunters.types[best]
+        local e = actor and Hunters.launch(a, item, best, level, M.value)
+            or shoot and Shots.new(a, item, best, level, intensity, M.value)
             or obstacle(a, item, kind, intensity, level)
+        if not actor and a.scout then
+            e.emitter = { x = a.scout.x, y = a.scout.y }
+        end
         return accept(a, item, e)
     end
     if strong and not ongoing then
         -- Keep the learned opening if combined fire would seal it.
         local first = spawn(false)
         if spawn(true) and first then
-            a.nextPair = t + 4.5
+            a.nextPair = t + 4 / M.value(a.chart, "tempo", t)
         end
     else
         if spawn(bullets) and ongoing then
-            a.nextPair = t + 4.5
+            a.nextPair = t + 4 / M.value(a.chart, "tempo", t)
         end
     end
 end
@@ -355,6 +383,10 @@ end
 function M.new(c, start, duration, full, memory, model)
     local finish = full and duration or math.min(duration, start + 60)
     memory = memory or Memory.new(c, start, finish, full)
+    if not memory.arranged then
+        Hunters.arrange(c, memory, M.value)
+        memory.arranged = true
+    end
     memory.levels = memory.levels or Director.levels(c, start, finish, model)
     memory.snapshots = memory.snapshots or {}
     local a = {
@@ -368,7 +400,8 @@ function M.new(c, start, duration, full, memory, model)
         from = start,
         finish = finish,
         memory = memory,
-        player = { x = 640, y = 360 },
+        player = { x = 640, y = 360, fx = 0, fy = -1 },
+        trail = {},
         hp = 5,
         immune = 0,
         index = 1,
@@ -395,6 +428,9 @@ function M.update(a, at, dx, dy)
         local t, p = a.time, a.player
         local step = 430 * dt / math.max(1, math.sqrt(dx * dx + dy * dy))
         p.x, p.y = limit(p.x + dx * step, 72, 1208), limit(p.y + dy * step, 80, 640)
+        if dx ~= 0 or dy ~= 0 then
+            p.fx, p.fy = dx * step / (430 * dt), dy * step / (430 * dt)
+        end
         local hp = a.hp
         a.level = Director.level(a.memory, t)
         local m = a.memory
@@ -408,6 +444,7 @@ function M.update(a, at, dx, dy)
         a.silent = c.rest[1 + math.floor(t * c.fps)]
         Director.observe(a)
         local item = a.memory.events[a.index]
+        Hunters.track(a, item, dt, M.value)
         while item and item.time <= t + 0.95 do
             schedule(a, item)
             a.index = a.index + 1
@@ -417,6 +454,9 @@ function M.update(a, at, dx, dy)
             local e = a.active[i]
             if t > e.stop then
                 if not e.held then
+                    if not e.damaged then
+                        a.dodged = (a.dodged or 0) + 1
+                    end
                     Score.complete(a.score, e)
                 end
                 table.remove(a.active, i)

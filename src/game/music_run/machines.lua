@@ -11,7 +11,7 @@ end
 
 M.info = {
     turntable = { name = "TURNTABLE", hint = "Follow the gap around the record" },
-    metronome = { name = "METRONOME", hint = "Cross to the quiet side before the tick" },
+    drumkit = { name = "DRUM KIT", hint = "Kick bursts, snare aims, hats rain" },
     equalizer = { name = "EQUALIZER", hint = "Stand on the low columns" },
 }
 -- One extra idea per scene, never two.
@@ -19,25 +19,29 @@ M.twists = {
     needle = "Needles fly fast and straight",
     split = "Big shots burst on the beat",
     turn = "Shots bend on the beat",
-    tweeter = "Step off the Tweeter's line",
+    homing = "Hunters turn to you on every beat",
+    tweeter = "Tweeters flee when you come close",
+    swarm = "The swarm gathers, then bursts",
 }
+-- Living enemies answer on beats the machine leaves free.
+M.guests = { homing = true, tweeter = true, swarm = true }
 -- Stars unlock ideas. The first number picks the machine, 1 is the headliner.
 -- New phrases walk down the list, so a level teaches before it combines.
 M.ladder = {
-    { { 1 } },
     { { 1 }, { 1, "needle" } },
-    { { 1 }, { 2 }, { 1, "split" }, { 1, "tweeter" }, { 2, "split" } },
-    { { 1 }, { 2 }, { 1, "turn" }, { 1, "tweeter" }, { 2, "turn" } },
-    { { 1 }, { 2, "turn" }, { 1, "split" }, { 3, "needle" }, { 1, "tweeter" }, { 2, "split" }, { 1, "turn" } },
+    { { 1 }, { 1, "homing" }, { 1, "needle" } },
+    { { 1 }, { 2 }, { 1, "tweeter" }, { 1, "split" }, { 2, "homing" } },
+    { { 1 }, { 2 }, { 1, "swarm" }, { 1, "turn" }, { 2, "tweeter" }, { 1, "homing" } },
+    { { 1 }, { 2, "turn" }, { 1, "swarm" }, { 3, "split" }, { 1, "homing" }, { 2, "tweeter" }, { 1, "split" } },
 }
-M.finale = { nil, "needle", "split", "turn", "split" }
+M.finale = { "needle", "homing", "split", "swarm", "swarm" }
 
 --- The balance of the mix casts the machines, so a song always keeps its own.
 -- Centre and spread come from 32 varied recordings and only level the scales.
 function M.cast(z)
     local sum = z.drums + z.bass + z.vocals + z.other + 1e-6
     local list = {
-        { "metronome", (z.drums / sum - 0.174) / 0.058 },
+        { "drumkit", (z.drums / sum - 0.174) / 0.058 },
         { "equalizer", (z.bass / sum - 0.262) / 0.073 },
         { "turntable", ((z.vocals + z.other) / sum - 0.565) / 0.102 },
     }
@@ -48,10 +52,13 @@ function M.cast(z)
 end
 M.disc = 72
 M.columns = 8
+M.drums = { kick = { 640, 150, 58 }, snare = { 390, 122, 38 }, hat = { 890, 122, 40 } }
 
 function M.origin(name)
     if name == "turntable" then
         return 640, 360
+    elseif name == "drumkit" then
+        return 640, 150
     end
     return 640, 84
 end
@@ -110,9 +117,7 @@ local function twist(c, e, v, q, spin)
             list[#list + 1] = b
             local x, y = b.x + b.dx * b.speed * d, b.y + b.dy * b.speed * d
             local fan = kind == "turn" and { spin * 0.85 }
-                -- The Metronome bursts one clean column per bar, all in unison.
-                or q.machine == "metronome" and (q.first and i % 2 == 1 and fans.split)
-                or q.machine ~= "metronome" and i % 4 == 2 and (q.star == 5 and fans.burst or fans.split)
+                or i % 4 == 2 and (q.star == 5 and fans.burst or fans.split)
             if fan and x > left and x < right and y > top and y < bottom then
                 b.out, b.kind = at, kind == "split" and "big" or "turner"
                 for _, u in ipairs(fan) do
@@ -213,51 +218,59 @@ function build.turntable(a, q, v, act)
     return { e, act.disc }
 end
 
-function build.metronome(a, q, v, act)
-    local p, star = a.player, q.star
-    -- A quick double tick lands twice on one side. Nobody can cross in 0.4 s.
-    local hold = q.wait < (star < 5 and 0.66 or 0.55) or star >= 3 and q.step % 5 == 4
-    if not act.side then
-        act.side = q.scene.index % 2 == 0 and 1 or -1
-    elseif not hold then
-        act.side = -act.side
-    end
-    local side = act.side
-    -- The pendulum reads its next side from the score.
-    q.side = side
-    -- The slammed half reaches past the middle. Crossing must fit the shorter gap
-    -- around this tick, minus the time the slab stays closed.
-    local walk = 430 * (math.min(q.wait, q.after or 1) - 0.17)
-    local reach = clamp(0.2 * walk, 14, 30 + 4 * star)
-    local slab = event(q, "slab")
-    slab.side = side
-    slab.rects = {
-        side < 0 and { left, top, 640 + reach, bottom } or { 640 - reach, top, right, bottom },
-    }
-    slab.hold = 0.17
-    slab.stop = q.time + slab.hold
-    local e = event(q, "tick")
-    e.shots = {}
-    local gap = ({ 144, 138, 130, 122, 104 })[star]
-    local split, bent = q.twist == "split", q.twist == "turn"
-    local many = split and 1 or (bent and 1 or 2) + math.floor(q.force * (bent and 2 or star >= 3 and 4 or 3))
-    local copies = math.max(1, math.min(many, math.floor((a.room or 300) / 6)))
-    local y = top + 26 + (math.floor(q.unit / 3) % 2) * gap / 2
-    while y < bottom - 10 do
-        for k = 0, copies - 1 do
-            local x = side < 0 and left + 8 + 34 * k or right - 8 - 34 * k
-            shoot(p, e, x, y, side < 0 and 0 or pi, (205 + 8 * star) * (0.9 + 0.2 * q.force))
+--- Every drum has its own shape, so the ear can tell what is coming.
+-- The kick bursts a full ring, the snare aims a fan, the hats rain a row.
+function build.drumkit(a, q, v, act)
+    local p, star, force = a.player, q.star, q.force
+    local e, drum = event(q, q.drum), M.drums[q.drum]
+    e.shots, e.drum = {}, q.drum
+    act.hits = (act.hits or 0) + 1
+    local room = a.room or 300
+    if q.drum == "hat" then
+        local n = 8 + star
+        local gap = (right - left) / n
+        for i = 0, n do
+            for k = 0, force > 0.6 and room > 60 and 1 or 0 do
+                local x = left + gap * (i + 0.5 * (act.hits % 2))
+                shoot(p, e, x, top + 4 - 30 * k, pi / 2, 165 + 10 * star)
+            end
         end
-        y = y + gap
+        twist(a.chart, e, v, q, act.hits % 2 == 0 and 1 or -1)
+        return { finish(a.chart, e, v) }
     end
-    twist(a.chart, e, v, q, q.unit % 2 == 0 and side or -side)
-    return { finish(a.chart, e, v), slab }
+    -- A player hugging one drum is answered by the drum farthest away.
+    if (p.x - drum[1]) ^ 2 + (p.y - drum[2]) ^ 2 < 200 ^ 2 then
+        drum = p.x < 640 and M.drums.hat or M.drums.snare
+    end
+    local x, y = drum[1], drum[2]
+    e.from = drum
+    if q.drum == "kick" then
+        local n = 20 + 3 * star
+        local rows = math.max(1, math.min(1 + math.floor(force * 2 + 0.3), math.floor(room / n)))
+        for row = 0, rows - 1 do
+            for j = 0, n - 1 do
+                local u = 2 * pi * (j + 0.5 * ((row + act.hits) % 2)) / n
+                shoot(p, e, x, y, u, 225 - 28 * row)
+            end
+        end
+    else
+        local half = 1 + math.floor(star / 2)
+        local aim = atan(p.y - y, p.x - x)
+        e.aim, e.half, e.step = aim, half, 0.2
+        for k = 0, 1 + math.floor(2 * force) do
+            for i = -half, half do
+                shoot(p, e, x, y, aim + e.step * i, 245 - 24 * k)
+            end
+        end
+    end
+    twist(a.chart, e, v, q, act.hits % 2 == 0 and 1 or -1)
+    return { finish(a.chart, e, v) }
 end
 
 function build.equalizer(a, q, v, act)
     local p, star, c = a.player, q.star, a.chart
     local width = (right - left) / M.columns
-    local size = (star < 5 or q.twist or q.scene.minions ~= 0) and 3 or 2
+    local size = (star < 5 or q.twist or q.scene.guest) and 3 or 2
     local last = M.columns - size
     if not act.column then
         act.dir = q.scene.index % 2 == 0 and 1 or -1

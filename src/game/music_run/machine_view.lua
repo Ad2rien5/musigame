@@ -1,7 +1,6 @@
 local g = love.graphics
 local sim = require("music_run.runtime")
 local Machines = require("music_run.machines")
-local Minions = require("music_run.minions")
 local label = require("front.menu").label
 -- Pink hurts, amber warns, mint is safe. Nothing else may use those colors.
 local V = {}
@@ -21,6 +20,12 @@ local outline = {
     end,
     big = function(grow)
         g.circle("fill", 0, 0, 13 + grow)
+    end,
+    homer = function(grow)
+        g.polygon("fill", 13 + 1.3 * grow, 0, 3, -10 - grow, -7 - grow, -8 - grow, -19 - grow, 0, -7 - grow, 8 + grow, 3, 10 + grow)
+    end,
+    boid = function(grow)
+        g.polygon("fill", 13 + 1.5 * grow, 0, -9 - grow, -9 - grow, -5 - grow, 0, -9 - grow, 9 + grow)
     end,
     turner = function(grow)
         g.polygon("fill", 11 + 1.4 * grow, 0, -7 - grow, -9 - grow, -3 - grow, 0, -7 - grow, 9 + grow)
@@ -42,6 +47,8 @@ local function load()
         g.setColor(1, 0.97, 0.97)
         if name == "needle" then
             g.polygon("fill", 14, 0, 4, -1.8, -10, 0, 4, 1.8)
+        elseif name == "homer" then
+            g.circle("fill", 3, 0, 5)
         elseif name == "big" then
             g.circle("fill", 0, 0, 6)
         else
@@ -63,9 +70,21 @@ local function shots(a, e)
         g.setLineWidth(1.5)
         tint(amber, 0.55 * soon)
         for _, b in ipairs(rays.shots) do
-            if b.from then
-                local s = 34 / math.max(1, math.sqrt(b.dx * b.dx + b.dy * b.dy))
+            if b.from and b.from > clock then
+                local s = b.kind == "homer" and 64 or 34
+                s = s / math.max(1, math.sqrt(b.dx * b.dx + b.dy * b.dy))
                 g.line(b.px, b.py, b.px + b.dx * s, b.py + b.dy * s)
+            end
+        end
+    end
+    -- Hunters drag their past path behind them.
+    for _, b in ipairs(e.homing and rays.shots or {}) do
+        for k = 1, 7 do
+            local at = clock - 0.045 * k
+            if at < b.out and at >= (b.from or -1) and rays.distance - 0.045 * k > 0 then
+                tint(pink, 0.4 - 0.05 * k)
+                local d = rays.distance - 0.045 * k
+                g.circle("fill", b.x + b.dx * d, b.y + b.dy * d, 7 - 0.7 * k)
             end
         end
     end
@@ -104,6 +123,25 @@ local function announce(a, e, nearest)
         tint(amber, 0.4 + 0.5 * u)
         g.setLineWidth(3)
         g.circle("line", 640, 360, Machines.disc + 6)
+    elseif e.kind == "kick" or e.kind == "snare" then
+        local d = e.from
+        tint(amber, alpha)
+        g.setLineWidth(3)
+        g.circle("line", d[1], d[2], d[3] + 8 + 40 * (1 - u))
+        for i = -(e.half or -1), e.half or 0 do
+            local dx, dy = math.cos(e.aim + e.step * i), math.sin(e.aim + e.step * i)
+            g.setLineWidth(i == 0 and 2 or 1)
+            tint(amber, alpha * (i == 0 and 0.8 or 0.4))
+            g.line(d[1] + dx * 70, d[2] + dy * 70, d[1] + dx * 1300, d[2] + dy * 1300)
+        end
+    elseif e.kind == "hat" then
+        tint(amber, alpha)
+        g.setLineWidth(3)
+        for _, b in ipairs(e.shots) do
+            if b.y > 70 and not b.from then
+                g.line(b.x, 76, b.x, 92 + 16 * u)
+            end
+        end
     elseif e.rects then
         -- Two overlapping outlines are unreadable. Later strikes only mark their exit.
         for _, r in ipairs(nearest and e.rects or {}) do
@@ -117,17 +155,20 @@ local function announce(a, e, nearest)
         if e.safe then
             w = 1152 / Machines.columns
             x, w = 64 + e.safe[1] * w + 6, e.safe[2] * w - 12
-        elseif e.side < 0 then
-            x = e.rects[1][3] + 6
-            w = 1210 - x
-        else
-            w = e.rects[1][1] - 78
         end
         tint(mint, (nearest and 0.13 or 0.07) * alpha)
         g.rectangle("fill", x, 72, w, 576)
         tint(mint, alpha)
         g.rectangle("fill", x, 640, w, 6, 3)
-    elseif e.support then
+    elseif e.kind == "hunter" then
+        local x, y = e.emitter.x, e.emitter.y
+        for _, b in ipairs(e.shots) do
+            tint(amber, 0.35 + 0.5 * u)
+            g.setLineWidth(2)
+            g.line(x, y, x + b.dx * (40 + 70 * u), y + b.dy * (40 + 70 * u))
+        end
+        g.circle("line", x, y, 14 + 20 * (1 - u))
+    elseif e.support and e.emitter then
         local x, y = e.emitter.x, e.emitter.y
         tint(amber, 0.35 + 0.5 * u)
         g.setLineWidth(1 + 2 * u)
@@ -197,40 +238,37 @@ function body.turntable(a, scene, size, pulse)
     g.circle("fill", 0, 0, 10)
     g.pop()
 end
-function body.metronome(a, scene, size, pulse)
-    local t = a.time
-    local before, after
-    for _, e in ipairs(a.memory.events) do
-        if e.scene == scene and e.side then
-            if e.time <= t then
-                before = e
-            elseif not after then
-                after = e
-            end
+function body.drumkit(a, scene, size, pulse)
+    local t, hit = a.time, {}
+    for _, e in ipairs(a.active) do
+        if e.drum and t >= e.time then
+            hit[e.drum] = math.max(hit[e.drum] or 0, 1 - (t - e.time) / 0.22)
         end
     end
-    local from = before and before.side or 0
-    local angle = 0.95 * from
-    if after then
-        local u = math.min(1, math.max(0, 1 - (after.time - t) / 0.42))
-        angle = 0.95 * (from + (after.side - from) * u * u * (3 - 2 * u))
+    for name, d in pairs(Machines.drums) do
+        local u = math.max(hit[name] or 0, 0)
+        local r = d[3] * size * (1 + 0.05 * pulse + 0.22 * u)
+        g.setColor(0.05 + 0.35 * u, 0.03, 0.13 + 0.1 * u, 0.96)
+        g.circle("fill", d[1], d[2], r)
+        g.setColor(0.62 + 0.38 * u, 0.5 - 0.2 * u, 1 - 0.4 * u)
+        g.setLineWidth(4)
+        g.circle("line", d[1], d[2], r)
+        g.setLineWidth(1.5)
+        if name == "hat" then
+            for k = 1, 3 do
+                g.circle("line", d[1], d[2], r * k / 4)
+            end
+        else
+            g.circle("line", d[1], d[2], r * 0.78)
+            for k = 0, 7 do
+                local c, n = math.cos(k * pi / 4), math.sin(k * pi / 4)
+                g.line(d[1] + r * 0.86 * c, d[2] + r * 0.86 * n, d[1] + r * 1.08 * c, d[2] + r * 1.08 * n)
+            end
+        end
+        if name == "kick" then
+            g.circle("fill", d[1], d[2], r * (0.18 + 0.3 * u))
+        end
     end
-    g.push()
-    g.translate(640, 72)
-    g.scale(size, size)
-    g.setColor(0.05, 0.03, 0.12, 0.96)
-    g.polygon("fill", -22, 0, 22, 0, 44, 74, -44, 74)
-    g.setColor(0.62, 0.5, 1)
-    g.setLineWidth(3)
-    g.polygon("line", -22, 0, 22, 0, 44, 74, -44, 74)
-    g.translate(0, 58)
-    g.rotate(-angle)
-    g.setColor(0.86, 0.82, 1, 0.45)
-    g.setLineWidth(6)
-    g.line(0, 0, 0, 300)
-    g.setColor(1, 0.94, 1, 0.9)
-    g.polygon("fill", -17, 200, 17, 200, 24, 240, -24, 240)
-    g.pop()
 end
 function body.equalizer(a, scene, size, pulse)
     local w = 1152 / Machines.columns
@@ -265,10 +303,34 @@ local function tweeter(a, x, y, charge, alpha)
     g.ellipse("fill", 15, 0, 4 + 5 * charge, 13 + 3 * charge)
     g.pop()
 end
+local function swarm(a, e)
+    local t = a.time
+    local armed = t >= e.time
+    local closing = e.center and math.max(0, 1 - (e.burst - t) / 0.9) or 0
+    if closing > 0 then
+        tint(amber, 0.3 + 0.6 * closing)
+        g.setLineWidth(2 + 2 * closing)
+        g.circle("line", e.center.x, e.center.y, 150 - 90 * closing)
+    end
+    for i, b in ipairs(e.rays) do
+        local size = (1.05 + 0.25 * sim.value(a.chart, "pulse", t) + 0.3 * closing * math.sin(60 * t + i)) / 3
+        if armed then
+            g.setColor(1, 1, 1)
+        else
+            local grow = math.max(0, 1 - (e.time - t) / 0.9)
+            g.setColor(1, 0.8, 0.45, 0.2 + 0.5 * grow)
+        end
+        g.draw(sprites.boid, b.x, b.y, b.angle, size, size, 72, 72)
+    end
+end
 local function minions(a, scene)
     local t, charge = a.time, {}
     for _, e in ipairs(a.active) do
-        if e.support then
+        if e.swarm then
+            if t < e.burst then
+                swarm(a, e)
+            end
+        elseif e.support and e.emitter and e.kind == "aimed" then
             local power = t < e.time and math.max(0, 1 - (e.time - t) / 0.9) or math.max(0, 1 - (t - e.time) / 0.2)
             if e.visitor then
                 local fade = math.min(1, (t - e.callTime) / 0.25, (e.time + 0.5 - t) / 0.3)
@@ -276,13 +338,13 @@ local function minions(a, scene)
                     tweeter(a, e.emitter.x, e.emitter.y, power, fade)
                 end
             else
-                charge[e.item.minion] = math.max(charge[e.item.minion] or 0, power)
+                charge[e.post] = math.max(charge[e.post] or 0, power)
             end
         end
     end
-    for i = 1, t < scene.clear and scene.minions or 0 do
-        local x, y = Minions.position(scene, i, t)
-        tweeter(a, x, y, charge[i] or 0, 1)
+    local posts = a.posts and a.posts.scene == scene and t < scene.clear and a.posts or {}
+    for i, u in ipairs(posts) do
+        tweeter(a, u.x or -100, u.y, charge[i] or 0, 1)
     end
 end
 
@@ -306,7 +368,9 @@ function V.scene(a)
         end
     end
     for _, e in ipairs(a.active) do
-        if e.machine and t < e.time then
+        if e.swarm then
+            -- Drawn with the living enemies.
+        elseif e.machine and t < e.time then
             announce(a, e, e.time == nearest[e.machine])
         elseif e.machine and not e.shots then
             strike(a, e)

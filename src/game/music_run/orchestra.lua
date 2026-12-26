@@ -1,4 +1,5 @@
 local Machines = require("music_run.machines")
+local Shots = require("music_run.shots")
 -- Turns a song into scenes. One machine owns the stage at a time. It calls a
 -- rhythm with harmless light, then answers with the same rhythm for real.
 local O = {}
@@ -130,6 +131,24 @@ function O.compose(c, plan, v)
             end
         end
     end
+    -- Beat one leans to the kick, the backbeat to the snare, the rest to the hats.
+    local function drum(o)
+        local at = o.index % 1 > 0 and "hat" or o.index % 2 == 1 and "kick" or "snare"
+        local best, score
+        for _, k in ipairs({ "kick", "snare", "hat" }) do
+            local n = v(c, k, o.time) + (k == at and 0.35 or 0)
+            if not score or n > score then
+                best, score = k, n
+            end
+        end
+        return best
+    end
+    local function support(scene, at, cue)
+        cue.machine, cue.scene, cue.phase, cue.star = scene.machine, scene, scene.phase, star
+        cue.time, cue.launchTime, cue.impactTime, cue.warningTime = at, at, at, at - 0.9
+        cue.support, cue.pattern = true, scene.guest
+        events[#events + 1] = cue
+    end
     for number, scene in ipairs(scenes) do
         local p = scene.phase
         -- A returning phrase brings its attack back in a stronger form.
@@ -144,8 +163,8 @@ function O.compose(c, plan, v)
         end
         role.visits = role.visits + 1
         scene.machine, scene.visit, scene.twist, previous = role.machine, role.visits, role.twist, role
-        local tweeter = role.twist == "tweeter"
-        scene.minions = tweeter and (star > 3 and 2 or 1) or 0
+        local guest = Machines.guests[role.twist] and role.twist
+        scene.guest, scene.minions = guest or nil, guest == "tweeter" and (star > 3 and 2 or 1) or 0
         local canon = star == 5 or star >= 3 and p.peak
         local unit, step, last = 0, 0, scene.time
         local final
@@ -154,13 +173,12 @@ function O.compose(c, plan, v)
             local grow = (b - 1) / math.max(1, #scene.bars - 2)
             local force = clamp(0.3 * grow + 0.2 * number / #scenes + 0.3 * p.norm + (p.peak and 0.2 or 0) + 0.08 * (scene.visit - 1), 0, 1)
             local count = unit == 0 and 2 or force > 0.55 and 4 or 3
-            if tweeter then
+            if guest then
                 count = 2
             end
             local taken = {}
             for i, o in ipairs(rhythm(c, bar, star, count, v, scene.machine == "equalizer" and 0.5 or 0)) do
                 step = step + 1
-                local before = final
                 local lead = call.beats[math.floor(o.index)] or call.beats[#call.beats]
                 if o.index % 1 > 0 then
                     lead = lead + o.time - bar.beats[math.floor(o.index)]
@@ -182,20 +200,24 @@ function O.compose(c, plan, v)
                     warningTime = lead,
                     pattern = scene.machine,
                     power = o.power,
-                    twist = not tweeter and scene.twist or nil,
+                    drum = drum(o),
+                    twist = not guest and scene.twist or nil,
                 }
                 if final.twist == "split" or final.twist == "turn" then
                     final.turn = bend(o.time, scene)
                 end
                 taken[#taken + 1] = o.time
-                if before then
-                    before.after = final.wait
-                end
                 last = o.time
                 events[#events + 1] = final
             end
-            -- The Tweeter answers in the widest hole the machine leaves in the bar.
-            if tweeter then
+            -- A swarm lives for four bars and bursts on a downbeat.
+            if guest == "swarm" and (b - 2) % 4 == 0 then
+                local last = scene.bars[math.min(b + 3, #scene.bars)].time
+                if last - bar.time > 2.5 then
+                    support(scene, bar.time, { minion = 1, burst = last })
+                end
+            -- Others answer in the widest hole the machine leaves in the bar.
+            elseif guest and guest ~= "swarm" then
                 local at, room = nil, 0.3
                 for _, t in ipairs(bar.beats) do
                     local free = math.huge
@@ -207,19 +229,7 @@ function O.compose(c, plan, v)
                     end
                 end
                 if at then
-                    events[#events + 1] = {
-                        machine = scene.machine,
-                        support = true,
-                        minion = 1 + unit % scene.minions,
-                        scene = scene,
-                        phase = p,
-                        star = star,
-                        time = at,
-                        launchTime = at,
-                        impactTime = at,
-                        warningTime = at - 0.9,
-                        pattern = "tweeter",
-                    }
+                    support(scene, at, { minion = 1 + unit % math.max(1, scene.minions) })
                 end
             end
             unit = unit + 1
@@ -290,7 +300,7 @@ local function search(a, at, sim, v)
                     if h.shots then
                         for _, b in ipairs(h.shots) do
                             local x, y = b.x + b.dx * h.distance, b.y + b.dy * h.distance
-                            local live = h.clock >= (b.from or 0) and h.clock < b.out
+                            local live = Shots.live(h, b)
                             for j = live and math.max(0, math.ceil((y - 104) / 16)) or 35, math.min(34, math.floor((y - 72) / 16)) do
                                 for i = math.max(0, math.ceil((x - 98) / 18)), math.min(62, math.floor((x - 66) / 18)) do
                                     if (82 + 18 * i - x) ^ 2 + (88 + 16 * j - y) ^ 2 < 256 then
@@ -399,7 +409,7 @@ function O.plan(a, sim, v)
             -- Last resort. Thin attacks that have only been announced.
             if not a.lane then
                 for _, e in ipairs(a.active) do
-                    if e.machine and e.shots and t < e.time and not e.thinned then
+                    if e.machine and e.shots and t < e.time and not e.thinned and not e.homing then
                         Machines.thin(e)
                     end
                 end

@@ -356,6 +356,8 @@ return function(s)
             a.decision
                 .. "   ·   "
                 .. a.director.style
+                .. "   ·   "
+                .. require("music_run.minions").moods(a)
                 .. (a.risk and string.format("   Risk %.0f%%", 100 * a.risk) or ""),
             70,
             5,

@@ -43,9 +43,11 @@ for index = 2, #arg do
                     extra[e] = true
                     if e.support then
                         minions, minionsOnBeat = minions + 1, minionsOnBeat + (onGrid(e.time) and 1 or 0)
-                    elseif e.turn then
-                        turns, turnsOnBeat = turns + 1, turnsOnBeat + (onGrid(e.turn) and 1 or 0)
                     end
+                end
+                if e.turn and extra[e] ~= e.turn then
+                    extra[e] = e.turn
+                    turns, turnsOnBeat = turns + 1, turnsOnBeat + (onGrid(e.turn) and 1 or 0)
                 end
                 if e.scored and not seen[e] then
                     seen[e] = true

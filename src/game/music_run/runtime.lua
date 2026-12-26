@@ -136,6 +136,9 @@ end
 
 -- One geometry definition for previews, the route filter and contact tests.
 function M.shape(c, e, t, forecast)
+    if e.swarm then
+        return Minions.shape(e, t)
+    end
     if e.machine and not e.shots then
         return Machines.shape(e, t)
     end
@@ -401,7 +404,7 @@ local function schedule(a, item)
             a.active[#a.active + 1] = Minions.fire(a, item, M.value)
             return
         end
-        if still and item.scene.minions == 0 and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
+        if still and not item.scene.guest and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
             a.lastAim = t
             a.active[#a.active + 1] = Minions.fire(a, item, M.value)
             a.notice = {
@@ -599,6 +602,7 @@ function M.update(a, at, dx, dy)
         Director.observe(a)
         if c.plan and c.plan.events then
             Orchestra.plan(a, M, M.value)
+            Minions.update(a, M.value)
         end
         local item = a.memory.events[a.index]
         if not c.barrage then
@@ -629,7 +633,7 @@ function M.update(a, at, dx, dy)
                 local h = M.shape(c, e, t, e.machine ~= nil)
                 if danger(e.kind, h, p.x, p.y, c.barrage and 4 or 7) then
                     a.damage = a.damage or {}
-                    local source = e.support and "aimed shots" or e.machine or e.kind
+                    local source = e.support and (e.swarm and "swarm" or e.homing and "hunters" or "aimed shots") or e.machine or e.kind
                     a.damage[source] = (a.damage[source] or 0) + 1
                     if a.damage[source] > (a.damage[a.worst] or 0) then
                         a.worst = source
@@ -638,7 +642,7 @@ function M.update(a, at, dx, dy)
                     Score.hit(a.score)
                     a.hp, a.immune = a.hp - 1, t + (c.plan and balance.immunity or 1.5)
                 end
-                if e.shots and not h.waiting then
+                if (e.shots or e.swarm) and not h.waiting then
                     Shots.graze(a, e, h)
                 end
             end

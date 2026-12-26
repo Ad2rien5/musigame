@@ -76,8 +76,9 @@ for star = 1, 5 do
     for i, scene in ipairs(g.plan.scenes) do
         assert(Machines.info[scene.machine] and scene.clear <= scene.stop and scene.time < scene.clear)
         assert(i > 1 or not scene.twist and scene.machine == g.plan.cast[1])
-        assert(not scene.twist or star > 1 and Machines.twists[scene.twist])
-        assert(scene.minions == 0 or scene.twist == "tweeter")
+        assert(not scene.twist or Machines.twists[scene.twist])
+        assert(scene.minions == 0 or scene.guest == "tweeter")
+        assert(not scene.guest or scene.guest == scene.twist)
         count = count + (machines[scene.machine] and 0 or 1)
         machines[scene.machine] = true
     end
@@ -102,7 +103,7 @@ for star = 1, 5 do
                 step = step,
                 first = step % 4 == 1,
                 wait = 0.5,
-                after = 0.5,
+                drum = ({ "kick", "snare", "hat" })[1 + step % 3],
                 time = 5 + step / 2,
                 warningTime = 3 + step / 2,
             }
@@ -119,22 +120,20 @@ for star = 1, 5 do
                 elseif e.kind == "bars" then
                     local x = 64 + 144 * (e.safe[1] + e.safe[2] / 2)
                     assert(not Machines.danger(e, x, 600, 11))
-                elseif e.kind == "slab" then
-                    assert(not Machines.danger(e, 640 - e.side * 200, 360, 11))
                 end
             end
         end
     end
 end
 -- A split or bend starts exactly where its parent ends, and only one part hurts.
-for _, name in ipairs({ "turntable", "metronome", "equalizer" }) do
+for _, name in ipairs({ "turntable", "drumkit", "equalizer" }) do
     for _, kind in ipairs({ "split", "turn" }) do
         local g = M.new(c, plan.start, c.duration)
         local scene = { index = 1, clear = plan.start + 20, stop = plan.start + 21, machine = name }
         g.player.x, g.player.y = 150, 360
         local at = plan.start + 5
         local cue = { machine = name, scene = scene, phase = plan.parts[1], star = 4, force = 0.8, unit = 0, step = 1 }
-        cue.first, cue.wait, cue.after, cue.time, cue.warningTime = true, 0.6, 0.6, at, at - 1
+        cue.first, cue.wait, cue.drum, cue.time, cue.warningTime = true, 0.6, "kick", at, at - 1
         cue.twist, cue.turn = kind, at + 0.6
         local e
         for _, x in ipairs(Machines.attack(g, cue, M.value)) do
@@ -161,6 +160,64 @@ for _, name in ipairs({ "turntable", "metronome", "equalizer" }) do
                 assert(alive == Shots.live(f, b) and not (alive and dt < 0 and b.from))
                 assert(not alive or M.danger(e.kind, f, b.x + b.dx * f.distance, b.y + b.dy * f.distance, 4))
             end
+        end
+    end
+end
+-- Living enemies: limited turns, one path at a time and the same run at any frame rate.
+do
+    local Minions = require("music_run.minions")
+    local ends = {}
+    for _, guest in ipairs({ "homing", "swarm", "tweeter" }) do
+        for _, fps in ipairs({ 60, 144 }) do
+            local g = M.new(c, plan.start, c.duration)
+            g.memory.events, g.immune = {}, 1000
+            g.player.x, g.player.y = 1100, 560
+            M.update(g, plan.start + 4, 0, 0)
+            local scene = { index = 1, time = 0, clear = plan.start + 20, stop = plan.start + 21, machine = "turntable" }
+            scene.guest, scene.minions = guest, guest == "tweeter" and 1 or 0
+            local real = c.plan.scenes
+            c.plan.scenes = { scene }
+            local at = c.plan.beats[1]
+            for _, t in ipairs(c.plan.beats) do
+                at = at < g.time + 1 and t or at
+            end
+            local cue = { machine = "turntable", scene = scene, phase = plan.parts[1], star = 5, minion = 1 }
+            cue.time, cue.warningTime, cue.burst = at, at - 0.9, at + 3
+            local e = Minions.fire(g, cue, M.value)
+            assert(e and e.support)
+            g.active[#g.active + 1] = e
+            local from, turned, burst = g.time, 0, nil
+            for i = 1, 5 * fps do
+                M.update(g, from + i / fps, 0, 0)
+                for _, x in ipairs(g.active) do
+                    burst = burst or x.kind == "burst" and x
+                end
+                if guest == "swarm" and g.time < e.stop then
+                    for _, b in ipairs(e.swarm) do
+                        assert(b.x >= 78 and b.x <= 1202 and b.vx ^ 2 + b.vy ^ 2 < 301 ^ 2)
+                    end
+                end
+            end
+            if guest == "homing" then
+                for _, b in ipairs(e.shots) do
+                    turned = turned + (b.from and 1 or 0)
+                    for _, o in ipairs(e.shots) do
+                        if o ~= b and o.px and math.abs(o.from - b.out) < 1e-9 then
+                            local ox, oy = b.x + b.dx * b.speed * (b.out - M.value(c, "flowClock", e.time)), nil
+                            if math.abs(ox - o.px) < 1e-6 then
+                                assert(b.dx * o.dx + b.dy * o.dy >= math.cos(e.homing.limit) - 1e-6)
+                            end
+                        end
+                    end
+                end
+                assert(turned >= 4, "turns " .. turned .. " left " .. e.homing.turns .. " heads " .. #e.heads)
+            elseif guest == "swarm" then
+                assert(burst and burst.time == cue.burst and e.center)
+            end
+            local mark = guest == "swarm" and e.swarm[1].x or guest == "homing" and e.shots[#e.shots].px or g.posts[1].y
+            assert(not ends[guest] or math.abs(ends[guest] - mark) < 6, guest)
+            ends[guest] = mark
+            c.plan.scenes = real
         end
     end
 end

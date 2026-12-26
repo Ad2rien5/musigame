@@ -6,8 +6,8 @@ Collected from the playtest of `bb6a20c` on 26 December 2026. Overall feel is go
 
 The playtester did not enjoy it. Closing half the arena forces one move instead of offering a choice.
 
-- [ ] Remove the Metronome from every level. It currently leads 8 of the 32 local songs and guests in others.
-- [ ] Add a Drum Kit for drum-heavy songs. The kick explodes a ring, the snare fires a fan and the hats release a small swarm.
+- [x] Remove the Metronome from every level.
+- [x] Add a Drum Kit for drum-heavy songs. The kick explodes a ring, the snare fires a fan and the hats release a small swarm.
 
 ## 2. Steering behaviors as attacks
 
@@ -23,10 +23,10 @@ Use the course behaviors where the player can see them. This extends the pattern
 | Obstacle avoidance | The swarm flows around the active machine | Energy |
 | Explode | A gathered swarm bursts | Drop or strong beat |
 
-- [ ] Homing shots have a limited turn rate, show the next turn and give up after a few beats. They are a deliberate exception to the rule that a target never moves after its warning.
-- [ ] Teach the route planner about shots that react to the player. It only knows fixed paths today.
-- [ ] Introduce at most one behavior per star.
-- [ ] Show the active behavior in the AI panel for the course demo.
+- [x] Homing shots have a limited turn rate, show the next turn and give up after a few beats. They are a deliberate exception to the rule that a target never moves after its warning.
+- [x] Let the route planner forecast shots that react to the player, from their locked turns and current velocity.
+- [x] Introduce at most one living enemy per star: hunters at 2, Tweeters at 3, the swarm at 4.
+- [x] Show the active behavior in the AI panel for the course demo.
 
 ## 3. Level structure
 

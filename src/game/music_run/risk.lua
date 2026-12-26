@@ -82,6 +82,16 @@ function R.vector(a, t, kind, level, value)
     for _, name in ipairs(require("music_run.barrage").names) do
         x[#x + 1] = kind == name and 1 or 0
     end
+    local q = a.proposal
+    local p = q and q.phase
+    x[43] = p and p.norm or 0
+    x[44] = p and p.slope or 0
+    x[45] = p and p.speed or 1
+    x[46] = p and q.impactTime - a.time or 0
+    x[47] = p and q.repetition or 0
+    x[48] = math.min(1, (a.time - a.immune + 1.5) / 10)
+    x[49] = a.score and a.score.grazes / math.max(1, a.time - a.from) or 0
+    x[50] = value(a.chart, "tempo", t)
     return x
 end
 function R.predict(model, x)
@@ -102,7 +112,7 @@ function R.decode(bytes)
     if
         not ok
         or type(m) ~= "table"
-        or m.version ~= 3
+        or m.version ~= 4
         or type(m.nodes) ~= "table"
         or type(m.targets) ~= "table"
     then
@@ -128,7 +138,7 @@ function R.decode(bytes)
         return type(n[1]) == "number"
             and n[1] % 1 == 0
             and n[1] >= 1
-            and n[1] <= 42
+            and n[1] <= 50
             and valid(n[3], depth + 1)
             and valid(n[4], depth + 1)
     end
@@ -137,7 +147,7 @@ function R.decode(bytes)
     end
 end
 function R.load()
-    return R.decode(love.filesystem.read("risk15.json"))
-        or R.decode(love.filesystem.read("assets/risk15.json"))
+    return R.decode(love.filesystem.read("risk16.json"))
+        or R.decode(love.filesystem.read("assets/risk16.json"))
 end
 return R

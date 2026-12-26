@@ -9,7 +9,7 @@ import numpy as np
 from sklearn.tree import DecisionTreeClassifier
 from collection import SAVE, ROOT, chart_path, index, write
 
-WORK = SAVE / "training15"
+WORK = SAVE / "training16"
 
 
 def simulate(chart, model=None):
@@ -58,7 +58,7 @@ def export(tree, songs, groups):
     x, y = data(groups)
     rates = [float(y[x[:, 0] == level].mean()) if (x[:, 0] == level).any() else float(y.mean()) for level in range(1, 6)]
     targets = np.clip(np.array(rates)*.25 + .75*np.linspace(.08,.38,5), .04,.55)
-    return dict(version=3, songs=songs, nodes=nodes, targets=np.maximum.accumulate(targets).tolist())
+    return dict(version=4, songs=songs, nodes=nodes, targets=np.maximum.accumulate(targets).tolist())
 
 
 def main():
@@ -109,8 +109,13 @@ def main():
                             before=baseline[i]["results"], after=after[i]["results"])
                        for i,k in enumerate(ids)]
     write(WORK / f"report-{report['stems']}-stems.json", report)
-    write(SAVE / "training15-report.json", report)
-    write(SAVE / "risk15.json", export(fit(baseline, depth), len(ids), baseline))
+    cards = {}
+    for key, group in zip(ids, baseline):
+        v = group["results"]["human_1"]
+        cards[key] = dict(length=v["duration"], difficulty=v["difficulty"], boss=v["boss"])
+    write(SAVE / "levels16.json", cards)
+    write(SAVE / "training16-report.json", report)
+    write(SAVE / "risk16.json", export(fit(baseline, depth), len(ids), baseline))
     print({k:v for k,v in report.items() if k != "songs"})
 
 

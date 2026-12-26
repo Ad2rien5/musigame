@@ -9,11 +9,11 @@ local function bytes(path)
     f:close()
     return b
 end
-local bundled = bytes("src/game/assets/risk15.json")
+local bundled = bytes("src/game/assets/risk16.json")
 local model = assert(Risk.decode(bundled))
 assert(model.songs == 32)
 assert(not Risk.decode("bad"))
-assert(not Risk.decode('{"version":3,"nodes":[[1,0,1,1]],"targets":[0,0,0,0,0]}'))
+assert(not Risk.decode('{"version":4,"nodes":[[1,0,1,1]],"targets":[0,0,0,0,0]}'))
 local c = Runtime.prepare(
     json.decode(
         bytes(
@@ -26,7 +26,7 @@ local a = Runtime.new(c, 0, 60, false, nil, model)
 for _, kind in ipairs({ "gate", "fan", "cross", "flow", "pulse", "beam", "predict", "tiles", "ring" }) do
     local v = Risk.vector(a, 1, kind, 1, Runtime.value)
     local r = Risk.predict(model, v)
-    assert(#v == 42 and r >= 0 and r <= 1)
+    assert(#v == 50 and r >= 0 and r <= 1)
 end
 a.immune = 100
 Runtime.update(a, 60, 0, 0)
@@ -53,7 +53,7 @@ love = {
             if name == "collection.json" then
                 return json.encode(rows)
             end
-            if name == "assets/risk15.json" then
+            if name == "assets/risk16.json" then
                 return bundled
             end
             return "invalid"

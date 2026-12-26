@@ -3,12 +3,12 @@ local sim = require("music_run.runtime")
 local json = require("vendor.json")
 local bot = require("scripts.run_bot")
 local f = assert(io.open(arg[1], "r"))
-local c = sim.prepare(json.decode(f:read("*a")))
+local c = sim.compile(json.decode(f:read("*a")))
 f:close()
 c.barrage = true
--- A non-dying traversal counts the entire recording. Bot results below
+-- A non-dying traversal counts the generated level. Bot results below
 -- are capped at five hits and share the recommended Quick Run window.
-local a = sim.new(c, 0, c.duration, true)
+local a = sim.new(c, c.selectedStart, c.duration, true)
 a.immune = c.duration + 1
 sim.update(a, c.duration, 0, 0)
 local sum, variation = 0, 0

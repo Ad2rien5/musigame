@@ -6,7 +6,7 @@ local function read(path)
     f:close()
     return json.decode(bytes)
 end
-local c = require("music_run.runtime").prepare(read(arg[1]))
+local c = require("music_run.runtime").compile(read(arg[1]))
 c.barrage = true
 local run = require("scripts.run_bot")
 local model = arg[2] and read(arg[2])
@@ -24,6 +24,9 @@ for _, name in ipairs({ "still", "corner", "aggressive", "cautious", "circle", "
             won = hits < 5,
             seconds = a.time - a.from,
             diversity = n,
+            difficulty = c.plan.profile.difficulty,
+            duration = c.plan.finish - c.plan.start,
+            boss = c.plan.profile.boss,
             rejected = a.stats.rejected,
             skipped = a.stats.skipped,
             kinds = a.stats.kinds,

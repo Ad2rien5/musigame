@@ -3,6 +3,7 @@ local sim = require("music_run.runtime")
 local Machines = require("music_run.machines")
 local Route = require("music_run.route")
 local Ribbon = require("music_run.ribbon")
+local Power = require("music_run.power")
 local label = require("front.menu").label
 -- Pink hurts, amber warns, mint is safe. Nothing else may use those colors.
 local V = {}
@@ -74,6 +75,13 @@ local function load()
         end
         g.pop()
         sprites[name] = image
+    end
+end
+
+--- Paint every sprite once. Loading screens call this before the run.
+function V.warm()
+    if not sprites then
+        load()
     end
 end
 
@@ -699,7 +707,9 @@ local function minions(a, scene)
     end
     local posts = a.posts and a.posts.scene == scene and t < scene.clear and a.posts or {}
     for i, u in ipairs(posts) do
-        tweeter(a, u.x or -100, u.y, charge[i] or 0, 1)
+        if not u.down then
+            tweeter(a, u.x or -100, u.y, charge[i] or 0, 1)
+        end
     end
 end
 
@@ -757,8 +767,109 @@ local function voice(a)
     g.circle("fill", x, y, 6 + 6 * loud)
 end
 
+-- Where cracks spread from, and how far they reach.
+local hearts = {
+    turntable = { 640, 360, 88 },
+    equalizer = { 640, 640, 150 },
+    strings = { 100, 360, 150 },
+    lasers = { 640, 84, 130 },
+}
+local function heart(scene)
+    if scene.machine == "drumkit" then
+        local x, y, r = Machines.origin("drumkit")
+        return { x, y, 1.35 * r }
+    end
+    return hearts[scene.machine] or { 640, 84, 110 }
+end
+
+--- Clean scenes leave cracks on the machine itself. There is no extra gauge.
+local function cracks(a, scene, size, pulse)
+    local n, need = Power.cracks(a)
+    if n < 1 then
+        return
+    end
+    local h, full = heart(scene), n >= need
+    local new = a.cracked and math.max(0, 1 - (a.time - a.cracked) / 0.6) or 0
+    local count = math.min(9, math.ceil(9 * n / math.max(need, 1)))
+    -- Wide machines crack in several places along their body.
+    local spots = scene.machine == "equalizer" and { 640, 208, 1072, 424, 856 } or scene.machine == "lasers" and Machines.lamps
+    for i = 1, count do
+        local u = 2.4 * i + 0.7
+        if spots then
+            h = { spots[1 + (i - 1) % #spots], h[2], 62 }
+        elseif scene.machine == "strings" then
+            h = { 92, Machines.strings[1 + (i - 1) % #Machines.strings], 55 }
+        end
+        local x, y = h[1] + 0.12 * h[3] * math.cos(u), h[2] + 0.12 * h[3] * math.sin(u)
+        local line = { x, y }
+        for k = 1, 4 do
+            local bend = u + 0.5 * math.sin(5 * i + 2.3 * k)
+            x, y = x + 0.22 * h[3] * math.cos(bend), y + 0.22 * h[3] * math.sin(bend)
+            line[#line + 1], line[#line + 2] = x, y
+        end
+        g.setColor(0.03, 0, 0.08, 0.9 * size)
+        g.setLineWidth(7)
+        g.line(line)
+        g.setColor(1, 1, 1, size * math.min(1, (full and 0.65 + 0.35 * pulse or 0.5) + new))
+        g.setLineWidth(full and 3 or 2)
+        g.line(line)
+    end
+end
+
+--- A trapped enemy bursts, and a cracked machine falls apart.
+local function wreck(a)
+    local w = a.trapped
+    if w and a.time - w.time < 0.7 then
+        local u = (a.time - w.time) / 0.7
+        for k = 0, 2 do
+            tint(mint, (1 - u) * (1 - 0.3 * k))
+            g.setLineWidth(6 - k)
+            g.circle("line", w.x, w.y, math.max(1, 190 * math.sqrt(u) - 26 * k))
+        end
+        for i = 1, 12 do
+            local c, s = math.cos(2.4 * i), math.sin(2.4 * i)
+            local far = (60 + 110 * (i % 3) / 2) * math.sqrt(u)
+            g.setColor(0.8, 0.7, 1, 1 - u)
+            g.push()
+            g.translate(w.x + far * c, w.y + far * s)
+            g.rotate(5 * u + i)
+            g.polygon("fill", -9, -5, 10, 0, -4, 8)
+            g.pop()
+        end
+        label(19, "TRAP  +" .. w.points, math.max(80, math.min(1040, w.x - 80)), w.y - 74 - 20 * u, { mint[1], mint[2], mint[3], 1 - u }, 160)
+    end
+    local t = a.broken and a.time - a.broken or 9
+    if t < 2.2 then
+        local h, u = heart(a.chart.plan.climax), t / 2.2
+        g.setColor(1, 1, 1, 0.5 * math.max(0, 1 - t / 0.25))
+        g.rectangle("fill", 64, 72, 1152, 576)
+        for k = 0, 2 do
+            g.setColor(1, 0.97, 1, 0.8 * math.max(0, 1 - 1.4 * u))
+            g.setLineWidth(8 - 2 * k)
+            g.circle("line", h[1], h[2], math.max(1, (900 - 150 * k) * math.sqrt(u)))
+        end
+        for i = 1, 34 do
+            local c, s = math.cos(2.4 * i), math.sin(2.4 * i)
+            local far = 0.4 * h[3] + (190 + 90 * (i % 5)) * (1 - (1 - u) ^ 2)
+            local big = 10 + 6 * (i % 4)
+            g.push()
+            g.translate(h[1] + far * c, h[2] + far * s + 160 * u * u)
+            g.rotate((3 + i % 4) * u + i)
+            g.setColor(0.2, 0.14, 0.42, 1 - u)
+            g.polygon("fill", -big, -0.5 * big, big, 0, -0.4 * big, 0.8 * big)
+            g.setColor(0.86, 0.8, 1, 1 - u)
+            g.setLineWidth(2)
+            g.polygon("line", -big, -0.5 * big, big, 0, -0.4 * big, 0.8 * big)
+            g.pop()
+        end
+        label(36, "MACHINE BROKEN", 340, 180, { 1, 1, 1, math.min(1, 3 - 3 * u) }, 600)
+        label(19, "+3000", 340, 232, { mint[1], mint[2], mint[3], math.min(1, 3 - 3 * u) }, 600)
+    end
+end
+
 --- A full Flow ring paid for one hit. The shield bursts outward.
 function V.power(a)
+    wreck(a)
     local w = a.rescued
     if w and a.time - w.time < 0.5 then
         local u = (a.time - w.time) / 0.5
@@ -772,9 +883,7 @@ function V.power(a)
 end
 
 function V.scene(a)
-    if not sprites then
-        load()
-    end
+    V.warm()
     local t = a.time
     local scene = require("music_run.orchestra").scene(a.chart.plan, t)
     if not scene then
@@ -829,6 +938,9 @@ function V.scene(a)
     local size = math.min(1, (t - scene.time) / 0.7, (scene.stop - t) / 0.4)
     if size > 0 then
         body[scene.machine](a, scene, size, pulse)
+        if not scene.special then
+            cracks(a, scene, size, pulse)
+        end
     end
     minions(a, scene)
     for _, e in ipairs(a.active) do
@@ -876,6 +988,10 @@ function V.banner(a)
     local info, age = Machines.info[scene.machine], a.time - scene.time
     label(16, info.name, 64, 666, amber, 300, "left")
     local hint = info.hint
+    if scene == a.chart.plan.climax and not a.broken then
+        local n, need = Power.cracks(a)
+        hint = n >= need and "Cracked through! It breaks on the last beat" or hint
+    end
     local mark, signing = a.chart.plan.signature, false
     for _, q in ipairs(mark and a.memory.events or {}) do
         local since = q.layers and a.time - q.warningTime or -1

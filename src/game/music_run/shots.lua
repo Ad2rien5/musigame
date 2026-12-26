@@ -1,5 +1,6 @@
 local D = require("music_run.director")
 local S = {}
+local floor = math.floor
 local function clamp(n, l, h)
     return math.max(l, math.min(h, n))
 end
@@ -61,29 +62,43 @@ function S.live(h, b)
     return not b.out or h.clock < b.out and h.clock >= (b.from or 0)
 end
 function S.danger(h, x, y, pad)
+    -- This runs for every shot of every forecast, so its arithmetic is inline.
+    local shots, d, clock, r = h.shots, h.distance, h.clock, 7 + pad
+    local reach = r * r
     -- Build a cell index only for frames queried repeatedly by the planner.
-    if #h.shots >= 12 and pad <= 40 then
+    if #shots >= 12 and pad <= 40 then
         h.queries = (h.queries or 0) + 1
-        if h.queries >= 4 then
-            if not h.grid then
-                local grid = {}
-                for _, b in ipairs(h.shots) do
-                    if S.live(h, b) then
-                        local k = math.floor((b.x + b.dx * h.distance) / 64)
-                            + 64 * math.floor((b.y + b.dy * h.distance) / 64)
-                        grid[k] = grid[k] or {}
-                        grid[k][#grid[k] + 1] = b
+        if h.queries >= 3 then
+            local grid = h.grid
+            if not grid then
+                grid = {}
+                for k = 1, #shots do
+                    local b = shots[k]
+                    if not b.out or clock < b.out and clock >= (b.from or 0) then
+                        local u, v = b.x + b.dx * d, b.y + b.dy * d
+                        -- Nobody can meet a shot far outside the arena.
+                        if u > -16 and u < 1296 and v > -8 and v < 728 then
+                            local at = floor(u / 64) + 64 * floor(v / 64)
+                            local cell = grid[at]
+                            if cell then
+                                local n = #cell
+                                cell[n + 1], cell[n + 2] = u, v
+                            else
+                                grid[at] = { u, v }
+                            end
+                        end
                     end
                 end
                 h.grid = grid
             end
-            local r = 7 + pad
-            for j = math.floor((y - r) / 64), math.floor((y + r) / 64) do
-                for i = math.floor((x - r) / 64), math.floor((x + r) / 64) do
-                    local cell = h.grid[i + j * 64]
+            local left, right = floor((x - r) / 64), floor((x + r) / 64)
+            for row = floor((y - r) / 64), floor((y + r) / 64) do
+                for column = left, right do
+                    local cell = grid[column + row * 64]
                     if cell then
-                        for _, b in ipairs(cell) do
-                            if S.distance(h, b, x, y) < r * r then
+                        for k = 1, #cell, 2 do
+                            local u, v = x - cell[k], y - cell[k + 1]
+                            if u * u + v * v < reach then
                                 return true
                             end
                         end
@@ -93,31 +108,43 @@ function S.danger(h, x, y, pad)
             return false
         end
     end
-    for _, b in ipairs(h.shots) do
-        if S.live(h, b) and S.distance(h, b, x, y) < (7 + pad) ^ 2 then
+    for k = 1, #shots do
+        local b = shots[k]
+        local u, v = x - b.x - b.dx * d, y - b.y - b.dy * d
+        if u * u + v * v < reach and (not b.out or clock < b.out and clock >= (b.from or 0)) then
             return true
         end
     end
     return false
 end
 function S.graze(a, e, h)
-    local s = a.score
-    for i, b in ipairs(e.barrage and h.shots or e.shots) do
-        local r = S.live(h, b) and S.distance(h, b, a.player.x, a.player.y) or math.huge
-        -- Wait for the shot to leave the near zone. Direct hits never award a graze.
-        if r < (e.barrage and 11 or 14) ^ 2 or e.shots and e.shots[i].gone then
-            e.grazed[i] = true
-        elseif r <= 32 ^ 2 and not e.grazed[i] then
-            e.grazed[i] = "near"
-        elseif r > 32 ^ 2 and e.grazed[i] == "near" and a.time >= a.immune then
-            e.grazed[i] = true
-            s.grazes = s.grazes + 1
-            if a.chart and a.chart.plan then
-                require("music_run.score").graze(a)
-            else
-                s.points = s.points + 25 * s.mult
+    local s, grazed, own = a.score, e.grazed, e.shots
+    local px, py, d, clock = a.player.x, a.player.y, h.distance, h.clock
+    local core = (e.barrage and 11 or 14) ^ 2
+    for i, b in ipairs(e.barrage and h.shots or own) do
+        local state = grazed[i]
+        -- A shot that touched the player or already paid is finished.
+        if state ~= true then
+            local r = math.huge
+            if not b.out or clock < b.out and clock >= (b.from or 0) then
+                local u, v = px - b.x - b.dx * d, py - b.y - b.dy * d
+                r = u * u + v * v
             end
-            a.spark = a.time
+            -- Wait for the shot to leave the near zone. Direct hits never award a graze.
+            if r < core or own and own[i].gone then
+                grazed[i] = true
+            elseif r <= 1024 then
+                grazed[i] = "near"
+            elseif state and a.time >= a.immune then
+                grazed[i] = true
+                s.grazes = s.grazes + 1
+                if a.chart and a.chart.plan then
+                    require("music_run.score").graze(a)
+                else
+                    s.points = s.points + 25 * s.mult
+                end
+                a.spark = a.time
+            end
         end
     end
 end

@@ -72,6 +72,9 @@ local function drafting(s, r)
     label(16, "Enter   Play the default level now        Esc   Menu", 0, 566, dim, 1280)
 end
 local function selection(s, r)
+    -- Prepare every picture now, so the first bar never stutters.
+    MachineView.warm()
+    Glow.warm()
     if r.mode == "designing" then
         return drafting(s, r)
     end

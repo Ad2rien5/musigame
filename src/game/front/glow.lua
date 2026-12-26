@@ -34,6 +34,11 @@ local function prepare()
     blur = blur or g.newShader(blurCode)
 end
 
+--- Build canvases and shaders before the run, while nobody has to dodge.
+function G.warm()
+    pcall(prepare)
+end
+
 --- Draw with bloom. A driver without shaders or canvases draws it plainly.
 function G.draw(enabled, strength, render)
     if enabled and not failed then

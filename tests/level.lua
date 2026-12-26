@@ -331,6 +331,49 @@ do
         end
     end
 end
+-- Traps: a hunter blows up the enemy next to the player, the same at any frame rate.
+-- Cracks: clean scenes and traps count once, survive a retry and break the machine.
+do
+    local Power, seen = require("music_run.power"), nil
+    local real = c.plan.scenes
+    for _, fps in ipairs({ 60, 144 }) do
+        local g = M.new(c, plan.start, c.duration)
+        g.memory.events, g.immune = {}, 1000
+        local scene = { index = 1, time = 0, clear = plan.start + 20, stop = plan.start + 21, machine = "turntable" }
+        scene.guest, scene.minions = "homing", 1
+        c.plan.scenes = { scene }
+        g.player.x, g.player.y = 1150, 300
+        M.update(g, plan.start + 4, 0, 0)
+        local at = g.time + 1
+        local cue = { machine = "turntable", scene = scene, phase = plan.parts[1], star = 3 }
+        cue.time, cue.warningTime = at, at - 0.9
+        g.active = { require("music_run.minions").fire(g, cue, M.value) }
+        local from, points = g.time, g.score.points
+        for i = 1, 6 * fps do
+            local u = g.posts[1]
+            local dx, dy = u.x - g.player.x, u.y - g.player.y
+            M.update(g, from + i / fps, math.abs(dx) > 8 and dx or 0, math.abs(dy) > 8 and dy or 0)
+        end
+        assert(g.traps == 1 and g.posts[1].down and g.score.points >= points + 500 and g.memory.scenes[1].trap)
+        assert(not seen or math.abs(seen - g.trapped.time) < 0.1)
+        seen = g.trapped.time
+    end
+    c.plan.scenes = real
+    local finale, tough = c.plan.finale, c.plan.toughness
+    assert(finale > c.plan.climax.time and finale <= c.plan.climax.stop and tough >= 1 and tough <= c.plan.climax.index)
+    for _, clean in ipairs({ true, false }) do
+        local g = M.new(c, plan.start, c.duration)
+        g.memory.events = {}
+        for t = plan.start, finale + 0.2, 0.05 do
+            if not clean and g.time < finale - 1 then
+                Power.note(g, true)
+            end
+            M.update(g, t, 0, 0)
+        end
+        assert((g.broken ~= nil) == clean and g.hp == 6)
+        assert(Power.cracks(M.new(c, c.plan.climax.time, c.duration, false, g.memory)) == Power.cracks(g))
+    end
+end
 -- A rescue takes nearby shots out of the world, including their later parts.
 do
     local g = M.new(c, plan.start, c.duration)

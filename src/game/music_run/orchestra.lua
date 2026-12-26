@@ -461,11 +461,11 @@ function O.compose(c, plan, v, design)
         if not scene.special and not scene.guestless and number > 1 and number < #scenes and scene.heat > 0.3 then
             joined = joined + 1
             scene.guest = scene == climax and guests[star][#guests[star]] or guests[star][1 + (joined - 1) % #guests[star]]
-            scene.minions = scene.guest == "tweeter" and (star > 3 and 2 or 1) or 0
+            scene.minions = scene.guest == "tweeter" and star > 3 and 2 or (scene.guest == "tweeter" or scene.guest == "homing") and 1 or 0
         end
         if gene and not scene.slot.fixed and scene.guest then
             scene.guest = gene.guest ~= "none" and gene.guest or nil
-            scene.minions = scene.guest == "tweeter" and (star > 3 and 2 or 1) or 0
+            scene.minions = scene.guest == "tweeter" and star > 3 and 2 or (scene.guest == "tweeter" or scene.guest == "homing") and 1 or 0
         end
         scene.slot.machine, scene.slot.guest, scene.slot.special = scene.machine, scene.guest, scene.special
         if #bends[star] > 0 and scene.machine ~= "equalizer" and not scene.special and (scene == climax or star > 3 and scene.heat > 0.75) then
@@ -552,12 +552,16 @@ function O.compose(c, plan, v, design)
                     local burst = scene.bars[math.min(b + 2, #scene.bars)].time
                     if burst - bar.time > 1.8 then
                         support(bar.time, { minion = 1, burst = burst })
+                        -- One hunter joins the swarm. Lead it into the crowd.
+                        if bar.beats[2] then
+                            support(bar.beats[2], { enemy = "homing" })
+                        end
                     end
                 else
-                    local two = scene.guest == "tweeter" and scene.heat > 0.5 and bar.beats[3]
+                    local two = scene.heat > 0.5 and bar.beats[3]
                     support(bar.beats[1], { minion = 1 })
                     if two and two - bar.beats[1] > 0.6 then
-                        support(two, { minion = math.max(1, scene.minions) })
+                        support(two, { minion = math.max(1, scene.minions), enemy = scene.guest == "homing" and "tweeter" or nil })
                     end
                 end
             elseif (b - 2) % 4 == sign or scene == climax and (b - 2) % 4 == 0 then
@@ -643,6 +647,13 @@ function O.compose(c, plan, v, design)
                     end
                 end
             end
+        end
+    end
+    -- The machine can only fall apart on the last beat of its climax.
+    plan.finale, plan.toughness = climax.clear - 0.05, math.max(1, math.ceil(0.7 * (climax.index - 1)))
+    for _, t in ipairs(plan.beats) do
+        if t > climax.time and t <= climax.clear then
+            plan.finale = t
         end
     end
     table.sort(events, function(a, b)

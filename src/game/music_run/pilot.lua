@@ -43,9 +43,9 @@ return function(chart, bot, options)
                 horizon = chart.plan and chart.plan.scenes and 28 or 14
             end
             local inset = chart.features.walls and M.value(chart, "walls", game.time) or 0
-            if (game.rescues or 0) ~= rescues then
-                -- A rescue removes shots from the world.
-                known, rescues = setmetatable({}, { __mode = "k" }), game.rescues
+            if (game.cleared or 0) ~= rescues then
+                -- A rescue or a trap removes shots from the world.
+                known, rescues = setmetatable({}, { __mode = "k" }), game.cleared
             end
             local frames = {}
             for j = 1, horizon do
@@ -73,6 +73,10 @@ return function(chart, bot, options)
                 end
                 local score = 0
                 for j = 1, horizon do
+                    -- A person only loses points here. A worse path is never finished.
+                    if bot == "human" and score <= best then
+                        break
+                    end
                     local dt = j * 0.025
                     local u, v = p.x + x * 430 * dt, p.y + y * 430 * dt
                     if u < 72 + inset or u > 1208 - inset or v < 80 + inset or v > 640 - inset then

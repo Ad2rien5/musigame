@@ -65,14 +65,16 @@ Playtest of `a403b4f`: stepped shots do not tire the eyes, but the drums still f
 
 ## 7. Cover and spotlight
 
-- [ ] Cover: a wave sweeps the room and only the shadow of a block is safe. Used blocks break.
-- [ ] Spotlight: in a calm scene only the moving light is safe on the beat.
-- [ ] Let the designer place all special scenes, at most two kinds per song.
+- [x] Cover: a wave sweeps the room and only the shadow of a block is safe. Used blocks break.
+- [x] Spotlight: in a calm scene only the moving light is safe on the beat.
+- [x] Let the designer place all special scenes, at most two kinds per song.
+- [ ] Playtest: were both scenes clear the first time?
 
 ## 8. Fighting back
 
-- [ ] Lure homing shots into enemies.
-- [ ] Clean scenes crack the machine and enough cracks break it at the climax.
+- [x] Lure homing shots into enemies. A hunter mistakes the player for the enemy next to them.
+- [x] Clean scenes crack the machine and enough cracks break it at the climax.
+- [ ] Playtest: did breaking the machine feel earned?
 
 ## 9. Play screen
 

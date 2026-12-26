@@ -1,5 +1,6 @@
 local Machines = require("music_run.machines")
 local balance = require("music_run.balance")
+local Power = require("music_run.power")
 -- Living enemies, built from the steering behaviors of the course. They move in
 -- fixed steps of song time, so the frame rate never changes a run.
 local N = {}
@@ -33,7 +34,7 @@ local function posts(a, scene)
     local list = { scene = scene, clock = a.time }
     for i = 1, scene.minions or 0 do
         local side = (i + scene.index) % 2 == 0 and 1 or -1
-        list[i] = { side = side, y = 230 + 120 * (i - 1), v = 0, charge = 0 }
+        list[i] = { side = side, x = 640 + side * 666, y = 230 + 120 * (i - 1), v = 0, charge = 0 }
     end
     a.posts = list
     return list
@@ -50,7 +51,14 @@ local function patrol(a, scene, u, i, t)
         want, u.mood = 95 * (sin(0.9 * t + 2 * i) + 0.6 * sin(2.3 * t + i)), "wander"
         local dx, dy = u.x - p.x, u.y - p.y
         local d = math.sqrt(dx * dx + dy * dy)
-        if d < 300 then
+        local proud = false
+        for _, e in ipairs(a.active) do
+            proud = proud or e.homing and t >= e.time and t < e.stop
+        end
+        if proud then
+            -- It stops to watch the hunter work. That is the moment to use.
+            want, u.mood = 0, "watch"
+        elseif d < 300 then
             want, u.mood = (dy >= 0 and 1 or -1) * 330 * (1 - d / 420), "flee"
         end
     end
@@ -76,16 +84,49 @@ local function nextBeat(plan, t)
     end
 end
 
+--- The enemy a player stands next to. Hunters mistake the two for each other.
+local function decoy(a, t)
+    local p, best, near = a.player, nil, 230
+    local function try(x, y)
+        local d = math.sqrt((p.x - x) ^ 2 + (p.y - y) ^ 2)
+        if d < near then
+            best, near = { x = x, y = y }, d
+        end
+    end
+    if a.posts and t < a.posts.scene.clear then
+        for _, u in ipairs(a.posts) do
+            if not u.down and u.x then
+                try(u.x, u.y)
+            end
+        end
+    end
+    for _, e in ipairs(a.active) do
+        if e.swarm and not e.done and t >= e.time then
+            try(e.swarm[1].x, e.swarm[1].y)
+        end
+    end
+    return best
+end
+
 --- One beat before each turn the new heading is locked and shown. A turn is
 -- limited, and after a few beats the hunter gives up and flies straight.
 local function hunt(a, e, v)
     local c, t, h = a.chart, a.time, e.homing
     local at = nextBeat(c.plan, t + 0.38)
-    if h.turns <= 0 or not at or at >= e.scene.clear then
-        h.turns = 0
+    if not at or at >= e.scene.clear then
+        h.turns, h.lure = 0, 0
         return
     end
-    h.turns, h.at, e.turn = h.turns - 1, at, at
+    local bait = decoy(a, t)
+    h.at = at
+    if h.turns > 0 then
+        h.turns = h.turns - 1
+    elseif bait then
+        h.lure = h.lure - 1
+    else
+        return
+    end
+    e.turn = at
     local origin, clock = v(c, "flowClock", e.time), v(c, "flowClock", at)
     local p, d, list = a.player, a.director, {}
     for i, b in ipairs(e.shots) do
@@ -97,11 +138,12 @@ local function hunt(a, e, v)
         if clock < b.out and x > 64 and x < 1216 and y > 72 and y < 648 then
             -- Seek aims at the player. Pursuit aims where the player is heading.
             local ahead = h.pursue and clamp(math.sqrt((p.x - x) ^ 2 + (p.y - y) ^ 2) / 700, 0, 0.6) or 0
-            local tx = clamp(p.x + d.vx * ahead, 72, 1208)
-            local ty = clamp(p.y + d.vy * ahead, 80, 640)
+            local tx = bait and bait.x or clamp(p.x + d.vx * ahead, 72, 1208)
+            local ty = bait and bait.y or clamp(p.y + d.vy * ahead, 80, 640)
+            local most = bait and 2.2 * h.limit or h.limit
             local now = atan(b.dy, b.dx)
             local off = (atan(ty - y, tx - x) - now + pi) % (2 * pi) - pi
-            local u = now + clamp(off, -h.limit, h.limit)
+            local u = now + clamp(off, -most, most)
             local dx, dy = cos(u), sin(u)
             local child = { x = x - dx * far, y = y - dy * far, dx = dx, dy = dy, speed = b.speed }
             child.from, child.px, child.py, child.kind, child.parent = clock, x, y, "homer", b
@@ -213,9 +255,44 @@ local function explode(a, e, v)
     end
 end
 
+-- ---------------------------------------------------------------- Traps
+
+--- A hunter that flies into another enemy blows it up. The player can do this
+-- on purpose, by standing so that the curve ends there.
+local function trap(a, t, v, shape)
+    local scene = a.posts and t < a.posts.scene.clear and a.posts.scene.time <= t and a.posts or {}
+    for _, e in ipairs(a.active) do
+        if e.homing and t >= e.time and not e.held then
+            local clock = v(a.chart, "flowClock", t)
+            local far = clock - v(a.chart, "flowClock", e.time)
+            for _, b in ipairs(e.heads) do
+                if clock < b.out and not b.gone then
+                    local x, y = b.x + b.dx * b.speed * far, b.y + b.dy * b.speed * far
+                    for _, u in ipairs(scene) do
+                        if not u.down and (u.x - x) ^ 2 + (u.y - y) ^ 2 < 58 ^ 2 then
+                            u.down = t
+                            Power.trap(a, shape, u.x, u.y)
+                            break
+                        end
+                    end
+                    for _, o in ipairs(a.active) do
+                        for _, r in ipairs(o.swarm and not o.done and t >= o.time and o.swarm or {}) do
+                            if (r.x - x) ^ 2 + (r.y - y) ^ 2 < 28 ^ 2 then
+                                o.done, o.stop, o.burst = true, t, t
+                                Power.trap(a, shape, r.x, r.y)
+                                break
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
 -- ---------------------------------------------------------------- Interface
 
-function N.update(a, v)
+function N.update(a, v, shape)
     local scene
     for _, s in ipairs(a.chart.plan.scenes) do
         if a.time < s.stop then
@@ -228,13 +305,15 @@ function N.update(a, v)
         while list.clock + dt <= a.time do
             list.clock = list.clock + dt
             for i, u in ipairs(list) do
-                patrol(a, scene, u, i, list.clock)
+                if not u.down then
+                    patrol(a, scene, u, i, list.clock)
+                end
             end
         end
     end
     for i = 1, #a.active do
         local e = a.active[i]
-        if e.homing and e.homing.turns > 0 and a.time >= (e.homing.at or e.time) then
+        if e.homing and e.homing.lure > 0 and a.time >= (e.homing.at or e.time) then
             hunt(a, e, v)
         elseif e.swarm then
             while e.clock + dt <= math.min(a.time, e.burst) do
@@ -251,11 +330,19 @@ function N.update(a, v)
             end
         end
     end
+    -- Whole steps of song time, so the frame rate never decides a trap.
+    a.trapStep = a.trapStep or math.floor(a.time / dt)
+    while (a.trapStep + 1) * dt <= a.time do
+        a.trapStep = a.trapStep + 1
+        if shape and not a.frozen then
+            trap(a, a.trapStep * dt, v, shape)
+        end
+    end
 end
 
 --- A resident answers from its post. A visitor drops in on a parked player.
 function N.fire(a, q, v)
-    local p, guest = a.player, not q.visitor and q.scene.guest
+    local p, guest = a.player, not q.visitor and (q.enemy or q.scene.guest)
     if guest == "swarm" then
         return gather(a, Machines.event(q, "swarm"), q)
     end
@@ -263,12 +350,18 @@ function N.fire(a, q, v)
     local x, y
     if guest == "homing" then
         e.kind = "hunter"
+        if not a.taught then
+            a.taught, a.notice = true, { time = a.time, text = "HUNTER   >   LURE IT INTO AN ENEMY" }
+        end
         x, y = Machines.origin(q.machine)
         if (x - p.x) ^ 2 + (y - p.y) ^ 2 < 220 ^ 2 then
             x, y = p.x < 640 and 1150 or 130, 150
         end
     elseif guest then
         local u = posts(a, q.scene)[q.minion]
+        if u.down then
+            return
+        end
         u.post, u.fire = clamp(u.y + 0.2 * u.v, 130, q.machine == "equalizer" and 330 or 600), q.time
         x, y = 640 + u.side * 536, u.post
         e.post = q.minion
@@ -283,7 +376,7 @@ function N.fire(a, q, v)
     local aim = atan(p.y - y, p.x - x)
     if guest == "homing" then
         -- They leave sideways first, so the curve back is easy to see.
-        local n = ({ 1, 1, 2, 2, 3 })[q.star]
+        local n = q.enemy and 1 or ({ 1, 1, 2, 2, 3 })[q.star]
         for i = 1, n do
             local side = n == 1 and (q.scene.index % 2 == 0 and 0.9 or -0.9) or 2 * (i - 1) / (n - 1) - 1
             Machines.shoot(p, e, x, y, aim + 0.95 * side, 200 + 8 * q.star)
@@ -292,6 +385,7 @@ function N.fire(a, q, v)
             turns = q.star < 4 and 4 or 5,
             limit = 0.45 + 0.05 * q.star,
             pursue = q.star >= 4,
+            lure = 6,
         }
         e.heads = {}
         for i, b in ipairs(e.shots) do

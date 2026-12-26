@@ -407,6 +407,10 @@ local function schedule(a, item)
     end
     local level = Director.level(a.memory, t)
     if item.machine then
+        if a.broken and item.step and item.step % 2 == 0 and not item.support then
+            -- A broken machine only manages every other strike.
+            return
+        end
         if item.support then
             a.active[#a.active + 1] = Minions.fire(a, item, M.value)
             return
@@ -615,7 +619,7 @@ function M.update(a, at, dx, dy)
         Director.observe(a)
         if c.plan and c.plan.events then
             Ribbon.update(a, dt, M.value)
-            Minions.update(a, M.value)
+            Minions.update(a, M.value, M.shape)
         end
         local item = a.memory.events[a.index]
         if not c.barrage then
@@ -672,6 +676,10 @@ function M.update(a, at, dx, dy)
         end
         local clean = m.clean
         Memory.advance(a.memory, t, a.hp < hp)
+        if c.plan and c.plan.scenes then
+            Power.note(a, a.hp < hp)
+            Power.finale(a, M.shape)
+        end
         if c.plan and m.clean > clean then
             a.score.points = a.score.points + 250
         end

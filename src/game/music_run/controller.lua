@@ -27,7 +27,10 @@ local function respond(s, r, a)
     if (a.rescues or 0) > (r.rescues or 0) then
         FX.play(s, "boost")
     end
-    r.rescues = a.rescues or 0
+    if (a.traps or 0) > (r.traps or 0) or a.broken and not r.broken then
+        FX.play(s, "boost")
+    end
+    r.rescues, r.traps, r.broken = a.rescues or 0, a.traps or 0, a.broken
 end
 
 local function stop(s)

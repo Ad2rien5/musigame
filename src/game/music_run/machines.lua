@@ -1,4 +1,5 @@
 local balance = require("music_run.balance")
+local Route = require("music_run.route")
 -- What every machine shares: its body, its shots and how they are tested.
 local M = {}
 local sin, cos, pi = math.sin, math.cos, math.pi
@@ -14,6 +15,8 @@ M.info = {
     equalizer = { name = "EQUALIZER", hint = "Cross to the open columns" },
     strings = { name = "STRINGS", hint = "Jump between the plucked strings" },
     lasers = { name = "LASER SHOW", hint = "Flow with the lights" },
+    cover = { name = "SPEAKER WALL", hint = "Hide in the shadow of a block" },
+    spot = { name = "SPOTLIGHT", hint = "Stay in the light" },
     rush = { name = "THE DROP", hint = "Fly through the gates" },
 }
 --- The balance of the mix casts the machines, so a song always keeps its own.
@@ -38,6 +41,7 @@ M.columns = 8
 M.slices = 12
 -- Six strings share the height of the room. Lamps hang under the ceiling.
 M.strings = { 120, 216, 312, 408, 504, 600 }
+M.light = { 185, 165, 145, 130, 118 }
 M.lamps = { 160, 400, 640, 880, 1120 }
 -- Sources at a wall open the whole circle as a fan: { first angle, span }.
 M.fans = {
@@ -192,6 +196,13 @@ function M.shape(e, t, clock)
     if e.disc then
         return { disc = e.disc }
     end
+    if e.spot then
+        local x, y = Route.at(e.route, t)
+        return { spot = { x, y, e.spot } }
+    elseif e.blocks then
+        -- The blast crosses the room at once. Only shadows of standing blocks last.
+        return { blocks = e.blocks, front = 80 + 1300 * clamp((t - e.time) / e.rise, 0, 1) }
+    end
     if e.beams then
         -- Lamps turn before, during and after the strike with the same motion.
         local list, dt = {}, clamp(t - e.time, -0.9, e.hold)
@@ -234,6 +245,22 @@ function M.danger(h, x, y, pad)
         local r = math.sqrt(dx * dx + dy * dy)
         local off = math.abs((atan(dy, dx) - b[5] + pi) % (2 * pi) - pi)
         return r > b[3] - pad and r < b[4] + pad and off > b[6] - pad / math.max(1, r)
+    end
+    if h.spot then
+        return (x - h.spot[1]) ^ 2 + (y - h.spot[2]) ^ 2 > (h.spot[3] - pad) ^ 2
+    elseif h.blocks then
+        local dx, dy = x - 640, y - 84
+        local r = math.max(1, math.sqrt(dx * dx + dy * dy))
+        if r > h.front + pad then
+            return false
+        end
+        local u = atan(dy, dx)
+        for _, b in ipairs(h.blocks) do
+            if r > b.far and math.abs(u - b.angle) < b.half - pad / r then
+                return false
+            end
+        end
+        return true
     end
     if h.beams then
         for _, b in ipairs(h.beams) do

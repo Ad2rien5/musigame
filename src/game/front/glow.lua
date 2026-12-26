@@ -48,7 +48,7 @@ function G.draw(enabled, strength, render)
     end
     local target = g.getCanvas()
     g.push("all")
-    g.setCanvas(full)
+    g.setCanvas({ full, stencil = true })
     g.push("all")
     g.setScissor()
     g.clear(0, 0, 0)

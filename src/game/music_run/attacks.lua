@@ -290,13 +290,13 @@ function build.lasers(c, q)
     for k = 0, 8 do
         path[k] = { Route.at(route, q.time + e.hold * k / 8) }
     end
-    local room = e.thick + ({ 1.2, 1.25, 1.2, 1.3, 1.5 })[q.star] * route.width
-    local count = math.min(5, 2 + math.floor(q.force * (1.4 + 0.5 * q.star)))
+    local room = e.thick + ({ 1.2, 1.25, 1.2, 1.35, 1.8 })[q.star] * route.width
+    local count = math.min(4, 2 + math.floor(q.force * (1.4 + 0.5 * q.star)))
     for n = 1, count do
         local ox = Machines.lamps[1 + (q.step * 2 + 2 * n) % 5]
         for side = -1, 1, 2 do
             for ring = 0, q.force > 0.5 and 1 or 0 do
-                local off = room + ring * ({ 230, 200, 175, 155, 140 })[q.star]
+                local off = room + ring * ({ 230, 200, 175, 165, 165 })[q.star]
                 local function aim(k)
                     local dx, dy = path[k][1] - ox, path[k][2] - 72
                     local d = math.sqrt(dx * dx + dy * dy)
@@ -316,6 +316,66 @@ function build.lasers(c, q)
         end
     end
     return { e }
+end
+
+--- A giant speaker blows across the whole room. Every blow has its own blocks:
+-- one stands before the route, the others are honest but farther to run.
+function build.cover(c, q, v)
+    local e, route = Machines.event(q, "blast"), c.plan.route
+    e.rise, e.hold = 0.12, 0.26
+    e.stop, e.blocks = q.time + e.hold, {}
+    local lo, hi, near, middle = 0, 0, math.huge, nil
+    for k = 0, 8 do
+        local x, y = Route.at(route, q.time + e.hold * k / 8)
+        local dx, dy = x - 640, y - 84
+        local r = math.sqrt(dx * dx + dy * dy)
+        local u = atan(dy, dx)
+        middle = middle or u
+        local room = math.asin(math.min(0.95, 0.85 * route.width / r))
+        lo, hi, near = math.min(lo, u - middle - room), math.max(hi, u - middle + room), math.min(near, r)
+    end
+    local function block(angle, half, far)
+        e.blocks[#e.blocks + 1] = { angle = angle, half = half, far = far, seed = q.step + #e.blocks }
+    end
+    local half = 1.2 * (hi - lo) / 2
+    local mine = middle + (lo + hi) / 2
+    block(mine, half, math.max(120, near - 95))
+    -- Easy levels offer more places to hide.
+    for k = 1, ({ 2, 2, 1, 1, 1 })[q.star] do
+        local side = (q.step + k) % 2 == 0 and 1 or -1
+        local angle = mine + side * (0.62 + 0.18 * ((q.step * 3 + k) % 3))
+        if angle > 0.35 and angle < pi - 0.35 then
+            block(angle, 0.8 * half, 250 + 40 * (q.step % 3))
+        end
+    end
+    if q.star < 3 or q.step % 2 == 1 then
+        return { e }
+    end
+    return { e, ring(c, q, v, "boom", 640, 84, 46) }
+end
+
+--- The lights are out. On every flash the dark burns and only the moving light
+-- is safe. It is the one scene that shows where to go, because following it is
+-- the task. Harder songs also send their own shots through the light.
+function build.spot(c, q, v)
+    local e = Machines.event(q, "dark")
+    e.spot, e.route = Machines.light[q.star], c.plan.route
+    e.hold = 0.2
+    e.stop = q.time + e.hold
+    if q.star < 2 or q.step % 2 == 1 then
+        return { e }
+    end
+    local rain, s = Machines.event(q, "wind"), c.plan.signature
+    rain.shots = {}
+    local fast = Machines.arrive(c, v, q.time, 0.8 * speed(q), function(t)
+        local _, y = Route.at(c.plan.route, t)
+        return y - 74
+    end)
+    for _, b in ipairs(Signature.curtain(s, 1.2 * spacing[q.star], q.step)) do
+        shot(rain, b[1], 74 - b[2], pi / 2, fast)
+        rain.shots[#rain.shots].kind = Signature.sprite[s.family]
+    end
+    return { e, open(c, rain, v) }
 end
 
 --- During the drop the arena flies. Walls come in from the right and each one

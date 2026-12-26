@@ -30,6 +30,12 @@ end
 function rooms.lasers(u, side)
     return u, 490 + 50 * side
 end
+function rooms.cover(u, side)
+    return u, 480 + 60 * side
+end
+function rooms.spot(u, side)
+    return u, 360 + 130 * side
+end
 function rooms.rush(u, side)
     return 380 + 30 * side, u
 end

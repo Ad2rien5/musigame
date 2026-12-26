@@ -154,6 +154,13 @@ function V.slab(h, mode, grow)
     end
 end
 
+-- The dark cone behind a block. The blast cannot reach into it.
+local function shadow(b)
+    local a1, a2 = b.angle - b.half, b.angle + b.half
+    local c1, s1, c2, s2 = math.cos(a1), math.sin(a1), math.cos(a2), math.sin(a2)
+    g.polygon("fill", 640 + b.far * c1, 84 + b.far * s1, 640 + 1500 * c1, 84 + 1500 * s1, 640 + 1500 * c2, 84 + 1500 * s2, 640 + b.far * c2, 84 + b.far * s2)
+end
+
 -- The next strike glows steadily. Later ones only blink at their call.
 local function announce(a, e, nearest)
     local t = a.time
@@ -201,6 +208,17 @@ local function announce(a, e, nearest)
             g.setLineWidth(2)
             V.slab(e, "line")
         end
+    elseif e.spot then
+        -- The rim of the light gathers before the flash.
+        if nearest then
+            local x, y = Route.at(e.route, t)
+            tint(amber, 0.5 + 0.5 * u)
+            g.setLineWidth(3 + 5 * u)
+            g.circle("line", x, y, e.spot + 60 * (1 - u))
+        end
+    elseif e.blocks then
+        -- Drawn with the speaker, because the blocks stay on the stage.
+        return
     elseif e.beams then
         -- Thin light already turns the way the beam will burn.
         if nearest then
@@ -253,6 +271,36 @@ local function strike(a, e)
     end
     local h = sim.shape(a.chart, e, a.time)
     local u = math.max(0, 1 - (a.time - e.time) / math.max(0.01, e.stop - e.time))
+    if h.spot then
+        -- Everything outside the light burns for a moment.
+        g.stencil(function()
+            g.circle("fill", h.spot[1], h.spot[2], h.spot[3])
+        end, "replace", 1)
+        g.setStencilTest("equal", 0)
+        tint(pink, 0.25 + 0.5 * u)
+        g.rectangle("fill", 64, 72, 1152, 576)
+        g.setStencilTest()
+        g.setColor(1, 0.92, 0.95, 0.6 + 0.4 * u)
+        g.setLineWidth(4)
+        g.circle("line", h.spot[1], h.spot[2], h.spot[3])
+        return
+    elseif h.blocks then
+        g.stencil(function()
+            for _, b in ipairs(h.blocks) do
+                shadow(b)
+            end
+        end, "replace", 1)
+        g.setStencilTest("equal", 0)
+        tint(pink, 0.25 + 0.45 * u)
+        g.circle("fill", 640, 84, h.front)
+        g.setColor(1, 0.92, 0.95, 0.5 * u)
+        g.setLineWidth(5)
+        for k = 1, 4 do
+            g.circle("line", 640, 84, math.max(1, h.front - 130 * k * (1.2 - u)))
+        end
+        g.setStencilTest()
+        return
+    end
     if h.wedges or h.lines or h.band or h.beams then
         tint(pink, 0.32 + 0.4 * u)
         V.slab(h, "fill")
@@ -489,6 +537,86 @@ function body.lasers(a, scene, size, pulse)
     end
 end
 
+--- One huge cone fills with air before it blows. Blocks rise with the warning,
+-- stand for one blow and break under it.
+function body.cover(a, scene, size, pulse)
+    local t, charge, blow = a.time, 0, 0
+    local following
+    for _, e in ipairs(a.active) do
+        if e.blocks then
+            if t < e.time then
+                following = (not following or e.time < following.time) and e or following
+            else
+                blow = math.max(blow, 1 - (t - e.time) / e.hold)
+            end
+        end
+    end
+    charge = following and math.max(0, 1 - (following.time - t) / 0.9) or 0
+    for _, e in ipairs(a.active) do
+        if e.blocks then
+            local grow = math.min(1, (t - e.callTime) / 0.35)
+            local solid = t >= e.time or e == following
+            for _, b in ipairs(e.blocks) do
+                local c, s, wide = math.cos(b.angle), math.sin(b.angle), b.far * math.tan(b.half) * grow
+                if solid and t < e.time then
+                    g.setColor(0.72, 0.62, 1, 0.05 + 0.13 * charge)
+                    shadow(b)
+                end
+                g.push()
+                g.translate(640 + (b.far - 16) * c, 84 + (b.far - 16) * s)
+                g.rotate(b.angle)
+                g.setColor(0.16, 0.12, 0.32, solid and 1 or 0.35)
+                g.rectangle("fill", -16, -wide, 32, 2 * wide, 4)
+                g.setColor(0.86, 0.8, 1, solid and 1 or 0.45)
+                g.setLineWidth(3)
+                g.rectangle("line", -16, -wide, 32, 2 * wide, 4)
+                if t >= e.time then
+                    -- It cracks while it holds the blast back.
+                    g.setColor(1, 1, 1)
+                    for k = -2, 2 do
+                        local y = wide * k / 2.6
+                        g.line(-16, y, -3, y + 9 * math.sin(b.seed + k), 6, y - 6, 16, y + 5)
+                    end
+                end
+                g.pop()
+            end
+        end
+    end
+    local r = 62 * size * (1 + 0.1 * charge + 0.25 * blow + 0.04 * pulse)
+    g.setColor(0.05, 0.03, 0.13, 0.98)
+    g.circle("fill", 640, 84, r + 8)
+    tint(blow > 0 and pink or charge > 0.05 and { 0.62 + 0.38 * charge, 0.5 + 0.24 * charge, 1 - 0.74 * charge } or { 0.62, 0.5, 1 })
+    g.setLineWidth(5)
+    g.circle("line", 640, 84, r + 6)
+    g.setLineWidth(2)
+    for k = 1, 4 do
+        g.circle("line", 640, 84, r * (0.25 + 0.17 * k) * (1 - 0.08 * charge))
+    end
+    g.circle("fill", 640, 84, r * (0.2 + 0.12 * blow))
+end
+
+--- Darkness with one light. The light is the only thing that shows the stage.
+function body.spot(a, scene, size)
+    local t = a.time
+    local x, y = Route.at(a.chart.plan.route, t)
+    local star = a.chart.plan.profile.difficulty
+    local r = Machines.light[star]
+    g.stencil(function()
+        g.circle("fill", x, y, r)
+    end, "replace", 1)
+    g.setStencilTest("equal", 0)
+    g.setColor(0, 0, 0.02, 0.72 * size)
+    g.rectangle("fill", 64, 72, 1152, 576)
+    g.setStencilTest()
+    g.setColor(0.85, 0.82, 1, 0.07 * size)
+    g.polygon("fill", 640 - 14, 72, 640 + 14, 72, x + r, y, x - r, y)
+    g.setColor(0.85, 0.82, 1, (0.1 + 0.07 * sim.value(a.chart, "vocals", t)) * size)
+    g.circle("fill", x, y, r)
+    g.setColor(0.9, 0.88, 1, 0.6 * size)
+    g.setLineWidth(2)
+    g.circle("line", x, y, r)
+end
+
 --- The room flies to the right: light streams by, faster with every beat.
 function body.rush(a, scene, size, pulse)
     local far = 540 * sim.value(a.chart, "flowClock", a.time)
@@ -675,7 +803,7 @@ function V.scene(a)
     end
     local nextScene = a.chart.plan.scenes[scene.index + 1]
     local rise = nextScene and nextScene.heat - scene.heat or 0
-    local off = nextScene and nextScene.rush
+    local off = nextScene and nextScene.special == "rush"
     if (rise > 0.18 or off) and t > scene.clear then
         -- Hold your breath: the light goes out before the song opens up.
         g.setColor(0, 0, 0.02, 0.75 * (t - scene.clear) / math.max(0.2, scene.stop - scene.clear))

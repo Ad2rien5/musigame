@@ -15,7 +15,7 @@ end
 --- Where the voice is and how loud, from 0 to 1.
 function R.at(c, t, v)
     local s = scene(c.plan, t)
-    if not s or s.index == 1 or s.guest == "swarm" or t < s.time then
+    if not s or s.index == 1 or s.guest == "swarm" or s.machine == "spot" or t < s.time then
         return 0, 0, 0
     end
     local alpha = v(c, "voice", t) * math.max(0, math.min(1, (t - s.time) / 0.6, (s.clear - t) / 0.4))

@@ -31,7 +31,7 @@ do
     local g = M.compile(J.decode(raw))
     local design = { scenes = {} }
     for i, s in ipairs(g.plan.slots) do
-        design.scenes[i] = { machine = g.plan.cast[1], guest = "none", rush = false, mirror = i % 2 == 0 }
+        design.scenes[i] = { machine = g.plan.cast[1], guest = "none", mirror = i % 2 == 0 }
     end
     local hits = D.run(g, design, { delay = 0.25, x = 305, y = 215 })
     assert(#hits == #g.plan.slots and g.plan.design == design)
@@ -100,14 +100,14 @@ for star = 1, 5 do
             scenes[i] = {
                 machine = cast[1 + (i * take + take) % #cast],
                 guest = guests[1 + (i + take) % #guests],
-                rush = (i + take) % 3 == 0,
+                special = ({ "rush", "cover", "spot" })[1 + (i + take) % 5],
                 mirror = (i * take) % 2 == 0,
             }
-            assert(not (s.fixed and s.flyable))
+            assert(not s.fixed or not next(s.allows))
         end
         M.redesign(g, { scenes = scenes })
         assert(g.plan.scenes[1].machine == g.plan.cast[1] and g.plan.climax.machine == g.plan.cast[1])
-        assert(not g.plan.scenes[1].rush and not g.plan.scenes[1].guest and not g.plan.climax.rush)
+        assert(not g.plan.scenes[1].special and not g.plan.scenes[1].guest and not g.plan.climax.special)
         local a = M.new(g, g.plan.start, g.duration)
         for k = 1, math.floor((a.finish - a.from) * 60) do
             local t = a.from + k / 60

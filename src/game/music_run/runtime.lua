@@ -193,7 +193,7 @@ local function danger(kind, h, x, y, pad)
     if h.waiting then
         return false
     end
-    if h.disc or h.band or h.rects or h.wedges or h.lines or h.beams then
+    if h.disc or h.band or h.rects or h.wedges or h.lines or h.beams or h.spot or h.blocks then
         return Machines.danger(h, x, y, pad)
     end
     if h.shots then
@@ -414,7 +414,7 @@ local function schedule(a, item)
         -- Whoever stops reading the music gets a personal visit.
         local d = a.director
         local still = d.style == "camping" or d.style == "edge" or d.anchor and t - d.anchor.time > 5
-        if still and item.machine ~= "rush" and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
+        if still and not item.scene.special and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
             a.lastAim = t
             a.active[#a.active + 1] = Minions.fire(a, setmetatable({ visitor = true }, { __index = item }), M.value)
             a.notice = {

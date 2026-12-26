@@ -4,7 +4,7 @@ local pilot = require("music_run.pilot")
 -- The level designer. It drafts many versions of a level, judges them on paper,
 -- lets simulated players try the best ones and repairs their weakest scenes.
 -- The search is seeded by the song, so a recording always gets the same level.
-local D = { version = 2 }
+local D = { version = 3 }
 local function clamp(x, l, h)
     return math.max(l, math.min(h, x))
 end
@@ -58,6 +58,8 @@ local function study(c)
             strings = part(x.other),
             lasers = part(light),
             rush = clamp(s.heat + 1.5 * (s.heat - (before and before.heat or s.heat)), 0, 1),
+            cover = clamp(0.5 * s.heat + 0.5 * part(x.drums), 0, 1),
+            spot = clamp(0.6 * (1 - s.heat) + 0.4 * part(x.vocals), 0, 1),
         }
     end
     return table_
@@ -69,22 +71,22 @@ local function judge(design, slots, fits)
     local home, known, crowded = {}, {}, 0
     for i, s in ipairs(slots) do
         local g = design.scenes[i]
-        local name = g.rush and "rush" or g.machine
+        local name = g.special or g.machine
         local w = 0.4 + s.heat
         fit, weight = fit + w * (fits[i][name] or 0), weight + w
         local before = design.scenes[i - 1]
         if before then
             changes = changes + 1
-            local old = before.rush and "rush" or before.machine
+            local old = before.special or before.machine
             fresh = fresh + (name ~= old and 0.7 or 0) + (g.guest ~= before.guest and 0.3 or 0)
         end
         -- One new idea at a time.
-        local new = (known[name] and 0 or 1) + (g.guest ~= "none" and not g.rush and not known[g.guest] and 1 or 0)
+        local new = (known[name] and 0 or 1) + (g.guest ~= "none" and not g.special and not known[g.guest] and 1 or 0)
         crowded = crowded + (i > 1 and new > 1 and 1 or 0)
         known[name] = true
-        known[g.guest] = known[g.guest] or not g.rush
+        known[g.guest] = known[g.guest] or not g.special
         pairsSeen[name .. g.guest] = true
-        if not g.rush then
+        if not g.special then
             if home[s.id] then
                 returned, same = returned + 1, same + (home[s.id] == g.machine and 1 or 0)
             else
@@ -159,7 +161,7 @@ end
 local function copy(design)
     local list = {}
     for i, g in ipairs(design.scenes) do
-        list[i] = { machine = g.machine, guest = g.guest, rush = g.rush, mirror = g.mirror }
+        list[i] = { machine = g.machine, guest = g.guest, special = g.special, mirror = g.mirror }
     end
     return { scenes = list }
 end
@@ -168,8 +170,7 @@ end
 local function original(slots, cast)
     local scenes = {}
     for i, s in ipairs(slots) do
-        local rush = s.rush or false
-        scenes[i] = { machine = rush and cast[1] or s.machine, guest = s.guest or "none", rush = rush, mirror = false }
+        scenes[i] = { machine = s.special and cast[1] or s.machine, guest = s.guest or "none", special = s.special, mirror = false }
     end
     return { scenes = scenes }
 end
@@ -199,8 +200,13 @@ function D.valid(c, saved)
     for _, name in ipairs(select(2, Orchestra.choices(c.plan))) do
         guests[name] = true
     end
+    local kinds = {}
+    for _, kind in ipairs(c.plan.kinds) do
+        kinds[kind] = true
+    end
     for _, g in ipairs(scenes) do
-        if type(g) ~= "table" or not machines[g.machine] or not guests[g.guest] then
+        local special = type(g) == "table" and g.special
+        if type(g) ~= "table" or not machines[g.machine] or not guests[g.guest] or special and not kinds[special] then
             return false
         end
     end
@@ -235,16 +241,28 @@ function D.search(c, report, options)
     local budget = clamp(math.floor(1500 / (c.plan.finish - c.plan.start)), 5, 12)
     local trials = options.trials or math.floor(budget / 2)
     local repairs = options.repairs or budget - trials
-    local flyable, home = {}, {}
-    for i, s in ipairs(slots) do
-        if s.flyable then
-            flyable[#flyable + 1] = i
+    local home = {}
+    --- Put every special scene the song owns somewhere it is allowed.
+    local function stage(design)
+        local taken = {}
+        for i in ipairs(slots) do
+            design.scenes[i].special = nil
         end
-    end
-    local flights = math.min(#flyable, #slots >= 9 and 2 or 1)
-    local function flight(design, i, j)
-        for _, k in ipairs(flyable) do
-            design.scenes[k].rush = k == i or k == j
+        local list = { c.plan.kinds[1], c.plan.kinds[2] }
+        if #slots >= 9 and list[1] == "rush" then
+            list[#list + 1] = "rush"
+        end
+        for _, kind in ipairs(list) do
+            local free = {}
+            for i, s in ipairs(slots) do
+                if s.allows[kind] and not taken[i - 1] and not taken[i] and not taken[i + 1] then
+                    free[#free + 1] = i
+                end
+            end
+            if #free > 0 then
+                local i = free[roll(#free)]
+                design.scenes[i].special, taken[i] = kind, true
+            end
         end
     end
     local function change(design, i)
@@ -268,11 +286,7 @@ function D.search(c, report, options)
             change(design, i)
             home[s.id] = home[s.id] or design.scenes[i].machine
         end
-        if #flyable > 0 then
-            local i = flyable[roll(#flyable)]
-            local j = flights > 1 and flyable[roll(#flyable)] or nil
-            flight(design, i, j and math.abs(i - j) >= 3 and j or nil)
-        end
+        stage(design)
         return design
     end
     options.first = original(slots, cast)
@@ -280,7 +294,7 @@ function D.search(c, report, options)
     local function key(design)
         local list = {}
         for i, g in ipairs(design.scenes) do
-            list[i] = (g.rush and "rush" or g.machine) .. g.guest .. tostring(g.mirror)
+            list[i] = (g.special or g.machine) .. g.guest .. tostring(g.mirror)
         end
         return table.concat(list, "|")
     end
@@ -363,8 +377,8 @@ function D.search(c, report, options)
         local design = copy(base.design)
         home = {}
         change(design, worst)
-        if design.scenes[worst].rush and roll(2) == 1 then
-            flight(design, flyable[roll(#flyable)])
+        if design.scenes[worst].special and roll(2) == 1 then
+            stage(design)
         end
         return add(design)
     end

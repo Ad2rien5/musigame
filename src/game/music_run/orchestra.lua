@@ -124,6 +124,8 @@ local guests = {
     { "tweeter", "homing", "swarm" },
     { "homing", "tweeter", "swarm" },
 }
+-- Seconds between two blows of the speaker and two flashes in the dark.
+local shelter, glow = { 2.3, 2.1, 1.9, 1.75, 1.65 }, { 2, 1.7, 1.4, 1.2, 1.05 }
 -- Seconds between two gates and how long each one is in flight.
 local gates, flight = { 1.25, 1.05, 0.86, 0.82, 0.76 }, { 1.8, 1.6, 1.4, 1.35, 1.3 }
 local bends = { {}, {}, { "split" }, { "split", "turn" }, { "turn", "split" } }
@@ -184,7 +186,7 @@ local function walls(c, scenes)
             local rise = after and after.heat - s.heat > 0.12
             local u = (t - s.time) / (s.stop - s.time)
             -- In flight there are no walls at all.
-            want = s.rush and 0 or 22 * clamp(bass, 0, 1) + (rise and 40 * u or s.index > 1 and 10 or 0)
+            want = s.special and 0 or 22 * clamp(bass, 0, 1) + (rise and 40 * u or s.index > 1 and 10 or 0)
         end
         now = now + clamp(want - now, -500 / c.fps, 70 / c.fps)
         list[k] = clamp(now, 0, 60)
@@ -269,28 +271,60 @@ local function warm(c, plan)
     c.features.flowClock, plan.steps = stepped, steps
 end
 
---- The arena takes off where the song opens up the most. The climax keeps the
--- song's own machine, so the flight always leads up to or away from it.
-local function flights(scenes, climax)
-    local list = {}
-    for i = 2, #scenes - 1 do
-        local s = scenes[i]
-        if s ~= climax and not s.medley and #s.bars >= 4 and s.heat > 0.3 then
-            list[#list + 1] = { scene = s, score = s.heat + math.max(0, s.heat - scenes[i - 1].heat) }
-        end
+--- Special scenes break the routine: a flight through gates, cover from a giant
+-- speaker and a spotlight in the dark. A song gets at most two kinds, the ones
+-- its sound asks for. The climax always keeps the song's own machine.
+function O.kinds(plan, scenes)
+    local z = plan.profile
+    local sum = z.drums + z.bass + z.vocals + z.other + z.hat + 1e-6
+    local rise = 0
+    for i = 2, #scenes do
+        rise = math.max(rise, scenes[i].heat - scenes[i - 1].heat)
     end
+    local list = {
+        { "rush", (rise - 0.32) / 0.1 + 0.4 },
+        { "cover", ((z.drums + 0.6 * z.bass) / sum - 0.316) / 0.045 },
+        { "spot", (z.vocals / sum - 0.233) / 0.088 },
+    }
     table.sort(list, function(a, b)
-        return a.score > b.score or a.score == b.score and a.scene.index < b.scene.index
+        return a[2] > b[2] or a[2] == b[2] and a[1] < b[1]
     end)
-    local first = list[1] and list[1].scene
-    if first then
-        first.rush = true
+    return #scenes >= 6 and { list[1][1], list[2][1] } or { list[1][1] }
+end
+--- How well a scene suits a special, or nil when it does not fit at all.
+local function suits(kind, scenes, i, climax)
+    local s = scenes[i]
+    if i == 1 or i == #scenes or s == climax or s.medley or #s.bars < 4 then
+        return nil
+    elseif kind == "spot" then
+        return s.heat < 0.72 and 1 - s.heat or nil
     end
-    for _, x in ipairs(#scenes >= 9 and list or {}) do
-        if math.abs(x.scene.index - first.index) >= 4 then
-            x.scene.rush = true
-            break
+    return s.heat > 0.3 and s.heat + math.max(0, s.heat - scenes[i - 1].heat) or nil
+end
+local function specials(plan, scenes, climax)
+    local function place(kind, away)
+        local best, score
+        for i, s in ipairs(scenes) do
+            local x = not s.special and suits(kind, scenes, i, climax)
+            for _, other in ipairs(scenes) do
+                -- Two specials never follow each other.
+                if x and other.special and math.abs(other.index - i) < (other.special == kind and away or 2) then
+                    x = nil
+                end
+            end
+            if x and (not best or x > score) then
+                best, score = s, x
+            end
         end
+        if best then
+            best.special = kind
+        end
+    end
+    for _, kind in ipairs(plan.kinds) do
+        place(kind, 4)
+    end
+    if #scenes >= 9 and plan.kinds[1] == "rush" then
+        place("rush", 4)
     end
 end
 
@@ -378,13 +412,17 @@ function O.compose(c, plan, v, design)
         climax = (not climax or scene.heat > climax.heat) and scene or climax
     end
     local peak, slots = climax.bars, {}
+    plan.kinds = O.kinds(plan, scenes)
     for i, scene in ipairs(scenes) do
         local s = { index = i, time = scene.time, stop = scene.stop, heat = scene.heat, id = scene.phase.id, bars = #scene.bars }
         s.fixed = i == 1 or scene == climax
         s.gene = design and design.scenes[i] or nil
-        s.flyable = i > 1 and i < #scenes and scene ~= climax and #scene.bars >= 4 and scene.heat > 0.3
+        s.allows = {}
+        for _, kind in ipairs(plan.kinds) do
+            s.allows[kind] = suits(kind, scenes, i, climax) and true or nil
+        end
         scene.slot, slots[i] = s, s
-        scene.rush = s.gene and s.flyable and s.gene.rush or nil
+        scene.special = s.gene and s.gene.special and s.allows[s.gene.special] and s.gene.special or nil
         scene.mirror = s.gene and s.gene.mirror or nil
     end
     plan.slots = slots
@@ -394,7 +432,7 @@ function O.compose(c, plan, v, design)
     plan.climax = climax
     plan.signature = Signature.read(c, plan.profile, list, peak, v)
     if not design then
-        flights(scenes, climax)
+        specials(plan, scenes, climax)
     end
     walls(c, scenes)
     local joined, bent, signed = 0, 0, 0
@@ -402,8 +440,8 @@ function O.compose(c, plan, v, design)
         local p = scene.phase
         -- A returning phrase brings its machine and its path back.
         local role = seen[p.id]
-        if scene.rush then
-            role = { machine = "rush", visits = 0 }
+        if scene.special then
+            role = { machine = scene.special, visits = 0 }
         end
         if scene == climax and number > 1 then
             role = { machine = cast[1], visits = 0 }
@@ -415,12 +453,12 @@ function O.compose(c, plan, v, design)
             seen[p.id] = role
         end
         local gene = scene.slot.gene
-        if gene and not scene.slot.fixed and not scene.rush then
+        if gene and not scene.slot.fixed and not scene.special then
             role = { machine = gene.machine, visits = 0 }
         end
         role.visits = role.visits + 1
         scene.machine, scene.visit, previous = role.machine, role.visits, role
-        if not scene.rush and not scene.guestless and number > 1 and number < #scenes and scene.heat > 0.3 then
+        if not scene.special and not scene.guestless and number > 1 and number < #scenes and scene.heat > 0.3 then
             joined = joined + 1
             scene.guest = scene == climax and guests[star][#guests[star]] or guests[star][1 + (joined - 1) % #guests[star]]
             scene.minions = scene.guest == "tweeter" and (star > 3 and 2 or 1) or 0
@@ -429,8 +467,8 @@ function O.compose(c, plan, v, design)
             scene.guest = gene.guest ~= "none" and gene.guest or nil
             scene.minions = scene.guest == "tweeter" and (star > 3 and 2 or 1) or 0
         end
-        scene.slot.machine, scene.slot.guest, scene.slot.rush = scene.machine, scene.guest, scene.rush
-        if #bends[star] > 0 and scene.machine ~= "equalizer" and not scene.rush and (scene == climax or star > 3 and scene.heat > 0.75) then
+        scene.slot.machine, scene.slot.guest, scene.slot.special = scene.machine, scene.guest, scene.special
+        if #bends[star] > 0 and scene.machine ~= "equalizer" and not scene.special and (scene == climax or star > 3 and scene.heat > 0.75) then
             bent = bent + 1
             scene.twist = bends[star][1 + (bent - 1) % #bends[star]]
         end
@@ -448,7 +486,7 @@ function O.compose(c, plan, v, design)
         end
         -- Short scenes sign early, so every one of them carries the song's pattern.
         local sign = #scene.bars < 4 and 0 or #scene.bars < 6 and 1 or 2
-        for b = 1, scene.rush and #scene.bars - 1 or 0 do
+        for b = 1, scene.special == "rush" and #scene.bars - 1 or 0 do
             -- Gates arrive with the drums and leave a few steps earlier.
             local bar = scene.bars[b]
             -- They follow each other faster as the flight goes on.
@@ -480,7 +518,33 @@ function O.compose(c, plan, v, design)
             end
         end
         -- Inside a medley there is no pause: the next machine is called over the last.
-        for b = scene.before and 1 or 2, scene.rush and 0 or #scene.bars - (scene.guestless and 0 or 1) do
+        for b = 2, (scene.special == "cover" or scene.special == "spot") and #scene.bars - 1 or 1 do
+            -- One simple blow at a time, on the strongest drums of the bar.
+            local bar, call = scene.bars[b], scene.bars[b - 1]
+            local space = (scene.special == "cover" and shelter or glow)[star] + 0.4 * (1 - bar.heat)
+            for _, o in ipairs(rhythm(c, bar, star, 3, v, space)) do
+                if o.time - last >= 0.95 * space and o.time < scene.clear - 0.35 and v(c, "hush", o.time + 0.1) < 0.1 then
+                    step = step + 1
+                    events[#events + 1] = {
+                        machine = scene.special,
+                        scene = scene,
+                        phase = p,
+                        star = star,
+                        force = bar.heat,
+                        step = step,
+                        wait = math.min(4, o.time - last),
+                        time = o.time,
+                        launchTime = o.time,
+                        impactTime = o.time,
+                        warningTime = o.time - math.max(1.2, math.min(1.9, bar.time - call.time)),
+                        pattern = scene.special,
+                        power = o.power,
+                    }
+                    last = o.time
+                end
+            end
+        end
+        for b = scene.before and 1 or 2, scene.special and 0 or #scene.bars - (scene.guestless and 0 or 1) do
             local bar, call = scene.bars[b], scene.bars[b - 1] or scene.before
             if scene.guest and ((b - 2) % 4 == 3 or #scene.bars < 7 and #scene.bars > 3 and b == #scene.bars - 1) then
                 -- The machine rests for one bar and the enemies answer alone.

@@ -12,13 +12,13 @@ function S.background(a, effects)
     local bass = effects and v(c, "bass", t) or 0
     local pulse = effects and v(c, "pulse", t) or 0
     local warmth = effects and v(c, "energy", t) or 0.3
-    local motion = effects and v(c, "motion", t) or 0
+    local motion = effects and (c.features.heat and 2.2 * v(c, "flowClock", t) or v(c, "motion", t)) or 0
     local part = a.memory.parts[a.memory.index]
     local profile = c.plan and c.plan.profile
     local tone = profile
         and ({ Hunter = 0.88, Architect = 0.35, Phantom = 0.54, Storm = 0.75, Conductor = 0.16 })[profile.boss]
     local hue = tone or 0.26 + 0.5 * warmth
-    local focus = part and part.norm or 0
+    local focus = c.features.heat and v(c, "heat", t) or part and part.norm or 0
     g.setColor(0.021, 0.022, 0.074)
     g.rectangle("fill", 0, 0, 1280, 720)
     -- A low contrast horizon, with all decorative light behind the hit layer.

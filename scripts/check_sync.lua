@@ -35,7 +35,7 @@ for index = 2, #arg do
         M.update(a, a.from + i / 60, math.cos(i * 0.026), math.sin(i * 0.027))
         local active, owner = 0, nil
         for _, e in ipairs(a.active) do
-            if a.time >= e.time and not e.held and not e.chaser then
+            if a.time >= e.time and not e.held then
                 active = active + 1
                 assert(not owner or owner == e.machine, "two machines share the stage")
                 owner = e.machine

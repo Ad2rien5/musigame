@@ -9,11 +9,16 @@ Playtest of `9093b0a`: the Drum Kit felt scattered, some attacks showed no way o
 - [x] Compose a route from melody, energy and beats. It never needs more than 70% of the player's speed.
 - [x] Build four attacks around it: the ring, the columns, the kick ring and the hi-hat curtain.
 - [x] Let one drum own each bar. The others only play along.
-- [x] Light up only the next opening.
-- [x] Replace separate small enemies with one pursuer, the Needle. It lunges in every fourth bar, while the machine rests.
 - [x] Remove collectible notes, their sounds and the screen-clearing wave.
 - [x] Let a full Flow ring absorb one hit.
-- [ ] Playtest one 3-star song. Do not continue until attacks stop feeling like noise.
+
+Playtest of `6a31cd3`: no marker should show the way out and nothing should chase the player all song. The level needs a beginning, a middle and an end, and its tempo must follow the song.
+
+- [x] Remove the route marker and the Needle. The hole in the attack and the melody are the only hints.
+- [x] Choose a stretch of song that opens low, peaks late and comes down.
+- [x] Drive shot speed, strike rate, density, route size and stage light from one heat curve.
+- [x] Bring enemies in one by one after the opening, in bars where the machine rests.
+- [ ] Playtest one 3-star song. Can the player feel the way out and the change of tempo?
 
 ## 2. AI level designer
 
@@ -27,7 +32,6 @@ Playtest of `9093b0a`: the Drum Kit felt scattered, some attacks showed no way o
 
 - [ ] Scroll the arena for 8 to 12 seconds at the drop and strongest chorus, at most twice per song.
 - [ ] Add spiral arms, staircase columns and a snare stream.
-- [ ] Give the Needle one ability per star: homing shots at 2, a Tweeter at 3, the swarm at 4.
 - [ ] End 5-star songs with a boss scene that combines what the song has shown.
 
 ## 4. Release

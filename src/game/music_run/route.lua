@@ -25,17 +25,18 @@ function rooms.drumkit(u, side)
     return u, 490 + 60 * side
 end
 
-local function marks(bar)
+local function marks(bar, space)
     local list = { bar.beats[1] }
     for _, t in ipairs(bar.beats) do
-        if t - list[#list] >= 0.85 and bar.stop - t >= 0.6 then
+        if t - list[#list] >= space and bar.stop - t >= 0.6 then
             list[#list + 1] = t
         end
     end
     return list
 end
 
---- Returns eased waypoints. A returning phrase repeats its moves, mirrored.
+--- Returns eased waypoints. A rising melody always leads the
+-- same way and a returning phrase repeats its moves, so the ear can learn it.
 function R.compose(c, scenes, star, v)
     local points, seen = {}, {}
     local x, y, last = 640, 500, scenes[1].time - 3
@@ -44,25 +45,21 @@ function R.compose(c, scenes, star, v)
         local round = scene.machine == "turntable"
         local u = round and atan((y - 360) / 212, (x - 640) / 345) or clamp(x, 170, 1110)
         local moves = seen[scene.phase.id]
-        local flip, n, heading = 1, 0, scene.index % 2 == 0 and 1 or -1
-        if moves then
-            moves.visits = moves.visits + 1
-            flip = moves.visits % 2 == 0 and -1 or 1
-        else
-            moves = { visits = 1 }
+        local n, heading = 0, scene.index % 2 == 0 and 1 or -1
+        if not moves then
+            moves = {}
             seen[scene.phase.id] = moves
         end
         for b, bar in ipairs(scene.bars) do
-            for _, t in ipairs(marks(bar)) do
+            for _, t in ipairs(marks(bar, 0.85 + 0.75 * (1 - scene.heat))) do
                 local gap = t - last
                 if gap > 0.3 then
                     n = n + 1
                     local rise = v(c, "pitch", t) - v(c, "pitch", t - gap)
                     local dir = moves[n] or (math.abs(rise) > 0.04 and (rise > 0 and 1 or -1) or heading)
                     moves[n] = dir
-                    dir = dir * flip
-                    local force = 0.45 + 0.3 * scene.phase.norm + 0.25 * v(c, "energy", t)
-                    local step = math.max(85, pace * math.min(gap, 1.6) * reach[star] * math.min(1, force))
+                    local force = 0.35 + 0.65 * v(c, "heat", t)
+                    local step = math.max(70, pace * math.min(gap, 1.6) * reach[star] * math.min(1, force))
                     step = math.min(step, 0.95 * pace * gap)
                     if round then
                         u = u + dir * step / 290
@@ -72,7 +69,7 @@ function R.compose(c, scenes, star, v)
                         end
                         u = clamp(u + dir * step, 170, 1110)
                     end
-                    heading = dir * flip
+                    heading = dir
                     local tx, ty = rooms[scene.machine](u, b % 2 == 0 and 1 or -1)
                     local dx, dy = tx - x, ty - y
                     local far = math.sqrt(dx * dx + dy * dy)

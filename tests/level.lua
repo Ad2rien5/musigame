@@ -17,7 +17,7 @@ assert(#plan.events > 6 and plan.profile.version == 18)
 local again = M.compile(J.decode(raw)).plan
 for i, q in ipairs(plan.events) do
     assert(q.pattern == again.events[i].pattern and q.impactTime == again.events[i].impactTime)
-    assert(q.warningTime <= q.time - 0.899 and (q.chaser or q.scene.machine == q.machine))
+    assert(q.warningTime <= q.time - 0.899 and q.scene.machine == q.machine)
     assert(q.time < q.scene.clear, "the last bar is a rest")
 end
 local a = M.new(c, plan.start, c.duration)
@@ -80,6 +80,14 @@ for star = 1, 5 do
             assert(Machines.info[scene.machine] and scene.clear <= scene.stop and scene.time < scene.clear)
         end
         assert(g.plan.scenes[1].machine == g.plan.cast[1])
+        -- A level opens low, peaks later and comes down. The shots follow it.
+        local all, top = g.plan.scenes, g.plan.climax
+        local function pace(s)
+            return (M.value(g, "flowClock", s.stop) - M.value(g, "flowClock", s.time)) / (s.stop - s.time)
+        end
+        assert(all[1].heat < 0.45 and not all[1].guest and not all[1].twist)
+        assert(top.index > 1 and top.heat > all[1].heat + 0.25 and top.heat > all[#all].heat)
+        assert(pace(top) > 1.2 * pace(all[1]) and pace(top) <= 1)
         local list = {}
         for _, point in ipairs(g.plan.route.points) do
             list[#list + 1] = string.format("%.3f:%.1f:%.1f", point.time, point.x, point.y)
@@ -88,7 +96,6 @@ for star = 1, 5 do
         if take == 1 then
             local a = M.new(g, g.plan.start, g.duration)
             local px, py = Route.at(g.plan.route, a.from)
-            local gates = 0
             for k = 1, math.floor((a.finish - a.from) * 60) do
                 local t = a.from + k / 60
                 local x, y = Route.at(g.plan.route, t)
@@ -96,28 +103,24 @@ for star = 1, 5 do
                 px, py, a.player.x, a.player.y, a.score.flow = x, y, x, y, 0
                 M.update(a, t, 0, 0)
                 for _, e in ipairs(a.active) do
-                    gates = gates + (e.gate and 1 or 0)
-                    if e.gate then
-                        local u, w = Route.at(g.plan.route, e.gate.time)
-                        assert((u - e.gate.x) ^ 2 + (w - e.gate.y) ^ 2 < 1)
-                    end
                     for _, b in ipairs(e.shots or {}) do
                         assert(b.speed <= 250)
                     end
                 end
             end
-            assert(a.memory.hits == 0 and gates > 0, "star " .. star .. " hits " .. a.memory.hits)
+            -- Enemies aim at the player, so only they may demand an answer.
+            for name in pairs(a.damage or {}) do
+                assert(not Machines.info[name], "star " .. star .. " hit by " .. name)
+            end
         end
     end
     assert(paths[1] == paths[2])
 end
--- Standing still is not a plan. The Needle comes, and a full ring saves once.
+-- Standing still is not a plan: the machine or a visiting Tweeter gets there.
 do
     local g = M.new(c, plan.start, c.duration)
-    g.memory.events, g.score.flow = {}, 100
-    M.update(g, plan.start + 7, 0, 0)
-    assert(g.rescues == 1 and g.score.flow < 100 and g.damage.needle >= 1)
-    assert(g.chaser and g.chaser.x >= 82 and g.chaser.x <= 1198)
+    M.update(g, math.min(plan.finish, plan.start + 40), 0, 0)
+    assert(g.memory.hits > 1 and g.notice and g.lastAim)
 end
 -- A split or bend starts exactly where its parent ends, and only one part hurts.
 local real = c.plan.route

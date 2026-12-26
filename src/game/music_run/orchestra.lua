@@ -113,8 +113,49 @@ end
 
 -- Which part of the cast plays a new phrase. 1 is the song's own machine.
 local parts = { { 1, 2 }, { 1, 2 }, { 1, 2, 1, 3 }, { 1, 2, 3 }, { 1, 2, 3 } }
--- One shape at a time: the next one starts when the last has gone past.
-local spaces = { 1.7, 1.5, 1.3, 1.15, 1.05 }
+-- Seconds between strikes at full heat. A quiet passage leaves almost three.
+local spaces = { 1.3, 1.15, 1, 0.85, 0.75 }
+-- Enemies join one by one after the opening and return for the climax.
+local guests = {
+    { "tweeter" },
+    { "tweeter", "homing" },
+    { "tweeter", "homing" },
+    { "tweeter", "homing", "swarm" },
+    { "homing", "tweeter", "swarm" },
+}
+local bends = { {}, {}, { "split" }, { "split", "turn" }, { "turn", "split" } }
+
+--- One curve drives the whole level: how hot the song is right now, compared
+-- with the rest of this level. The opening and the ending are held back.
+local function warm(c, plan)
+    local lo, hi, heat, flow = 1, 0, {}, c.features.flow
+    for _, p in ipairs(plan.parts) do
+        lo, hi = math.min(lo, p.norm), math.max(hi, p.norm)
+    end
+    local now, i, length = 0, 1, plan.finish - plan.start
+    local opening = math.min(0.5 * length, math.max(28, 0.3 * length))
+    for k = 1, #c.features.energy do
+        local t = (k - 1) / c.fps
+        while plan.parts[i + 1] and plan.parts[i + 1].time <= t do
+            i = i + 1
+        end
+        local u = clamp((t - plan.start) / length, 0, 1)
+        local want = 0.75 * (plan.parts[i].norm - lo) / math.max(0.2, hi - lo) + 0.25 * plan.parts[i].norm
+        want = math.min(want, 0.12 + 0.88 * u * length / opening, u > 0.9 and 0.4 or 1)
+        -- A drop arrives at once. Cooling down takes a moment.
+        now = k == 1 and want or now + clamp(want - now, -0.4 / c.fps, 1.4 / c.fps)
+        heat[k] = clamp(now, 0, 1)
+    end
+    c.features.heat = heat
+    if flow then
+        local clock = { 0 }
+        for k = 2, #flow do
+            local speed = 0.46 + 0.46 * heat[k] + 0.5 * (flow[k] - 0.66)
+            clock[k] = clock[k - 1] + clamp(speed, 0.36, 1) / c.fps
+        end
+        c.features.flowClock = clock
+    end
+end
 
 --- The way out is composed first, then attacks are placed around it.
 function O.compose(c, plan, v)
@@ -123,6 +164,7 @@ function O.compose(c, plan, v)
         plan.scenes = {}
         return {}
     end
+    warm(c, plan)
     local star = plan.profile.difficulty
     local scenes, events, seen = stage(plan, list), {}, {}
     local cast, new, previous = Machines.cast(plan.profile), 0, nil
@@ -142,11 +184,34 @@ function O.compose(c, plan, v)
         end
         return kick / usual.kick >= hat / usual.hat and "kick" or "hat"
     end
+    -- Shots may only split or bend on a beat or halfway between two.
+    local function bend(t, scene)
+        for i, x in ipairs(plan.beats) do
+            local half = plan.beats[i + 1] and (x + plan.beats[i + 1]) / 2 or x
+            for _, at in ipairs({ x, half }) do
+                if at >= t + 0.5 then
+                    return at < math.min(t + 1.1, scene.clear) and at or nil
+                end
+            end
+        end
+    end
+    local climax
+    for _, scene in ipairs(scenes) do
+        local sum, n = 0, 0
+        for _, bar in ipairs(scene.bars) do
+            bar.heat = v(c, "heat", (bar.time + bar.stop) / 2)
+            sum, n = sum + bar.heat, n + 1
+        end
+        scene.heat = sum / n
+        climax = (not climax or scene.heat > climax.heat) and scene or climax
+    end
+    plan.climax = climax
+    local joined, bent = 0, 0
     for number, scene in ipairs(scenes) do
         local p = scene.phase
         -- A returning phrase brings its machine and its path back.
         local role = seen[p.id]
-        if number == #scenes and number > 1 then
+        if scene == climax and number > 1 then
             role = { machine = cast[1], visits = 0 }
         elseif not role or role == previous then
             new = new + 1
@@ -155,42 +220,67 @@ function O.compose(c, plan, v)
         end
         role.visits = role.visits + 1
         scene.machine, scene.visit, previous = role.machine, role.visits, role
+        if number > 1 and number < #scenes and scene.heat > 0.3 then
+            joined = joined + 1
+            scene.guest = scene == climax and guests[star][#guests[star]] or guests[star][1 + (joined - 1) % #guests[star]]
+            scene.minions = scene.guest == "tweeter" and (star > 3 and 2 or 1) or 0
+        end
+        if #bends[star] > 0 and scene.machine ~= "equalizer" and (scene == climax or star > 3 and scene.heat > 0.75) then
+            bent = bent + 1
+            scene.twist = bends[star][1 + (bent - 1) % #bends[star]]
+        end
     end
     plan.scenes = scenes
     plan.route = Route.compose(c, scenes, star, v)
-    for number, scene in ipairs(scenes) do
+    for _, scene in ipairs(scenes) do
         local p = scene.phase
-        local unit, step, last, strongest, again = 0, 0, scene.time, nil, 0
+        local step, last, strongest, again = 0, scene.time - 9, nil, 0
+        local function support(at, cue)
+            cue.machine, cue.scene, cue.phase, cue.star = scene.machine, scene, p, star
+            cue.time, cue.launchTime, cue.impactTime, cue.warningTime = at, at, at, at - 0.9
+            cue.support, cue.pattern = true, scene.guest
+            events[#events + 1] = cue
+        end
         for b = 2, #scene.bars - 1 do
             local bar, call = scene.bars[b], scene.bars[b - 1]
-            if (b - 2) % 4 == 3 or #scene.bars < 7 and #scene.bars > 3 and b == #scene.bars - 1 then
-                -- Every fourth bar the machine rests and the Needle lunges.
-                local at = bar.beats[math.min(2, #bar.beats)]
-                events[#events + 1] = { chaser = true, scene = scene, phase = p, time = at, launchTime = at, impactTime = at, warningTime = at - 0.9 }
+            if scene.guest and ((b - 2) % 4 == 3 or #scene.bars < 7 and #scene.bars > 3 and b == #scene.bars - 1) then
+                -- The machine rests for one bar and the enemies answer alone.
+                if scene.guest == "swarm" then
+                    local burst = scene.bars[math.min(b + 2, #scene.bars)].time
+                    if burst - bar.time > 1.8 then
+                        support(bar.time, { minion = 1, burst = burst })
+                    end
+                else
+                    local two = scene.guest == "tweeter" and scene.heat > 0.5 and bar.beats[3]
+                    support(bar.beats[1], { minion = 1 })
+                    if two and two - bar.beats[1] > 0.6 then
+                        support(two, { minion = math.max(1, scene.minions) })
+                    end
+                end
             else
-                local grow = (b - 1) / math.max(1, #scene.bars - 2)
-                local force = clamp(0.3 * grow + 0.2 * number / #scenes + 0.3 * p.norm + (p.peak and 0.2 or 0) + 0.08 * (scene.visit - 1), 0, 1)
-                local space = spaces[star] * (scene.machine == "equalizer" and 0.8 or 1)
+                local h = bar.heat
+                local space = (2.9 + (spaces[star] - 2.9) * math.min(1, 1.15 * h)) * (scene.machine == "equalizer" and 0.8 or 1)
+                local count = h < 0.3 and 1 or h < 0.55 and 2 or h < 0.8 and 3 or 4
                 local name
                 if scene.machine == "drumkit" then
                     name = drum(bar, strongest, again)
                     again = name == strongest and again + 1 or 1
                     strongest = name
                 end
-                for _, o in ipairs(rhythm(c, bar, star, 3, v, space)) do
-                    if step == 0 or o.time - last >= space then
+                for _, o in ipairs(rhythm(c, bar, star, count, v, space)) do
+                    if o.time - last >= 0.9 * space then
                         step = step + 1
                         local lead = call.beats[math.floor(o.index)] or call.beats[#call.beats]
                         if o.index % 1 > 0 then
                             lead = lead + o.time - bar.beats[math.floor(o.index)]
                         end
+                        local turn = scene.twist and bend(o.time, scene)
                         events[#events + 1] = {
                             machine = scene.machine,
                             scene = scene,
                             phase = p,
                             star = star,
-                            force = force,
-                            unit = unit,
+                            force = h,
                             step = step,
                             wait = o.time - last,
                             time = o.time,
@@ -200,11 +290,12 @@ function O.compose(c, plan, v)
                             pattern = scene.machine,
                             power = o.power,
                             drum = name,
+                            twist = turn and scene.twist or nil,
+                            turn = turn or nil,
                         }
                         last = o.time
                     end
                 end
-                unit = unit + 1
             end
         end
     end

@@ -325,67 +325,6 @@ local function minions(a, scene)
     end
 end
 
---- The next opening, and only that one. Its brackets close as it arrives.
-local function gate(a)
-    local t, best = a.time, nil
-    for _, e in ipairs(a.active) do
-        local d = e.gate
-        if d and d.time > t and t >= e.callTime and (not best or d.time < best.time) then
-            best = d
-        end
-    end
-    if not best then
-        return
-    end
-    local wait = best.time - t
-    local near = math.max(0, 1 - wait / 2.2)
-    local r = best.size + 46 * math.min(1, wait)
-    tint(mint, 0.05 + 0.1 * near)
-    g.circle("fill", best.x, best.y, best.size)
-    tint(mint, 0.3 + 0.7 * near)
-    g.setLineWidth(3 + 2 * near)
-    for k = 0, 3 do
-        g.arc("line", "open", best.x, best.y, r, k * pi / 2 + 0.45, k * pi / 2 + pi / 2 - 0.45, 12)
-    end
-end
-
---- The pursuer. Its colour tells its mood: violet follows, amber aims, pink hurts.
-local function chaser(a)
-    local n, t = a.chaser, a.time
-    if not n then
-        return
-    end
-    local l = n.lunge
-    if l and t < l.time then
-        local u = math.max(0, 1 - (l.time - t) / 0.9)
-        tint(amber, 0.25 + 0.5 * u)
-        g.setLineWidth(2 + 10 * (1 - u))
-        g.line(l.x, l.y, l.x + l.dx * 1060, l.y + l.dy * 1060)
-    end
-    local fast = l and t >= l.time
-    for k = fast and 9 or 0, 1, -1 do
-        local d = 24 * k
-        tint(pink, 0.36 - 0.035 * k)
-        g.circle("fill", n.x - n.lunge.dx * d, n.y - n.lunge.dy * d, 9 - 0.7 * k)
-    end
-    local color = fast and pink or l and amber or { 0.72, 0.58, 1 }
-    g.push()
-    g.translate(n.x, n.y)
-    g.rotate(n.angle)
-    g.scale(1.15 + 0.1 * sim.value(a.chart, "pulse", t))
-    -- Tip, cartridge and a bent piece of tone arm.
-    g.setColor(0.09, 0.03, 0.15)
-    g.polygon("fill", 26, 0, 6, -13, -16, -11, -16, 11, 6, 13)
-    tint(color)
-    g.setLineWidth(3)
-    g.polygon("line", 26, 0, 6, -13, -16, -11, -16, 11, 6, 13)
-    g.line(-16, 0, -34, 5 * math.sin(9 * t), -48, 9 * math.sin(9 * t - 0.8))
-    g.setColor(1, 0.96, 1)
-    g.polygon("fill", 25, 0, 9, -4, 9, 4)
-    g.circle("fill", -5, 0, 3.5)
-    g.pop()
-end
-
 --- A full Flow ring paid for one hit. The shield bursts outward.
 function V.power(a)
     local w = a.rescued
@@ -411,7 +350,9 @@ function V.scene(a)
     end
     local pulse = sim.value(a.chart, "pulse", t)
     -- Dim the scenery while a machine is performing.
-    g.setColor(0.01, 0.01, 0.04, t < scene.clear and 0.66 or 0.4)
+    -- The room wakes up with the song: dark and slow, then bright and fast.
+    local heat = sim.value(a.chart, "heat", t)
+    g.setColor(0.01, 0.01, 0.04, (t < scene.clear and 0.78 or 0.55) - 0.3 * heat)
     g.rectangle("fill", 64, 72, 1152, 576)
     local nearest = {}
     for _, e in ipairs(a.active) do
@@ -427,6 +368,18 @@ function V.scene(a)
         elseif e.machine and not e.shots then
             strike(a, e)
         end
+    end
+    local nextScene = a.chart.plan.scenes[scene.index + 1]
+    local rise = nextScene and nextScene.heat - scene.heat or 0
+    if rise > 0.18 and t > scene.clear then
+        -- Hold your breath: the light goes out before the song opens up.
+        g.setColor(0, 0, 0.02, 0.75 * (t - scene.clear) / math.max(0.2, scene.stop - scene.clear))
+        g.rectangle("fill", 64, 72, 1152, 576)
+    end
+    local before = a.chart.plan.scenes[scene.index - 1]
+    if before and scene.heat - before.heat > 0.18 and t - scene.time < 0.35 then
+        g.setColor(0.75, 0.6, 1, 0.45 * (1 - (t - scene.time) / 0.35))
+        g.rectangle("fill", 64, 72, 1152, 576)
     end
     local size = math.min(1, (t - scene.time) / 0.7, (scene.stop - t) / 0.4)
     if size > 0 then
@@ -444,8 +397,6 @@ function V.scene(a)
             shots(a, e, 0.6 * (1 - (t - ghosts.time) / 0.45))
         end
     end
-    gate(a)
-    chaser(a)
 end
 
 --- Incoming beats slide to the line. Hollow is the call, solid is the strike.

@@ -43,10 +43,6 @@ end
 local function patrol(a, scene, u, i, t)
     local settle = math.max(0, 1 - (t - scene.time) / 0.9) ^ 2 + math.max(0, 1 - (scene.clear - t) / 0.4) ^ 2
     u.x = 640 + u.side * (536 + 130 * settle)
-    if u.down and t < u.down then
-        -- Knocked off stage by the Flow wave. It slides back in later.
-        u.x = u.x + u.side * 190 * math.min(1, 8 * (t - u.down + 5), 2 * (u.down - t))
-    end
     local p, want = a.player, nil
     if u.fire and t < u.fire + 0.12 then
         want, u.mood = clamp(6 * (u.post - u.y), -240, 240), "arrive"
@@ -255,7 +251,7 @@ end
 
 --- A resident answers from its post. A visitor drops in on a parked player.
 function N.fire(a, q, v)
-    local p, guest = a.player, q.minion and q.scene.guest
+    local p, guest = a.player, not q.visitor and q.scene.guest
     if guest == "swarm" then
         return gather(a, Machines.event(q, "swarm"), q)
     end
@@ -269,9 +265,6 @@ function N.fire(a, q, v)
         end
     elseif guest then
         local u = posts(a, q.scene)[q.minion]
-        if u.down and q.time < u.down then
-            return nil
-        end
         u.post, u.fire = clamp(u.y + 0.2 * u.v, 130, q.machine == "equalizer" and 330 or 600), q.time
         x, y = 640 + u.side * 536, u.post
         e.post = q.minion

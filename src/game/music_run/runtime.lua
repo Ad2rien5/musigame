@@ -6,7 +6,6 @@ local Impact = require("music_run.impact")
 local Machines = require("music_run.machines")
 local Minions = require("music_run.minions")
 local Attacks = require("music_run.attacks")
-local Chaser = require("music_run.chaser")
 local Power = require("music_run.power")
 function M.compile(c, boss, path)
     require("music_run.timeline").attach(c, path)
@@ -81,7 +80,7 @@ end
 function M.prepare(c)
     Hunters.prepare(c, M.value)
     c.rest = {}
-    local clock, beat = { 0 }, 1
+    local clock, beat, flow = { 0 }, 1, { 0.44 }
     for i = 2, #c.features.energy do
         local t = (i - 1) / c.fps
         local beats = c.beats or {}
@@ -96,9 +95,10 @@ function M.prepare(c)
         local speed = 0.44
             + 0.27 * (c.features.bass[i] or 0)
             + 0.56 * math.max(pulse, (c.features.kick or {})[i] or 0)
-        clock[i] = clock[i - 1] + limit(speed, 0.44, 1) / c.fps
+        flow[i] = limit(speed, 0.44, 1)
+        clock[i] = clock[i - 1] + flow[i] / c.fps
     end
-    c.features.flowClock = clock
+    c.features.flowClock, c.features.flow = clock, flow
     local first
     for i = 1, #c.features.energy + 1 do
         if (c.features.energy[i] or 1) < 0.008 then
@@ -138,9 +138,6 @@ end
 
 -- One geometry definition for previews, the route filter and contact tests.
 function M.shape(c, e, t, forecast)
-    if e.chaser then
-        return Chaser.shape(e, t)
-    end
     if e.swarm then
         return Minions.shape(e, t)
     end
@@ -397,16 +394,27 @@ end
 
 local function schedule(a, item)
     local t = item.time
-    if item.chaser then
-        Chaser.call(a, t)
-        return
-    end
     local intensity = M.value(a.chart, "energy", t)
     if t >= a.finish or t - a.time < (item.machine and 0.3 or 0.75) or intensity < 0.025 then
         return
     end
     local level = Director.level(a.memory, t)
     if item.machine then
+        if item.support then
+            a.active[#a.active + 1] = Minions.fire(a, item, M.value)
+            return
+        end
+        -- Whoever stops reading the music gets a personal visit.
+        local d = a.director
+        local still = d.style == "camping" or d.style == "edge"
+        if still and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
+            a.lastAim = t
+            a.active[#a.active + 1] = Minions.fire(a, setmetatable({ visitor = true }, { __index = item }), M.value)
+            a.notice = {
+                time = a.time,
+                text = (d.style == "edge" and "YOU HUG THE EDGE" or "YOU STAND STILL") .. "   >   TWEETER",
+            }
+        end
         for _, e in ipairs(Attacks.make(a, item, M.value)) do
             a.active[#a.active + 1] = e
         end
@@ -596,7 +604,6 @@ function M.update(a, at, dx, dy)
         Director.observe(a)
         if c.plan and c.plan.events then
             Minions.update(a, M.value)
-            Chaser.update(a)
         end
         local item = a.memory.events[a.index]
         if not c.barrage then
@@ -632,8 +639,7 @@ function M.update(a, at, dx, dy)
                 local h = M.shape(c, e, t, e.machine ~= nil)
                 if danger(e.kind, h, p.x, p.y, c.barrage and 4 or 7) then
                     a.damage = a.damage or {}
-                    local source = e.chaser and "needle"
-                        or e.support and (e.swarm and "swarm" or e.homing and "hunters" or "aimed shots") or e.machine or e.kind
+                    local source = e.support and (e.swarm and "swarm" or e.homing and "hunters" or "aimed shots") or e.machine or e.kind
                     a.damage[source] = (a.damage[source] or 0) + 1
                     if a.damage[source] > (a.damage[a.worst] or 0) then
                         a.worst = source

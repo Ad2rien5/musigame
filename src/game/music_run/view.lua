@@ -223,7 +223,7 @@ local function field(s, a)
         Stage.enemy("hunter", u.x, u.y, p.x - u.x, p.y - u.y, violet)
     end
     for _, e in ipairs(a.active) do
-        if not e.machine and not e.chaser then
+        if not e.machine then
             hazard(a, e)
         end
     end
@@ -314,11 +314,13 @@ return function(s)
             from = 390
         end
         g.setColor(0.2, 0.22, 0.38)
-        g.rectangle("fill", from, 24, math.max(1, to - from), 8, 3)
+        -- Taller blocks are hotter scenes, so the arc of the level is visible.
+        local tall = x.heat and 4 + 16 * x.heat or 8
+        g.rectangle("fill", from, 34 - tall, math.max(1, to - from), tall, 2)
         local reached = math.min(to, progress(t))
         if reached > from then
             g.setColor(t < (x.stop or a.finish) and gold or mint)
-            g.rectangle("fill", from, 24, reached - from, 8, 3)
+            g.rectangle("fill", from, 34 - tall, reached - from, tall, 2)
         end
     end
     local boosted = score.bonus > t
@@ -359,7 +361,7 @@ return function(s)
                 .. "   ·   "
                 .. a.director.style
                 .. "   ·   "
-                .. (a.chaser and "needle " .. a.chaser.mood or "")
+                .. require("music_run.minions").moods(a)
                 .. (a.risk and string.format("   Risk %.0f%%", 100 * a.risk) or ""),
             70,
             5,

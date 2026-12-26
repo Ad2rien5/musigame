@@ -86,6 +86,23 @@ local function profile(c)
     end
     return z
 end
+--- How far a stretch of song is from opening low, peaking late and coming down.
+local function arc(z, first, last)
+    local lo, hi, from = 1, 0, z.blocks[first].time
+    local len = z.blocks[last].stop - from
+    for i = first, last do
+        lo, hi = math.min(lo, z.blocks[i].norm), math.max(hi, z.blocks[i].norm)
+    end
+    local off = 0
+    for i = first, last do
+        local b = z.blocks[i]
+        local u = ((b.time + b.stop) / 2 - from) / len
+        local ideal = u < 0.12 and 0.1 or u < 0.72 and 0.25 + 0.75 * (u - 0.12) / 0.6 or u < 0.88 and 1 or 0.35
+        local weight = u < 0.12 and 2.5 or 1
+        off = off + weight * math.abs((b.norm - lo) / math.max(0.2, hi - lo) - ideal) * (b.stop - b.time) / len
+    end
+    return off
+end
 local function window(c, z)
     if c.duration <= 60 then
         return 0, c.duration
@@ -112,7 +129,9 @@ local function window(c, z)
             local score = weight / len
                 + 0.11 * math.min(2, peaks)
                 - 1.4 * math.abs(len - goal) / goal
-                - 0.12 * (b.norm + q.norm)
+            if len >= math.min(c.duration, low) then
+                score = score - 1.6 * arc(z, i, j)
+            end
             if len >= math.min(c.duration, low) and score > best then
                 first, last, best = b.time, q.stop, score
             end

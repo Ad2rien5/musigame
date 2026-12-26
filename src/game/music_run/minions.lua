@@ -31,7 +31,7 @@ local function posts(a, scene)
         return a.posts
     end
     local list = { scene = scene, clock = a.time }
-    for i = 1, scene.minions do
+    for i = 1, scene.minions or 0 do
         local side = (i + scene.index) % 2 == 0 and 1 or -1
         list[i] = { side = side, y = 230 + 120 * (i - 1), v = 0, charge = 0 }
     end
@@ -227,7 +227,7 @@ function N.update(a, v)
             break
         end
     end
-    if scene and scene.minions > 0 then
+    if scene and (scene.minions or 0) > 0 then
         local list = posts(a, scene)
         while list.clock + dt <= a.time do
             list.clock = list.clock + dt

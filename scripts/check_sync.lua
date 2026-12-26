@@ -35,7 +35,7 @@ for index = 2, #arg do
         M.update(a, a.from + i / 60, math.cos(i * 0.026), math.sin(i * 0.027))
         local active, owner = 0, nil
         for _, e in ipairs(a.active) do
-            if a.time >= e.time and not e.held then
+            if a.time >= e.time and not e.held and not e.chaser then
                 active = active + 1
                 assert(not owner or owner == e.machine, "two machines share the stage")
                 owner = e.machine
@@ -66,7 +66,7 @@ for index = 2, #arg do
     print(index, c.plan.profile.difficulty, #c.plan.scenes, a.finish - a.from)
 end
 print("Songs, external grids, idle frame share, peak live shots", #arg - 1, external, quiet / math.max(frames, 1), peak)
-print("Strikes, on the beat or half beat, announced one bar ahead", births, onBeat, called)
+print("Strikes, on the beat or half beat, announced", births, onBeat, called)
 print("Bends or splits, on beat, small enemy strikes, on beat", turns, turnsOnBeat, minions, minionsOnBeat)
 assert(turns == turnsOnBeat and minions == minionsOnBeat)
 assert(births > 0 and onBeat / births >= 0.95 and called == births)

@@ -21,16 +21,6 @@ function FX.motor(s)
     if not motor:isPlaying() then motor:setLooping(true);motor:play() end
 end
 
--- Small rhythmic answers follow the melody up and down. They are not tuned to its key.
-function FX.tick(s,name,pitch,gain)
-    local sound=sounds[name]
-    if not sound or s.sfx<=0 then return end
-    sound:stop()
-    sound:setPitch(pitch)
-    sound:setVolume(s.sfx/100*gain)
-    sound:play()
-end
-
 function FX.play(s,name)
     if name=="perfect" and s.arena.cues.parry then return end
     if name=="perfect" and s.arena.verdict=="PERFECT" then name="perfectplus" end

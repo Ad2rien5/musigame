@@ -1,76 +1,46 @@
 # To do
 
-Collected from the playtest of `bb6a20c` on 26 December 2026. Overall feel is good. The order is a proposal.
+Version 18 writes the way out first. The song composes an escape path, then attacks close everything around it. Each stage below ends with a playtest, and the next one waits for its result.
 
-## 1. Replace the Metronome
+Playtest of `9093b0a`: the Drum Kit felt scattered, some attacks showed no way out, note sounds were unpleasant and turning shots into collectibles weakened the escape.
 
-The playtester did not enjoy it. Closing half the arena forces one move instead of offering a choice.
+## 1. One readable shape at a time
 
-- [x] Remove the Metronome from every level.
-- [x] Add a Drum Kit for drum-heavy songs. The kick explodes a ring, the snare fires a fan and the hats release a small swarm.
+- [x] Compose a route from melody, energy and beats. It never needs more than 70% of the player's speed.
+- [x] Build four attacks around it: the ring, the columns, the kick ring and the hi-hat curtain.
+- [x] Let one drum own each bar. The others only play along.
+- [x] Light up only the next opening.
+- [x] Replace separate small enemies with one pursuer, the Needle. It lunges in every fourth bar, while the machine rests.
+- [x] Remove collectible notes, their sounds and the screen-clearing wave.
+- [x] Let a full Flow ring absorb one hit.
+- [ ] Playtest one 3-star song. Do not continue until attacks stop feeling like noise.
 
-## 2. Steering behaviors as attacks
+## 2. AI level designer
 
-Use the course behaviors where the player can see them. This extends the pattern table in the original README and covers issues #12 and #13.
+- [ ] Propose several routes and attacks for each section and grow the best drafts with beam search.
+- [ ] Test drafts with delayed, cautious and corner bots.
+- [ ] Score music fit, target difficulty, variety, returning phrases and visual simplicity.
+- [ ] Reject drafts that cannot be solved or can be camped. Cache the winner per recording.
+- [ ] Show the number of drafts and the reason for the choice on the preparing screen. Aim for 20 seconds.
 
-| Behavior | In the game | Music |
-| --- | --- | --- |
-| Seek, pursuit | Homing shots that turn toward the player on each beat | Mids, vocals |
-| Arrive | Enemies brake into firing position | Transition into a scene |
-| Wander | Drifting enemies between attacks | Spectral change |
-| Flee, evade | Enemies retreat when the player comes close | High energy |
-| Separation, alignment, cohesion | A swarm that gathers, flies in formation and scatters | Bass gathers, hats scatter |
-| Obstacle avoidance | The swarm flows around the active machine | Energy |
-| Explode | A gathered swarm bursts | Drop or strong beat |
+## 3. Chases and the remaining attacks
 
-- [x] Homing shots have a limited turn rate, show the next turn and give up after a few beats. They are a deliberate exception to the rule that a target never moves after its warning.
-- [x] Let the route planner forecast shots that react to the player, from their locked turns and current velocity.
-- [x] Introduce at most one living enemy per star: hunters at 2, Tweeters at 3, the swarm at 4.
-- [x] Show the active behavior in the AI panel for the course demo.
+- [ ] Scroll the arena for 8 to 12 seconds at the drop and strongest chorus, at most twice per song.
+- [ ] Add spiral arms, staircase columns and a snare stream.
+- [ ] Give the Needle one ability per star: homing shots at 2, a Tweeter at 3, the swarm at 4.
+- [ ] End 5-star songs with a boss scene that combines what the song has shown.
 
-## 3. Level structure
+## 4. Release
 
-- [ ] Give every level a clear arc of introduction, development, twist, breather and finale.
-- [ ] Open each campaign chapter with the enemy or behavior it teaches.
-- [ ] Finish 5-star songs with the Maestro boss, which combines what the song has shown.
-- [ ] Recheck 5-star difficulty. The delayed bot finished 2 of 12 runs.
+- [ ] Rewrite the tutorial, which still shows old attacks.
+- [ ] Ship designed campaign levels and build the missing stem maps.
+- [ ] Retrain the risk tree, update the guides and package version 18.
+- [ ] Playtest with three people. Did they see the way out? Did they feel chased? Did two songs feel different?
 
-## 4. Make moving fun
-
-Controls stay movement only and top speed stays fixed.
-
-- [x] Turn cleared shots into notes that are pulled toward the player.
-- [x] Let close passes and notes fill Flow. A full bar releases a wave that hits the machine and clears small enemies.
-- [x] Give close passes, notes and hits their own sound, light and particles.
-- [x] Add a banking ship and a longer trail. Input stays instant.
-- [ ] Decide after a playtest whether a short acceleration helps.
-
-## 5. Bullet hell in front
-
-- [ ] Add denser signature patterns such as spirals, flowers and crossing curtains, always with a readable route.
-- [x] Quiet the skyline, grid and side bars so shots stand out.
-
-## 6. Menu and game interface
+## Menu and result screen
 
 Agree on the split with Ad2rien5 first. Issue #14 covers the menu, and the `Adrien` branch has a game-over window.
 
 - [ ] Reduce the main menu to Play, Songs, Campaign, Tutorial and Settings. Move AI Lab into Settings.
-- [ ] Put the selected song, its stars and its enemy at the center.
+- [ ] Put the selected song, its stars and its machines at the center.
 - [ ] Show the campaign as a path of chapters.
-- [x] In play, keep only lives, score, song progress and the beat line. Draw Flow around the ship.
-- [x] Redesign the health bar (issue #15).
-- [x] Use one openly licensed typeface.
-
-## 7. Music response
-
-- [x] Muffle the song briefly after a hit.
-- [x] Place note and close-pass sounds on quarter beats and let them follow the melody contour.
-- [ ] Store the song key during analysis, then tune those sounds to it.
-- [ ] Darken and thin the stage before a drop, then open everything together.
-
-## Before release
-
-- [ ] Rewrite the tutorial, which still shows old attacks.
-- [ ] Build the missing campaign stem maps and try SongFormer sections on six songs.
-- [ ] Retrain the risk tree, update the guides and package version 18.
-- [ ] Playtest with three people.

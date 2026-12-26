@@ -1,4 +1,5 @@
 local Machines = require("music_run.machines")
+local Route = require("music_run.route")
 local Shots = require("music_run.shots")
 -- Turns a song into scenes. One machine owns the stage at a time. It calls a
 -- rhythm with harmless light, then answers with the same rhythm for real.
@@ -110,6 +111,12 @@ local function rhythm(c, bar, star, count, v, least)
     return picked
 end
 
+-- Which part of the cast plays a new phrase. 1 is the song's own machine.
+local parts = { { 1, 2 }, { 1, 2 }, { 1, 2, 1, 3 }, { 1, 2, 3 }, { 1, 2, 3 } }
+-- One shape at a time: the next one starts when the last has gone past.
+local spaces = { 1.7, 1.5, 1.3, 1.15, 1.05 }
+
+--- The way out is composed first, then attacks are placed around it.
 function O.compose(c, plan, v)
     local list = bars(c, plan)
     if #list == 0 then
@@ -118,124 +125,87 @@ function O.compose(c, plan, v)
     end
     local star = plan.profile.difficulty
     local scenes, events, seen = stage(plan, list), {}, {}
-    local cast, ladder, rung, previous = Machines.cast(plan.profile), Machines.ladder[star], 0, nil
+    local cast, new, previous = Machines.cast(plan.profile), 0, nil
     plan.cast = cast
-    -- Shots may only split or bend on a beat or halfway between two.
-    local function bend(t, scene)
-        for i, x in ipairs(plan.beats) do
-            local half = plan.beats[i + 1] and (x + plan.beats[i + 1]) / 2 or x
-            for _, at in ipairs({ x, half }) do
-                if at >= t + 0.5 then
-                    return at < math.min(t + 1.1, scene.clear) and at or nil
-                end
-            end
-        end
+    local usual = { kick = 1e-6, hat = 1e-6 }
+    for _, t in ipairs(plan.beats) do
+        usual.kick, usual.hat = usual.kick + v(c, "kick", t), usual.hat + v(c, "hat", t)
     end
-    -- Beat one leans to the kick, the backbeat to the snare, the rest to the hats.
-    local function drum(o)
-        local at = o.index % 1 > 0 and "hat" or o.index % 2 == 1 and "kick" or "snare"
-        local best, score
-        for _, k in ipairs({ "kick", "snare", "hat" }) do
-            local n = v(c, k, o.time) + (k == at and 0.35 or 0)
-            if not score or n > score then
-                best, score = k, n
-            end
+    -- The drum that stands out most in a bar owns that bar.
+    local function drum(bar, last, again)
+        if again >= 2 then
+            return last == "kick" and "hat" or "kick"
         end
-        return best
-    end
-    local function support(scene, at, cue)
-        cue.machine, cue.scene, cue.phase, cue.star = scene.machine, scene, scene.phase, star
-        cue.time, cue.launchTime, cue.impactTime, cue.warningTime = at, at, at, at - 0.9
-        cue.support, cue.pattern = true, scene.guest
-        events[#events + 1] = cue
+        local kick, hat = 0, 0
+        for _, t in ipairs(bar.beats) do
+            kick, hat = kick + v(c, "kick", t), hat + v(c, "hat", t)
+        end
+        return kick / usual.kick >= hat / usual.hat and "kick" or "hat"
     end
     for number, scene in ipairs(scenes) do
         local p = scene.phase
-        -- A returning phrase brings its attack back in a stronger form.
+        -- A returning phrase brings its machine and its path back.
         local role = seen[p.id]
         if number == #scenes and number > 1 then
-            role = { machine = cast[1], twist = Machines.finale[star], visits = 0 }
+            role = { machine = cast[1], visits = 0 }
         elseif not role or role == previous then
-            rung = rung + 1
-            local idea = ladder[1 + (rung - 1) % #ladder]
-            role = { machine = cast[idea[1]], twist = idea[2], visits = 0 }
+            new = new + 1
+            role = { machine = cast[parts[star][1 + (new - 1) % #parts[star]]], visits = 0 }
             seen[p.id] = role
         end
         role.visits = role.visits + 1
-        scene.machine, scene.visit, scene.twist, previous = role.machine, role.visits, role.twist, role
-        local guest = Machines.guests[role.twist] and role.twist
-        scene.guest, scene.minions = guest or nil, guest == "tweeter" and (star > 3 and 2 or 1) or 0
-        local canon = star == 5 or star >= 3 and p.peak
-        local unit, step, last = 0, 0, scene.time
-        local final
-        for b = 2, #scene.bars - 1, canon and 1 or 2 do
+        scene.machine, scene.visit, previous = role.machine, role.visits, role
+    end
+    plan.scenes = scenes
+    plan.route = Route.compose(c, scenes, star, v)
+    for number, scene in ipairs(scenes) do
+        local p = scene.phase
+        local unit, step, last, strongest, again = 0, 0, scene.time, nil, 0
+        for b = 2, #scene.bars - 1 do
             local bar, call = scene.bars[b], scene.bars[b - 1]
-            local grow = (b - 1) / math.max(1, #scene.bars - 2)
-            local force = clamp(0.3 * grow + 0.2 * number / #scenes + 0.3 * p.norm + (p.peak and 0.2 or 0) + 0.08 * (scene.visit - 1), 0, 1)
-            local count = unit == 0 and 2 or force > 0.55 and 4 or 3
-            if guest then
-                count = 2
-            end
-            local taken = {}
-            for i, o in ipairs(rhythm(c, bar, star, count, v, scene.machine == "equalizer" and 0.5 or 0)) do
-                step = step + 1
-                local lead = call.beats[math.floor(o.index)] or call.beats[#call.beats]
-                if o.index % 1 > 0 then
-                    lead = lead + o.time - bar.beats[math.floor(o.index)]
+            if (b - 2) % 4 == 3 or #scene.bars < 7 and #scene.bars > 3 and b == #scene.bars - 1 then
+                -- Every fourth bar the machine rests and the Needle lunges.
+                local at = bar.beats[math.min(2, #bar.beats)]
+                events[#events + 1] = { chaser = true, scene = scene, phase = p, time = at, launchTime = at, impactTime = at, warningTime = at - 0.9 }
+            else
+                local grow = (b - 1) / math.max(1, #scene.bars - 2)
+                local force = clamp(0.3 * grow + 0.2 * number / #scenes + 0.3 * p.norm + (p.peak and 0.2 or 0) + 0.08 * (scene.visit - 1), 0, 1)
+                local space = spaces[star] * (scene.machine == "equalizer" and 0.8 or 1)
+                local name
+                if scene.machine == "drumkit" then
+                    name = drum(bar, strongest, again)
+                    again = name == strongest and again + 1 or 1
+                    strongest = name
                 end
-                lead = math.min(lead, o.time - 0.9)
-                final = {
-                    machine = scene.machine,
-                    scene = scene,
-                    phase = p,
-                    star = star,
-                    force = force,
-                    unit = unit,
-                    step = step,
-                    first = i == 1,
-                    wait = o.time - last,
-                    time = o.time,
-                    launchTime = o.time,
-                    impactTime = o.time,
-                    warningTime = lead,
-                    pattern = scene.machine,
-                    power = o.power,
-                    drum = drum(o),
-                    twist = not guest and scene.twist or nil,
-                }
-                if final.twist == "split" or final.twist == "turn" then
-                    final.turn = bend(o.time, scene)
-                end
-                taken[#taken + 1] = o.time
-                last = o.time
-                events[#events + 1] = final
-            end
-            -- A swarm lives for four bars and bursts on a downbeat.
-            if guest == "swarm" and (b - 2) % 4 == 0 then
-                local last = scene.bars[math.min(b + 3, #scene.bars)].time
-                if last - bar.time > 2.5 then
-                    support(scene, bar.time, { minion = 1, burst = last })
-                end
-            -- Others answer in the widest hole the machine leaves in the bar.
-            elseif guest and guest ~= "swarm" then
-                local at, room = nil, 0.3
-                for _, t in ipairs(bar.beats) do
-                    local free = math.huge
-                    for _, x in ipairs(taken) do
-                        free = math.min(free, math.abs(x - t))
-                    end
-                    if free > room and t < scene.rest then
-                        at, room = t, free
+                for _, o in ipairs(rhythm(c, bar, star, 3, v, space)) do
+                    if step == 0 or o.time - last >= space then
+                        step = step + 1
+                        local lead = call.beats[math.floor(o.index)] or call.beats[#call.beats]
+                        if o.index % 1 > 0 then
+                            lead = lead + o.time - bar.beats[math.floor(o.index)]
+                        end
+                        events[#events + 1] = {
+                            machine = scene.machine,
+                            scene = scene,
+                            phase = p,
+                            star = star,
+                            force = force,
+                            unit = unit,
+                            step = step,
+                            wait = o.time - last,
+                            time = o.time,
+                            launchTime = o.time,
+                            impactTime = o.time,
+                            warningTime = math.min(lead, o.time - 0.9),
+                            pattern = scene.machine,
+                            power = o.power,
+                            drum = name,
+                        }
+                        last = o.time
                     end
                 end
-                if at then
-                    support(scene, at, { minion = 1 + unit % math.max(1, scene.minions) })
-                end
+                unit = unit + 1
             end
-            unit = unit + 1
-        end
-        if final then
-            final.last = true
         end
     end
     table.sort(events, function(a, b)
@@ -244,7 +214,6 @@ function O.compose(c, plan, v)
         end
         return a.time < b.time
     end)
-    plan.scenes = scenes
     return events
 end
 
@@ -384,7 +353,8 @@ local function search(a, at, sim, v)
 end
 
 local period, latency = 1.5, 0.5
---- Plan ahead in small pieces. Results switch at a fixed song time so frame
+--- An independent check for tests: is there any way through at all?
+-- Plans ahead in small pieces. Results switch at a fixed song time so frame
 -- rate cannot change the score.
 function O.plan(a, sim, v)
     local t = a.time
@@ -406,14 +376,6 @@ function O.plan(a, sim, v)
         until slice >= 4 and t < a.jobEnd or coroutine.status(a.job) == "dead"
         if t >= a.jobEnd then
             a.lane, a.job = a.jobResult, nil
-            -- Last resort. Thin attacks that have only been announced.
-            if not a.lane then
-                for _, e in ipairs(a.active) do
-                    if e.machine and e.shots and t < e.time and not e.thinned and not e.homing then
-                        Machines.thin(e)
-                    end
-                end
-            end
             a.stats.lanes = (a.stats.lanes or 0) + 1
             a.stats.noLane = (a.stats.noLane or 0) + (a.lane and 0 or 1)
         end

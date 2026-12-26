@@ -5,8 +5,9 @@ local Level = require("music_run.level")
 local Impact = require("music_run.impact")
 local Machines = require("music_run.machines")
 local Minions = require("music_run.minions")
+local Attacks = require("music_run.attacks")
+local Chaser = require("music_run.chaser")
 local Power = require("music_run.power")
-local Orchestra = require("music_run.orchestra")
 function M.compile(c, boss, path)
     require("music_run.timeline").attach(c, path)
     M.prepare(c)
@@ -137,6 +138,9 @@ end
 
 -- One geometry definition for previews, the route filter and contact tests.
 function M.shape(c, e, t, forecast)
+    if e.chaser then
+        return Chaser.shape(e, t)
+    end
     if e.swarm then
         return Minions.shape(e, t)
     end
@@ -393,35 +397,21 @@ end
 
 local function schedule(a, item)
     local t = item.time
+    if item.chaser then
+        Chaser.call(a, t)
+        return
+    end
     local intensity = M.value(a.chart, "energy", t)
     if t >= a.finish or t - a.time < (item.machine and 0.3 or 0.75) or intensity < 0.025 then
         return
     end
     local level = Director.level(a.memory, t)
     if item.machine then
-        if t < (a.stunned or 0) then
-            return
-        end
-        local d = a.director
-        local still = d.style == "camping" or d.style == "edge"
-        if item.support then
-            a.active[#a.active + 1] = Minions.fire(a, item, M.value)
-            return
-        end
-        if still and not item.scene.guest and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
-            a.lastAim = t
-            a.active[#a.active + 1] = Minions.fire(a, item, M.value)
-            a.notice = {
-                time = a.time,
-                text = (d.style == "edge" and "YOU HUG THE EDGE" or "YOU STAND STILL") .. "   >   TWEETER",
-            }
-        end
-        a.room = balance.caps[item.star] - Orchestra.live(a, t, M.value)
-        for _, e in ipairs(Machines.attack(a, item, M.value)) do
+        for _, e in ipairs(Attacks.make(a, item, M.value)) do
             a.active[#a.active + 1] = e
         end
         a.stats.kinds[item.pattern] = (a.stats.kinds[item.pattern] or 0) + 1
-        a.decision = item.machine .. " / " .. (still and d.style or "beat")
+        a.decision = item.machine .. " / route " .. (item.drum or "beat")
         return
     end
     if a.chart.barrage then
@@ -605,9 +595,8 @@ function M.update(a, at, dx, dy)
         a.silent = c.rest[1 + math.floor(t * c.fps)]
         Director.observe(a)
         if c.plan and c.plan.events then
-            Orchestra.plan(a, M, M.value)
             Minions.update(a, M.value)
-            Power.update(a, M.shape)
+            Chaser.update(a)
         end
         local item = a.memory.events[a.index]
         if not c.barrage then
@@ -629,6 +618,11 @@ function M.update(a, at, dx, dy)
                         Score.complete(a.score, e)
                     end
                 end
+                if e.machine and e.shots then
+                    -- Leftovers fade out on screen and can no longer hurt.
+                    a.faded = a.faded and t - a.faded.time < 0.1 and a.faded or { time = t }
+                    a.faded[#a.faded + 1] = e
+                end
                 table.remove(a.active, i)
             elseif a.silent and t >= e.time then
                 e.held = e.held or t
@@ -638,14 +632,16 @@ function M.update(a, at, dx, dy)
                 local h = M.shape(c, e, t, e.machine ~= nil)
                 if danger(e.kind, h, p.x, p.y, c.barrage and 4 or 7) then
                     a.damage = a.damage or {}
-                    local source = e.support and (e.swarm and "swarm" or e.homing and "hunters" or "aimed shots") or e.machine or e.kind
+                    local source = e.chaser and "needle"
+                        or e.support and (e.swarm and "swarm" or e.homing and "hunters" or "aimed shots") or e.machine or e.kind
                     a.damage[source] = (a.damage[source] or 0) + 1
                     if a.damage[source] > (a.damage[a.worst] or 0) then
                         a.worst = source
                     end
                     e.damaged = true
-                    Score.hit(a.score)
-                    a.hp, a.immune = a.hp - 1, t + (c.plan and balance.immunity or 1.5)
+                    if not Power.absorb(a, M.shape) then
+                        a.hp, a.immune = a.hp - 1, t + (c.plan and balance.immunity or 1.5)
+                    end
                 end
                 if (e.shots or e.swarm) and not h.waiting then
                     Shots.graze(a, e, h)

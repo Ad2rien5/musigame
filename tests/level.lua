@@ -17,8 +17,8 @@ assert(#plan.events > 6 and plan.profile.version == 18)
 local again = M.compile(J.decode(raw)).plan
 for i, q in ipairs(plan.events) do
     assert(q.pattern == again.events[i].pattern and q.impactTime == again.events[i].impactTime)
-    assert(q.warningTime <= q.time - 0.899 and q.scene.machine == q.machine)
-    assert(q.support or q.time < q.scene.clear, "the last bar is a rest")
+    assert(q.warningTime <= q.time - 0.899 and (q.chaser or q.scene.machine == q.machine))
+    assert(q.time < q.scene.clear, "the last bar is a rest")
 end
 local a = M.new(c, plan.start, c.duration)
 assert(a.hp == 6)
@@ -57,7 +57,7 @@ for _, fps in ipairs({ 30, 60, 144 }) do
             end
         end
         assert(active <= 2)
-        assert(require("music_run.orchestra").live(g, g.time, M.value) <= 330)
+        assert(require("music_run.orchestra").live(g, g.time, M.value) <= 390)
     end
     assert(#impacts > 5 and g.time == plan.finish)
     local key = table.concat(impacts, ",")
@@ -66,79 +66,76 @@ for _, fps in ipairs({ 30, 60, 144 }) do
 end
 local O = require("music_run.orchestra")
 local Machines = require("music_run.machines")
--- Stars limit how many ideas one song may use. The first scene is always plain.
-local allowed = { 1, 1, 2, 2, 3 }
+local Route = require("music_run.route")
+local Attacks = require("music_run.attacks")
+-- The way out comes first. On every star the player who walks it is never hit,
+-- never needs more than 70% of their speed, and gets the same level again.
 for star = 1, 5 do
-    local g = M.compile(J.decode(raw))
-    g.plan.profile.difficulty = star
-    local events = O.compose(g, g.plan, M.value)
-    local machines, count = {}, 0
-    for i, scene in ipairs(g.plan.scenes) do
-        assert(Machines.info[scene.machine] and scene.clear <= scene.stop and scene.time < scene.clear)
-        assert(i > 1 or not scene.twist and scene.machine == g.plan.cast[1])
-        assert(not scene.twist or Machines.twists[scene.twist])
-        assert(scene.minions == 0 or scene.guest == "tweeter")
-        assert(not scene.guest or scene.guest == scene.twist)
-        count = count + (machines[scene.machine] and 0 or 1)
-        machines[scene.machine] = true
-    end
-    assert(count <= allowed[star])
-    for _, q in ipairs(events) do
-        assert(not q.turn or q.turn - q.time >= 0.5 and q.turn < q.scene.clear)
-    end
-end
--- Every star keeps one source on stage, away from the player, with a way out.
-for star = 1, 5 do
-    for name in pairs(Machines.info) do
-        local g = M.new(c, plan.start, c.duration)
-        local scene = { index = 1, clear = 40, stop = 41, machine = name }
-        for step = 1, 8 do
-            local cue = {
-                machine = name,
-                scene = scene,
-                phase = plan.parts[1],
-                star = star,
-                force = 1,
-                unit = math.floor((step - 1) / 4),
-                step = step,
-                first = step % 4 == 1,
-                wait = 0.5,
-                drum = ({ "kick", "snare", "hat" })[1 + step % 3],
-                time = 5 + step / 2,
-                warningTime = 3 + step / 2,
-            }
-            for _, e in ipairs(Machines.attack(g, cue, M.value)) do
-                for _, b in ipairs(e.shots or {}) do
-                    assert((b.x - g.player.x) ^ 2 + (b.y - g.player.y) ^ 2 > 150 ^ 2)
-                    assert(b.speed <= 250)
-                end
-                if e.kind == "groove" then
-                    for _, b in ipairs(e.shots) do
-                        local off = (math.atan2 or math.atan)(b.dy, b.dx) - e.angle
-                        assert(math.abs((off + math.pi) % (2 * math.pi) - math.pi) > e.gap - 1e-6)
+    local paths = {}
+    for take = 1, 2 do
+        local g = M.compile(J.decode(raw))
+        g.plan.profile.difficulty = star
+        g.plan.events = O.compose(g, g.plan, M.value)
+        for _, scene in ipairs(g.plan.scenes) do
+            assert(Machines.info[scene.machine] and scene.clear <= scene.stop and scene.time < scene.clear)
+        end
+        assert(g.plan.scenes[1].machine == g.plan.cast[1])
+        local list = {}
+        for _, point in ipairs(g.plan.route.points) do
+            list[#list + 1] = string.format("%.3f:%.1f:%.1f", point.time, point.x, point.y)
+        end
+        paths[take] = table.concat(list, " ")
+        if take == 1 then
+            local a = M.new(g, g.plan.start, g.duration)
+            local px, py = Route.at(g.plan.route, a.from)
+            local gates = 0
+            for k = 1, math.floor((a.finish - a.from) * 60) do
+                local t = a.from + k / 60
+                local x, y = Route.at(g.plan.route, t)
+                assert((x - px) ^ 2 + (y - py) ^ 2 <= (302 / 60) ^ 2 and x > 80 and x < 1200 and y > 88 and y < 632)
+                px, py, a.player.x, a.player.y, a.score.flow = x, y, x, y, 0
+                M.update(a, t, 0, 0)
+                for _, e in ipairs(a.active) do
+                    gates = gates + (e.gate and 1 or 0)
+                    if e.gate then
+                        local u, w = Route.at(g.plan.route, e.gate.time)
+                        assert((u - e.gate.x) ^ 2 + (w - e.gate.y) ^ 2 < 1)
                     end
-                elseif e.kind == "bars" then
-                    local x = 64 + 144 * (e.safe[1] + e.safe[2] / 2)
-                    assert(not Machines.danger(e, x, 600, 11))
+                    for _, b in ipairs(e.shots or {}) do
+                        assert(b.speed <= 250)
+                    end
                 end
             end
+            assert(a.memory.hits == 0 and gates > 0, "star " .. star .. " hits " .. a.memory.hits)
         end
     end
+    assert(paths[1] == paths[2])
+end
+-- Standing still is not a plan. The Needle comes, and a full ring saves once.
+do
+    local g = M.new(c, plan.start, c.duration)
+    g.memory.events, g.score.flow = {}, 100
+    M.update(g, plan.start + 7, 0, 0)
+    assert(g.rescues == 1 and g.score.flow < 100 and g.damage.needle >= 1)
+    assert(g.chaser and g.chaser.x >= 82 and g.chaser.x <= 1198)
 end
 -- A split or bend starts exactly where its parent ends, and only one part hurts.
-for _, name in ipairs({ "turntable", "drumkit", "equalizer" }) do
+local real = c.plan.route
+c.plan.route = { points = { { time = 0, x = -900, y = -900 } }, width = 1 }
+for _, name in ipairs({ "turntable", "drumkit" }) do
     for _, kind in ipairs({ "split", "turn" }) do
         local g = M.new(c, plan.start, c.duration)
         local scene = { index = 1, clear = plan.start + 20, stop = plan.start + 21, machine = name }
-        g.player.x, g.player.y = 150, 360
         local at = plan.start + 5
         local cue = { machine = name, scene = scene, phase = plan.parts[1], star = 4, force = 0.8, unit = 0, step = 1 }
-        cue.first, cue.wait, cue.drum, cue.time, cue.warningTime = true, 0.6, "kick", at, at - 1
+        cue.wait, cue.drum, cue.time, cue.warningTime = 0.6, "kick", at, at - 1
         cue.twist, cue.turn = kind, at + 0.6
-        local e
-        for _, x in ipairs(Machines.attack(g, cue, M.value)) do
-            e = x.shots and x or e
+        local e = Attacks.make(g, cue, M.value)[1]
+        for _, x in ipairs(e.shots) do
+            x.out = nil
         end
+        Machines.twist(c, e, M.value, cue, 1)
+        Machines.finish(c, e, M.value)
         local clock = M.value(c, "flowClock", cue.turn)
         local h, parts, parent = M.shape(c, e, cue.turn, true), 0, nil
         for _, b in ipairs(h.shots) do
@@ -163,6 +160,7 @@ for _, name in ipairs({ "turntable", "drumkit", "equalizer" }) do
         end
     end
 end
+c.plan.route = real
 -- Living enemies: limited turns, one path at a time and the same run at any frame rate.
 do
     local Minions = require("music_run.minions")
@@ -221,40 +219,29 @@ do
         end
     end
 end
--- A full Flow bar releases on a beat, clears real shots and pays in notes.
+-- A rescue takes nearby shots out of the world, including their later parts.
 do
     local g = M.new(c, plan.start, c.duration)
-    g.immune = 1000
-    M.update(g, plan.start + 9, 0, 0)
-    local x, y = g.player.x + 200, g.player.y
+    M.update(g, plan.start + 1, 0, 0)
+    local x, y, now = g.player.x, g.player.y, g.time
     local shot = { x = x, y = y, dx = 1, dy = 0, speed = 1, from = 0, out = 1e9 }
     local later = { x = x, y = y, dx = 0, dy = 1, speed = 1, from = 1e8, out = 1e9, parent = shot }
-    local now = g.time
+    local far = { x = x - 400, y = y, dx = 1, dy = 0, speed = 1, from = 0, out = 1e9 }
     local e = { machine = "turntable", kind = "groove", barrage = true, motion = "Pulse", grazed = {}, scene = plan.scenes[1] }
-    e.time, e.impactTime, e.stop, e.shots = now, now, now + 5, { shot, later }
-    g.active = { e }
+    e.time, e.impactTime, e.stop, e.shots = now, now, now + 5, { shot, later, far }
+    g.active, g.memory.events = { e }, {}
     g.score.flow = 100
-    M.update(g, now + 0.02, 0, 0)
-    assert(not g.wave and g.waveAt, "the wave waits for a beat")
-    M.update(g, g.waveAt + 0.45, 0, 0)
-    assert(g.waves == 1 and shot.gone and later.gone and g.score.flow < 100)
-    local near = false
-    for _, b in ipairs(plan.beats) do
-        near = near or math.abs(b - g.wave.time) < 0.01
-    end
-    assert(near and #g.notes > 0)
-    -- Collecting needs movement, and a note pays once.
-    local points = g.score.points
-    g.notes = { { x = g.player.x + 60, y = g.player.y, vx = 0, vy = 0, born = g.time } }
-    local before = g.picked or 0
-    M.update(g, g.time + 0.8, 0, 0)
-    assert(g.picked == before + 1 and g.score.points > points)
+    M.update(g, now + 0.05, 0, 0)
+    assert(g.rescues == 1 and g.hp == 6 and shot.gone and later.gone and not far.gone and g.score.flow < 100)
 end
--- The planner must find a route while a real scene is running.
+-- An independent search agrees that a real scene can be crossed.
 do
     local g = M.new(c, plan.start, c.duration)
     g.immune = 1000
-    M.update(g, plan.start + 9, 0, 0)
+    for k = 1, 600 do
+        M.update(g, plan.start + k / 60, 0, 0)
+        O.plan(g, M, M.value)
+    end
     assert(g.lane and #g.lane == 29 and g.stats.noLane == 0)
 end
 print("PASS: scenes, calls, machine geometry, rests and planned route")

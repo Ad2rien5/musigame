@@ -26,7 +26,13 @@ return function(chart, bot, options)
                 -- Machines call one bar ahead, so a person plans further than 0.35 s.
                 horizon = chart.plan and chart.plan.scenes and 28 or 14
             end
-            local frames = {}
+            local frames, gate = {}, nil
+            for _, e in ipairs(bot == "human" and game.active or {}) do
+                local d = e.gate
+                if d and d.time > game.time and game.time >= e.warningTime + delay + 0.18 and (not gate or d.time < gate.time) then
+                    gate = d
+                end
+            end
             for j = 1, horizon do
                 local frame = {}
                 local t = game.time + j * 0.025
@@ -59,6 +65,10 @@ return function(chart, bot, options)
                     end
                     u, v = math.max(72, math.min(1208, u)), math.max(80, math.min(640, v))
                     score = score - (math.abs(u - 640) + math.abs(v - 360)) * 0.0001
+                    if gate then
+                        -- People walk toward the opening they are shown.
+                        score = score - math.sqrt((u - gate.x) ^ 2 + (v - gate.y) ^ 2) * 0.002 / j
+                    end
                     for _, e in ipairs(game.active) do
                         local t = game.time + dt
                         if

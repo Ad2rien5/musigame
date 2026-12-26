@@ -24,31 +24,10 @@ local function respond(s, r, a)
         muffle(s.track.source, 0.97 * dull)
         r.dull = dull > 0 or nil
     end
-    if (a.waves or 0) > (r.waves or 0) then
+    if (a.rescues or 0) > (r.rescues or 0) then
         FX.play(s, "boost")
     end
-    r.waves = a.waves or 0
-    if (a.picked or 0) > (r.picked or 0) then
-        r.cue = "note"
-    elseif a.score.grazes > (r.grazes or 0) and r.cue ~= "note" then
-        r.cue = "graze"
-    end
-    r.picked, r.grazes = a.picked or 0, a.score.grazes
-    local beats, i = a.chart.plan.beats, r.beat or 1
-    while beats[i + 1] and beats[i + 1] <= t do
-        i = i + 1
-    end
-    r.beat = i
-    local from, to = beats[i] or t, beats[i + 1] or t + 0.5
-    local slot = i * 4 + math.floor(4 * math.max(0, t - from) / math.max(0.1, to - from))
-    if slot ~= r.slot then
-        r.slot = slot
-        if r.cue then
-            local rise = Runtime.value(a.chart, "pitch", t)
-            FX.tick(s, r.cue == "note" and "chime" or "graze", 0.85 + 0.5 * rise, r.cue == "note" and 0.5 or 0.8)
-            r.cue = nil
-        end
-    end
+    r.rescues = a.rescues or 0
 end
 
 local function stop(s)
@@ -243,7 +222,7 @@ begin = function(s, retry)
     r.best = s.records[r.key] or 0
     r.unsaved = nil
     r.mode, r.count, r.hit = "count", 3, nil
-    r.tick, r.waves, r.picked, r.grazes, r.beat, r.cue, r.dull = nil, nil, nil, r.arena.score.grazes, nil, nil, nil
+    r.tick, r.rescues, r.dull = nil, nil, nil
     muffle(s.track.source, 0)
     s.track.source:setVolume(s.volume / 100)
     s.track.source:seek(start)

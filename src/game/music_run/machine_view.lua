@@ -59,8 +59,8 @@ local function load()
     end
 end
 
-local function shots(a, e)
-    local now = e.held or a.time
+local function shots(a, e, faint)
+    local now = faint and e.stop - 0.001 or e.held or a.time
     local rays, clock = sim.shape(a.chart, e, now, true), sim.value(a.chart, "flowClock", now)
     local birth = 1 + 0.5 * math.max(0, 1 - (now - e.time) / 0.16)
     local scale = birth * (1 + 0.14 * sim.value(a.chart, "pulse", a.time)) / 3
@@ -89,7 +89,7 @@ local function shots(a, e)
         end
     end
     -- The stage clears by fading. Faded shots are already gone from the collision list.
-    g.setColor(1, 1, 1, e.held and 0.35 or 1)
+    g.setColor(1, 1, 1, faint or e.held and 0.35 or 1)
     for i, b in ipairs(rays.shots) do
         if clock < b.out and clock >= (b.from or 0) then
             local shake = b.kind == "big" and 0.16 * soon * math.sin(now * 70 + i) or 0
@@ -109,38 +109,21 @@ local function announce(a, e, nearest)
     if alpha <= 0 then
         return
     end
-    if e.kind == "groove" then
-        for i = 1, 6 do
-            local r = Machines.disc + 24 + 34 * i
-            tint(mint, alpha * (1 - i / 9))
-            g.setLineWidth(5)
-            g.arc("line", "open", 640, 360, r, e.angle - e.gap * 0.8, e.angle + e.gap * 0.8, 24)
-        end
-        tint(amber, alpha)
-        g.setLineWidth(3)
-        g.arc("line", "open", 640, 360, Machines.disc + 14, e.angle + e.gap, e.angle + 2 * pi - e.gap, 64)
-    elseif e.kind == "disc" then
+    if e.kind == "disc" then
         tint(amber, 0.4 + 0.5 * u)
         g.setLineWidth(3)
-        g.circle("line", 640, 360, Machines.disc + 6)
-    elseif e.kind == "kick" or e.kind == "snare" then
+        g.circle("line", e.disc[1], e.disc[2], e.disc[3] + 6)
+    elseif e.kind == "groove" or e.kind == "kick" then
+        -- The ring closes in on its source and lets go on the beat.
         local d = e.from
         tint(amber, alpha)
         g.setLineWidth(3)
         g.circle("line", d[1], d[2], d[3] + 8 + 40 * (1 - u))
-        for i = -(e.half or -1), e.half or 0 do
-            local dx, dy = math.cos(e.aim + e.step * i), math.sin(e.aim + e.step * i)
-            g.setLineWidth(i == 0 and 2 or 1)
-            tint(amber, alpha * (i == 0 and 0.8 or 0.4))
-            g.line(d[1] + dx * 70, d[2] + dy * 70, d[1] + dx * 1300, d[2] + dy * 1300)
-        end
     elseif e.kind == "hat" then
         tint(amber, alpha)
         g.setLineWidth(3)
         for _, b in ipairs(e.shots) do
-            if b.y > 70 and not b.from then
-                g.line(b.x, 76, b.x, 92 + 16 * u)
-            end
+            g.line(b.x, 76, b.x, 92 + 16 * u)
         end
     elseif e.rects then
         -- Two overlapping outlines are unreadable. Later strikes only mark their exit.
@@ -151,15 +134,6 @@ local function announce(a, e, nearest)
             g.setLineWidth(2)
             g.rectangle("line", r[1], r[2], r[3] - r[1], r[4] - r[2])
         end
-        local x, w = 72, 0
-        if e.safe then
-            w = 1152 / Machines.columns
-            x, w = 64 + e.safe[1] * w + 6, e.safe[2] * w - 12
-        end
-        tint(mint, (nearest and 0.13 or 0.07) * alpha)
-        g.rectangle("fill", x, 72, w, 576)
-        tint(mint, alpha)
-        g.rectangle("fill", x, 640, w, 6, 3)
     elseif e.kind == "hunter" then
         local x, y = e.emitter.x, e.emitter.y
         for _, b in ipairs(e.shots) do
@@ -205,7 +179,7 @@ function body.turntable(a, scene, size, pulse)
     g.circle("fill", 640, 360, r + 5)
     local hot = false
     for _, e in ipairs(a.active) do
-        hot = hot or e.disc and t >= e.time
+        hot = hot or e.disc and e.machine == "turntable" and t >= e.time
     end
     for i = 1, 5 do
         g.setColor(0.62, 0.5, 1, 0.22 + 0.3 * pulse)
@@ -241,9 +215,13 @@ end
 function body.drumkit(a, scene, size, pulse)
     local t, hit = a.time, {}
     for _, e in ipairs(a.active) do
-        if e.drum and t >= e.time then
-            hit[e.drum] = math.max(hit[e.drum] or 0, 1 - (t - e.time) / 0.22)
+        if e.machine == "drumkit" and Machines.drums[e.kind] and t >= e.time then
+            hit[e.kind] = math.max(hit[e.kind] or 0, 1 - (t - e.time) / 0.22)
         end
+    end
+    -- The other drums only play along.
+    for name in pairs(Machines.drums) do
+        hit[name] = math.max(hit[name] or 0, 0.45 * sim.value(a.chart, name, t))
     end
     for name, d in pairs(Machines.drums) do
         local u = math.max(hit[name] or 0, 0)
@@ -272,10 +250,9 @@ function body.drumkit(a, scene, size, pulse)
 end
 function body.equalizer(a, scene, size, pulse)
     local w = 1152 / Machines.columns
-    local keys = { "bass", "kick", "bass", "snare", "vocals", "other", "snare", "hat" }
     for i = 0, Machines.columns - 1 do
         local x = 64 + i * w
-        local h = 46 * size * (0.15 + 0.85 * sim.value(a.chart, keys[i + 1], a.time))
+        local h = 46 * size * (0.15 + 0.85 * sim.value(a.chart, Machines.keys[i + 1], a.time))
         for j = 0, math.floor(h / 8) do
             g.setColor(0.62, 0.5, 1, 0.5 - 0.05 * j)
             g.rectangle("fill", x + 10, 638 - 8 * j, w - 20, 5)
@@ -348,25 +325,78 @@ local function minions(a, scene)
     end
 end
 
--- Mint is always good news: notes to collect and the wave that made them.
-function V.power(a)
-    local t, w = a.time, a.wave
-    for i, n in ipairs(a.notes or {}) do
-        local age = t - n.born
-        local alpha = math.min(1, 6 * age, (3.6 - age) * 1.5)
-        local bob = 2 * math.sin(6 * t + i)
-        tint(mint, alpha)
-        g.ellipse("fill", n.x, n.y + bob, 5.5, 4.2)
-        g.setLineWidth(2)
-        g.line(n.x + 4.6, n.y + bob, n.x + 4.6, n.y - 15 + bob, n.x + 10, n.y - 11 + bob)
+--- The next opening, and only that one. Its brackets close as it arrives.
+local function gate(a)
+    local t, best = a.time, nil
+    for _, e in ipairs(a.active) do
+        local d = e.gate
+        if d and d.time > t and t >= e.callTime and (not best or d.time < best.time) then
+            best = d
+        end
     end
-    if w and t - w.time < 0.6 then
-        local u = (t - w.time) / 0.6
+    if not best then
+        return
+    end
+    local wait = best.time - t
+    local near = math.max(0, 1 - wait / 2.2)
+    local r = best.size + 46 * math.min(1, wait)
+    tint(mint, 0.05 + 0.1 * near)
+    g.circle("fill", best.x, best.y, best.size)
+    tint(mint, 0.3 + 0.7 * near)
+    g.setLineWidth(3 + 2 * near)
+    for k = 0, 3 do
+        g.arc("line", "open", best.x, best.y, r, k * pi / 2 + 0.45, k * pi / 2 + pi / 2 - 0.45, 12)
+    end
+end
+
+--- The pursuer. Its colour tells its mood: violet follows, amber aims, pink hurts.
+local function chaser(a)
+    local n, t = a.chaser, a.time
+    if not n then
+        return
+    end
+    local l = n.lunge
+    if l and t < l.time then
+        local u = math.max(0, 1 - (l.time - t) / 0.9)
+        tint(amber, 0.25 + 0.5 * u)
+        g.setLineWidth(2 + 10 * (1 - u))
+        g.line(l.x, l.y, l.x + l.dx * 1060, l.y + l.dy * 1060)
+    end
+    local fast = l and t >= l.time
+    for k = fast and 9 or 0, 1, -1 do
+        local d = 24 * k
+        tint(pink, 0.36 - 0.035 * k)
+        g.circle("fill", n.x - n.lunge.dx * d, n.y - n.lunge.dy * d, 9 - 0.7 * k)
+    end
+    local color = fast and pink or l and amber or { 0.72, 0.58, 1 }
+    g.push()
+    g.translate(n.x, n.y)
+    g.rotate(n.angle)
+    g.scale(1.15 + 0.1 * sim.value(a.chart, "pulse", t))
+    -- Tip, cartridge and a bent piece of tone arm.
+    g.setColor(0.09, 0.03, 0.15)
+    g.polygon("fill", 26, 0, 6, -13, -16, -11, -16, 11, 6, 13)
+    tint(color)
+    g.setLineWidth(3)
+    g.polygon("line", 26, 0, 6, -13, -16, -11, -16, 11, 6, 13)
+    g.line(-16, 0, -34, 5 * math.sin(9 * t), -48, 9 * math.sin(9 * t - 0.8))
+    g.setColor(1, 0.96, 1)
+    g.polygon("fill", 25, 0, 9, -4, 9, 4)
+    g.circle("fill", -5, 0, 3.5)
+    g.pop()
+end
+
+--- A full Flow ring paid for one hit. The shield bursts outward.
+function V.power(a)
+    local w = a.rescued
+    if w and a.time - w.time < 0.5 then
+        local u = (a.time - w.time) / 0.5
         for k = 0, 2 do
             tint(mint, (1 - u) * (1 - 0.3 * k))
             g.setLineWidth(7 - 2 * k)
-            g.circle("line", w.x, w.y, math.max(1, 620 * u - 26 * k))
+            g.circle("line", w.x, w.y, math.max(1, 230 * math.sqrt(u) - 22 * k))
         end
+        label(19, "SAVED", w.x - 60, w.y - 64 - 20 * u, { mint[1], mint[2], mint[3], 1 - u }, 120)
     end
 end
 
@@ -408,14 +438,14 @@ function V.scene(a)
             shots(a, e)
         end
     end
-    -- A wave sweeps the stage clean before the next machine enters.
-    if t >= scene.clear and t - scene.clear < 0.5 then
-        local u = (t - scene.clear) / 0.5
-        tint(mint, 1 - u)
-        g.setLineWidth(3)
-        local x, y = Machines.origin(scene.machine)
-        g.circle("line", x, y, 80 + 700 * u)
+    local ghosts = a.faded
+    if ghosts and t - ghosts.time < 0.45 then
+        for _, e in ipairs(ghosts) do
+            shots(a, e, 0.6 * (1 - (t - ghosts.time) / 0.45))
+        end
     end
+    gate(a)
+    chaser(a)
 end
 
 --- Incoming beats slide to the line. Hollow is the call, solid is the strike.
@@ -449,16 +479,16 @@ function V.banner(a)
     end
     local info, age = Machines.info[scene.machine], a.time - scene.time
     label(16, info.name, 64, 666, amber, 300, "left")
-    local hint = scene.twist and Machines.twists[scene.twist] or info.hint
+    local hint = info.hint
     label(14, hint, 64, 690, { 0.63, 0.69, 0.83 }, 420, "left")
     -- Say out loud what the Director noticed about the player.
     local note = a.notice
     if note and a.time - note.time < 1.8 then
-        label(16, note.text, 0, 92, { amber[1], amber[2], amber[3], math.min(1, (note.time + 1.8 - a.time) * 2) }, 1280)
+        label(14, note.text, 880, 676, { amber[1], amber[2], amber[3], math.min(1, (note.time + 1.8 - a.time) * 2) }, 360, "right")
     end
     if age < 2.2 then
         local alpha = math.min(1, age * 4, (2.2 - age) * 2)
-        label(36, info.name .. (scene.twist and "  +  " .. scene.twist:upper() or ""), 0, 548, { 1, 1, 1, alpha }, 1280)
+        label(36, info.name, 0, 548, { 1, 1, 1, alpha }, 1280)
         label(19, hint, 0, 598, { mint[1], mint[2], mint[3], alpha }, 1280)
     end
 end

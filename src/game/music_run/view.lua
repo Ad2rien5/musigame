@@ -223,7 +223,7 @@ local function field(s, a)
         Stage.enemy("hunter", u.x, u.y, p.x - u.x, p.y - u.y, violet)
     end
     for _, e in ipairs(a.active) do
-        if not e.machine then
+        if not e.machine and not e.chaser then
             hazard(a, e)
         end
     end
@@ -359,7 +359,7 @@ return function(s)
                 .. "   ·   "
                 .. a.director.style
                 .. "   ·   "
-                .. require("music_run.minions").moods(a)
+                .. (a.chaser and "needle " .. a.chaser.mood or "")
                 .. (a.risk and string.format("   Risk %.0f%%", 100 * a.risk) or ""),
             70,
             5,

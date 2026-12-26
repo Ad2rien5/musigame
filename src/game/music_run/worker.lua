@@ -31,6 +31,11 @@ local function work()
         end
     end
     pipe:close()
+    if love.filesystem.getInfo(output) then
+        local optional = [[root="$HOME/Library/Application Support/MusigameAnalyzer"; cd "$HOME/Library/Application Support/LOVE/musigame" && test -f "$root/timeline.py" && "$root/beat17/bin/python" "$root/timeline.py" beat --file ]]
+            .. input
+        os.execute(optional)
+    end
     return assert(love.filesystem.read(output), "Local model unavailable")
 end
 local ok, value = pcall(work)

@@ -222,13 +222,20 @@ function M.shape(e, t, clock)
     elseif u < 1 and e.band then
         local b = e.band
         return { band = { b[1], b[2], b[3], b[3] + (b[4] - b[3]) * u, b[5], b[6] } }
+    elseif u < 1 and e.arcs then
+        local arcs = {}
+        for i, b in ipairs(e.arcs) do
+            arcs[i] = { b[1], b[2], b[3], b[3] + (b[4] - b[3]) * u, b[5], b[6] }
+        end
+        return { arcs = arcs }
     elseif u < 1 and e.lines then
         return { lines = e.lines, thick = e.thick * u }
     end
     if u < 1 and e.rects then
         local rects = {}
         for i, r in ipairs(e.rects) do
-            rects[i] = { r[1], r[4] - (r[4] - r[2]) * math.max(0, t - e.time) / e.rise, r[3], r[4] }
+            local far = (r[4] - r[2]) * math.max(0, t - e.time) / e.rise
+            rects[i] = e.hang and { r[1], r[2], r[3], r[2] + far } or { r[1], r[4] - far, r[3], r[4] }
         end
         return { rects = rects }
     end
@@ -245,6 +252,22 @@ function M.danger(h, x, y, pad)
         local r = math.sqrt(dx * dx + dy * dy)
         local off = math.abs((atan(dy, dx) - b[5] + pi) % (2 * pi) - pi)
         return r > b[3] - pad and r < b[4] + pad and off > b[6] - pad / math.max(1, r)
+    end
+    if h.arcs then
+        for _, b in ipairs(h.arcs) do
+            local dx, dy = x - b[1], y - b[2]
+            local r = math.max(1, math.sqrt(dx * dx + dy * dy))
+            if r > b[3] - pad and r < b[4] + pad then
+                -- Angles run on past pi on the left side.
+                local a = atan(dy, dx)
+                local edge = pad / r
+                a = a < b[5] - edge and a + 2 * pi or a
+                if a < b[6] + edge then
+                    return true
+                end
+            end
+        end
+        return false
     end
     if h.spot then
         return (x - h.spot[1]) ^ 2 + (y - h.spot[2]) ^ 2 > (h.spot[3] - pad) ^ 2

@@ -2,6 +2,7 @@ local Machines = require("music_run.machines")
 local Route = require("music_run.route")
 local Shots = require("music_run.shots")
 local Signature = require("music_run.signature")
+local Groove = require("music_run.groove")
 -- Turns a song into scenes. One machine owns the stage at a time. It calls a
 -- rhythm with harmless light, then answers with the same rhythm for real.
 local O = {}
@@ -127,6 +128,11 @@ local guests = {
 -- Seconds between two blows of the speaker and two flashes in the dark.
 local shelter, glow = { 2.3, 2.1, 1.9, 1.75, 1.65 }, { 2, 1.7, 1.4, 1.2, 1.05 }
 -- Seconds between two gates and how long each one is in flight.
+local bandstand = { equalizer = true, drumkit = true }
+-- How many hits of its groove a machine plays per bar, calm and at full heat,
+-- and the shortest time between two of them.
+local calm, full = { 1, 1, 1, 1, 2 }, { 4, 5, 7, 8, 10 }
+local tight = { 0.36, 0.3, 0.25, 0.22, 0.2 }
 local gates, flight = { 1.25, 1.05, 0.86, 0.82, 0.76 }, { 1.8, 1.6, 1.4, 1.35, 1.3 }
 local bends = { {}, {}, { "split" }, { "split", "turn" }, { "turn", "split" } }
 
@@ -474,7 +480,12 @@ function O.compose(c, plan, v, design)
         end
     end
     plan.scenes = scenes
+    for _, scene in ipairs(scenes) do
+        -- These machines play the drums of the song instead of single big blows.
+        scene.groove = bandstand[scene.machine] and Groove.read(c, scene.bars, v) or nil
+    end
     plan.route = Route.compose(c, scenes, star, v)
+    plan.second = Route.second(scenes, plan.route)
     for _, scene in ipairs(scenes) do
         local p = scene.phase
         local step, last, strongest, again, hit = 0, scene.time - 9, nil, 0, nil
@@ -562,6 +573,38 @@ function O.compose(c, plan, v, design)
                     support(bar.beats[1], { minion = 1 })
                     if two and two - bar.beats[1] > 0.6 then
                         support(two, { minion = math.max(1, scene.minions), enemy = scene.guest == "homing" and "tweeter" or nil })
+                    end
+                end
+            elseif scene.groove and not (scene.heat > 0.6 and (b - 2) % 8 == sign) then
+                local g, u = scene.groove, clamp((scene.heat - 0.25) / 0.5, 0, 1) ^ 1.3
+                local count = math.floor(calm[star] + (full[star] - calm[star]) * u + 0.5)
+                local fill = g.fills[b] and b > 2 and not g.fills[b - 1]
+                for nth, h in ipairs(Groove.pick(g, bar, count, tight[star])) do
+                    local t = Groove.time(c, g, bar, h, v)
+                    if t and t - last >= 0.8 * tight[star] and t < scene.clear - 0.3 and v(c, "hush", t + 0.1) < 0.1 then
+                        step = step + 1
+                        events[#events + 1] = {
+                            machine = scene.machine,
+                            scene = scene,
+                            phase = p,
+                            star = star,
+                            force = scene.heat,
+                            step = step,
+                            wait = t - last,
+                            time = t,
+                            launchTime = t,
+                            impactTime = t,
+                            warningTime = t - math.max(0.9, math.min(1.3, 0.6 * (bar.stop - bar.time))),
+                            pattern = scene.machine,
+                            power = h.power,
+                            drum = h.voice,
+                            groove = true,
+                            nth = nth,
+                            seed = p.id or scene.index,
+                            -- Only a drum fill may still fill the whole room.
+                            big = fill and nth == 1 or nil,
+                        }
+                        last = t
                     end
                 end
             elseif (b - 2) % 4 == sign or scene == climax and (b - 2) % 4 == 0 then

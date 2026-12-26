@@ -227,6 +227,16 @@ function S.ship(a, effects, hitAt)
                 line(p.x + 40 * u * math.cos(angle), p.y + 40 * u * math.sin(angle), 5, angle)
             end
         end
+        -- A strike that missed by a hair throws sparks where it passed.
+        local near = a.close and (a.time - a.close.time) / 0.35
+        if near and near >= 0 and near < 1 then
+            g.setColor(1, 0.95, 0.8, 1 - near)
+            g.setLineWidth(2)
+            for i = 1, 6 do
+                local angle = i * math.pi / 3 + 10 * a.close.time
+                line(a.close.x + (30 + 34 * near) * math.cos(angle), a.close.y + (30 + 34 * near) * math.sin(angle), 9 * (1 - near), angle)
+            end
+        end
     end
     g.push()
     g.translate(p.x, p.y)

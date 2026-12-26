@@ -193,7 +193,7 @@ local function danger(kind, h, x, y, pad)
     if h.waiting then
         return false
     end
-    if h.disc or h.band or h.rects or h.wedges or h.lines or h.beams or h.spot or h.blocks then
+    if h.disc or h.band or h.rects or h.wedges or h.lines or h.beams or h.spot or h.blocks or h.arcs then
         return Machines.danger(h, x, y, pad)
     end
     if h.shots then
@@ -670,6 +670,13 @@ function M.update(a, at, dx, dy)
                     a.source = source
                     if not Power.absorb(a, M.shape) then
                         a.hp, a.immune = a.hp - 1, t + (c.plan and balance.immunity or 1.5)
+                    end
+                end
+                if e.item and e.item.groove and e.rise and not e.close and not e.damaged and t >= e.time + e.rise then
+                    -- Standing right beside a strike is a choice, and it pays.
+                    e.close = true
+                    if danger(e.kind, h, p.x, p.y, 40) then
+                        Score.close(a)
                     end
                 end
                 if (e.shots or e.swarm) and not h.waiting then

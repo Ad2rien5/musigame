@@ -22,12 +22,18 @@ for index = 2, #arg do
         external = external + 1
     end
     local seen, extra = {}, {}
-    local function onGrid(t)
+    local function onGrid(t, fine)
         local beats = c.plan.beats
         for i, x in ipairs(beats) do
             local half = beats[i + 1] and (x + beats[i + 1]) / 2 or x
             if math.abs(x - t) <= 0.05 or math.abs(half - t) <= 0.05 then
                 return true
+            end
+            -- A groove may also play the sixteenths between them.
+            for q = 1, fine and beats[i + 1] and 3 or 0, 2 do
+                if math.abs(x + (beats[i + 1] - x) * q / 4 - t) <= 0.05 then
+                    return true
+                end
             end
         end
     end
@@ -53,7 +59,7 @@ for index = 2, #arg do
                     seen[e] = true
                     births = births + 1
                     called = called + (e.time - e.warningTime >= 0.899 and 1 or 0)
-                    onBeat = onBeat + (onGrid(a.time) and 1 or 0)
+                    onBeat = onBeat + (onGrid(e.time, e.item.groove) and 1 or 0)
                 end
             end
         end

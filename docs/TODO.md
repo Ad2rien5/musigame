@@ -87,7 +87,21 @@ Playtest of `a403b4f`: stepped shots do not tire the eyes, but the drums still f
 - [x] Compare it with the default on unseen artificial players. It brings the weak machine earlier and calmer, but lands farther from the target difficulty (0.52 against 0.36 hits per minute), so it stays off until Settings switches it on.
 - [ ] Judge it again with real runs of real players.
 
-## 11. Release
+## 11. Strikes that play the song
+
+Playtest of `7147cdf`: cover and spotlight are clear, breaking the machine and the Strings are easy. Some songs looked random or out of time, and the game led the player too much. Measured cause: strikes filled the room and left one hole (98% of Equalizer strikes), so they could not come often and 81% of strong drum hits had no answer.
+
+- [x] Trial with the Equalizer and the Drum Kit: many small strikes play the repeating drum pattern of the scene and only fills bring the big one.
+- [x] Leave two ways open. The second is narrower and closer to the machine, is never marked, and near strikes pay points and Flow.
+- [ ] Playtest: can you predict the next hit with closed eyes? Did you choose your own way? Did the chorus change the game? What looked ugly?
+- [ ] Only if the trial feels right, move the Turntable, Strings, Lasers and Drop to the same rule.
+- [ ] Give verse, build, chorus and bridge their own play style, with at least three times more strikes in the chorus.
+- [ ] Let an instrument join the attack when it enters the song.
+- [ ] Give every song a soft or hard motion character and one big moment of its own. Remove the medley and signature texts.
+- [ ] Add moving risk zones, a reward for moving with the groove and machine phases. Make the machine harder to break.
+- [ ] Teach the designer the new fields.
+
+## 12. Release
 
 - [ ] Rewrite the tutorial, which still shows old attacks.
 - [ ] Ship designed campaign levels and build the missing stem maps.

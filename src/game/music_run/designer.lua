@@ -5,7 +5,7 @@ local Habits = require("music_run.habits")
 -- The level designer. It drafts many versions of a level, judges them on paper,
 -- lets simulated players try the best ones and repairs their weakest scenes.
 -- The search is seeded by the song, so a recording always gets the same level.
-local D = { version = 3 }
+local D = { version = 4 }
 local function clamp(x, l, h)
     return math.max(l, math.min(h, x))
 end

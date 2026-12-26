@@ -150,6 +150,16 @@ function V.slab(h, mode, grow)
             g.arc("line", "open", b[1], b[2], r2, from, to, 72)
         end
     end
+    for _, b in ipairs(h.arcs or {}) do
+        local r1, r2 = b[3] - grow, b[4] + grow
+        if mode == "fill" then
+            g.setLineWidth(math.max(1, r2 - r1))
+            g.arc("line", "open", b[1], b[2], (r1 + r2) / 2, b[5], b[6], 48)
+        else
+            g.arc("line", "open", b[1], b[2], r1, b[5], b[6], 48)
+            g.arc("line", "open", b[1], b[2], r2, b[5], b[6], 48)
+        end
+    end
     for _, b in ipairs(h.beams or {}) do
         local x, y, k = b[1] + b[3] * 1500, b[2] + b[4] * 1500, math.max(0.5, (h.thick or 0) + grow)
         local ox, oy = b[4] * k, -b[3] * k
@@ -178,7 +188,32 @@ local function announce(a, e, nearest)
     if alpha <= 0 then
         return
     end
-    if e.band and not nearest or e.kind == "wind" then
+    if e.item and e.item.groove and not e.item.big and not e.shots then
+        -- Every hit of the pattern counts itself down, so several can be read at
+        -- once. The shape fills up and strikes when it is full.
+        local w = 1 - math.min(1, (e.time - t) / 0.9)
+        tint(amber, 0.12 + 0.3 * w * w)
+        for _, r in ipairs(e.rects or {}) do
+            local far = (r[4] - r[2]) * w
+            g.rectangle("fill", r[1], e.hang and r[2] or r[4] - far, r[3] - r[1], far)
+        end
+        if e.arcs then
+            local list = {}
+            for i, b in ipairs(e.arcs) do
+                list[i] = { b[1], b[2], b[3], b[3] + (b[4] - b[3]) * math.max(0.03, w), b[5], b[6] }
+            end
+            V.slab({ arcs = list }, "fill")
+        elseif e.lines then
+            V.slab({ lines = e.lines, thick = e.thick * w }, "fill")
+        end
+        tint(amber, 0.15 + 0.7 * w * w)
+        g.setLineWidth(1 + 2 * w)
+        for _, r in ipairs(e.rects or {}) do
+            g.rectangle("line", r[1], r[2], r[3] - r[1], r[4] - r[2], 3)
+        end
+        V.slab(e, "line")
+        return
+    elseif e.band and not nearest or e.kind == "wind" then
         return
     elseif e.kind == "disc" then
         tint(amber, 0.4 + 0.5 * u)
@@ -309,7 +344,7 @@ local function strike(a, e)
         g.setStencilTest()
         return
     end
-    if h.wedges or h.lines or h.band or h.beams then
+    if h.wedges or h.lines or h.band or h.beams or h.arcs then
         tint(pink, 0.32 + 0.4 * u)
         V.slab(h, "fill")
         tint(pink)
@@ -319,6 +354,9 @@ local function strike(a, e)
         g.setLineWidth(5)
         for _, w in ipairs(h.wedges or {}) do
             g.arc("line", "open", 640, 360, w[2] - 3, w[1] - pi / Machines.slices, w[1] + pi / Machines.slices, 10)
+        end
+        for _, b in ipairs(h.arcs or {}) do
+            g.arc("line", "open", b[1], b[2], b[4] - 3, b[5], b[6], 48)
         end
         if h.band then
             local b = h.band
@@ -357,7 +395,7 @@ local function strike(a, e)
         g.rectangle("line", r[1], r[2], r[3] - r[1], r[4] - r[2])
         if e.kind == "bars" then
             g.setColor(1, 0.9, 0.94)
-            g.rectangle("fill", r[1], r[2], r[3] - r[1], 5)
+            g.rectangle("fill", r[1], e.hang and r[4] - 5 or r[2], r[3] - r[1], 5)
         end
     end
 end

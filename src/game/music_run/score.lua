@@ -37,6 +37,14 @@ function S.graze(a)
     s.flow = math.min(100, s.flow + (perfect and 18 or 8) * worth(a.chart.plan and a.chart.plan.profile.difficulty))
     s.points = s.points + (perfect and 60 or 25) * s.mult * (s.bonus > a.time and 2 or 1)
 end
+--- A strike missed the player by a hair. Riskier ways score faster.
+function S.close(a)
+    local s = a.score
+    a.close = { time = a.time, x = a.player.x, y = a.player.y }
+    a.narrow = (a.narrow or 0) + 1
+    s.points = s.points + 40 * s.mult
+    s.flow = math.min(100, s.flow + 3 * worth(a.chart.plan and a.chart.plan.profile.difficulty))
+end
 function S.rank(a)
     local m = a.memory
     local quality = 0.55 * m.clean / math.max(1, #m.parts)

@@ -166,7 +166,9 @@ function M.shape(e, t, clock)
         -- A wall that flies on the song's clock and lunges with every beat.
         local d, rects = e.gate, {}
         local x = d.goal + d.speed * (d.clock - clock)
-        for i, y in ipairs({ { 72, d.top }, { d.low, 648 } }) do
+        -- Some openings slide in flight and settle shortly before they arrive.
+        local slide = (d.slide or 0) * clamp((x - d.goal) / (1250 - d.goal) - 0.25, 0, 0.75) / 0.75
+        for i, y in ipairs({ { 72, math.max(72, d.top + slide) }, { math.min(648, d.low + slide), 648 } }) do
             rects[i] = { x - d.half, y[1], x + d.half, y[2] }
         end
         return { rects = rects, x = x }

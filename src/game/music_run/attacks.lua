@@ -248,7 +248,12 @@ function build.rush(c, q, v)
         end
         t = t + 1 / 60
     end
-    d.top, d.low = lo - 1.15 * route.width, hi + 1.15 * route.width
+    local room = ({ 1.05, 0.98, 0.86, 0.92, 0.95 })[q.star] * route.width
+    d.top, d.low = lo - room, hi + room
+    if q.star > 1 and q.step % 3 == 0 and not q.soft then
+        -- It always slides toward the middle of the room, never out of sight.
+        d.slide = ((d.top + d.low) / 2 < 360 and 1 or -1) * (110 + 22 * q.star)
+    end
     if q.soft then
         -- Leave the nearer side open, so half walls still ask for a move.
         if d.top - 72 < 648 - d.low then
@@ -259,7 +264,7 @@ function build.rush(c, q, v)
     end
     e.gate, e.stop, e.impactTime = d, math.min(t, q.scene.clear), q.arrive
     e.rects = Machines.shape(e, q.time, launch).rects
-    if q.star < 3 or q.step % 2 == 1 then
+    if q.star < 2 or q.star < 3 and q.step % 2 == 1 then
         return { e }
     end
     -- The song's own shots stream by between the gates. Their front is the melody.

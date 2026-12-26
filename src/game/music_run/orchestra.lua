@@ -125,7 +125,7 @@ local guests = {
     { "homing", "tweeter", "swarm" },
 }
 -- Seconds between two gates and how long each one is in flight.
-local gates, flight = { 1.35, 1.2, 1.05, 0.92, 0.82 }, { 1.9, 1.75, 1.6, 1.5, 1.4 }
+local gates, flight = { 1.25, 1.05, 0.86, 0.82, 0.76 }, { 1.8, 1.6, 1.4, 1.35, 1.3 }
 local bends = { {}, {}, { "split" }, { "split", "turn" }, { "turn", "split" } }
 
 --- Short gaps in the music, compared with the seconds around them.
@@ -275,7 +275,7 @@ local function flights(scenes, climax)
     local list = {}
     for i = 2, #scenes - 1 do
         local s = scenes[i]
-        if s ~= climax and #s.bars >= 4 and s.heat > 0.3 then
+        if s ~= climax and not s.medley and #s.bars >= 4 and s.heat > 0.3 then
             list[#list + 1] = { scene = s, score = s.heat + math.max(0, s.heat - scenes[i - 1].heat) }
         end
     end
@@ -294,8 +294,43 @@ local function flights(scenes, climax)
     end
 end
 
+--- Five-star songs end their climax with a medley: every machine of the cast
+-- plays a few bars in turn, and the song's own machine closes it.
+local function medley(scenes, climax, cast)
+    local n = math.min(3, math.floor(#climax.bars / 2), math.floor((climax.stop - climax.time) / 4.1))
+    if n < 2 then
+        return climax
+    end
+    local list, from, last = {}, 1, nil
+    for k = 1, n do
+        local to = math.floor(#climax.bars * k / n + 0.5)
+        local s = { bars = {}, phase = climax.phase, heat = climax.heat, slot = climax.slot, mirror = climax.mirror }
+        for i = from, to do
+            s.bars[#s.bars + 1] = climax.bars[i]
+        end
+        local ending = s.bars[#s.bars]
+        s.time, s.stop = s.bars[1].time, k == n and climax.stop or ending.stop
+        s.rest = k == n and climax.rest or ending.time
+        s.clear = k == n and climax.clear or ending.time + 0.6 * (ending.stop - ending.time)
+        s.medley, s.cast, s.guestless = k, cast[n - k + 1], k < n
+        s.before = k > 1 and climax.bars[from - 1] or nil
+        list[k], from, last = s, to + 1, s
+    end
+    local at = climax.index
+    table.remove(scenes, at)
+    for k, s in ipairs(list) do
+        table.insert(scenes, at + k - 1, s)
+    end
+    for i, s in ipairs(scenes) do
+        s.index = i
+    end
+    return last
+end
+
 --- The way out is composed first, then attacks are placed around it.
-function O.compose(c, plan, v)
+-- A design may choose the machine, the guest, the turning direction and the
+-- flights of each scene. Without one the song's own defaults apply.
+function O.compose(c, plan, v, design)
     local list = bars(c, plan)
     if #list == 0 then
         plan.scenes = {}
@@ -342,9 +377,25 @@ function O.compose(c, plan, v)
         scene.heat = sum / n
         climax = (not climax or scene.heat > climax.heat) and scene or climax
     end
+    local peak, slots = climax.bars, {}
+    for i, scene in ipairs(scenes) do
+        local s = { index = i, time = scene.time, stop = scene.stop, heat = scene.heat, id = scene.phase.id, bars = #scene.bars }
+        s.fixed = i == 1 or scene == climax
+        s.gene = design and design.scenes[i] or nil
+        s.flyable = i > 1 and i < #scenes and scene ~= climax and #scene.bars >= 4 and scene.heat > 0.3
+        scene.slot, slots[i] = s, s
+        scene.rush = s.gene and s.flyable and s.gene.rush or nil
+        scene.mirror = s.gene and s.gene.mirror or nil
+    end
+    plan.slots = slots
+    if star == 5 and climax.index > 1 then
+        climax = medley(scenes, climax, cast)
+    end
     plan.climax = climax
-    plan.signature = Signature.read(c, plan.profile, list, climax.bars, v)
-    flights(scenes, climax)
+    plan.signature = Signature.read(c, plan.profile, list, peak, v)
+    if not design then
+        flights(scenes, climax)
+    end
     walls(c, scenes)
     local joined, bent, signed = 0, 0, 0
     for number, scene in ipairs(scenes) do
@@ -356,18 +407,29 @@ function O.compose(c, plan, v)
         end
         if scene == climax and number > 1 then
             role = { machine = cast[1], visits = 0 }
+        elseif scene.medley then
+            role = { machine = scene.cast, visits = 0 }
         elseif not role or role == previous then
             new = new + 1
             role = { machine = cast[parts[star][1 + (new - 1) % #parts[star]]], visits = 0 }
             seen[p.id] = role
         end
+        local gene = scene.slot.gene
+        if gene and not scene.slot.fixed and not scene.rush then
+            role = { machine = gene.machine, visits = 0 }
+        end
         role.visits = role.visits + 1
         scene.machine, scene.visit, previous = role.machine, role.visits, role
-        if not scene.rush and number > 1 and number < #scenes and scene.heat > 0.3 then
+        if not scene.rush and not scene.guestless and number > 1 and number < #scenes and scene.heat > 0.3 then
             joined = joined + 1
             scene.guest = scene == climax and guests[star][#guests[star]] or guests[star][1 + (joined - 1) % #guests[star]]
             scene.minions = scene.guest == "tweeter" and (star > 3 and 2 or 1) or 0
         end
+        if gene and not scene.slot.fixed and scene.guest then
+            scene.guest = gene.guest ~= "none" and gene.guest or nil
+            scene.minions = scene.guest == "tweeter" and (star > 3 and 2 or 1) or 0
+        end
+        scene.slot.machine, scene.slot.guest, scene.slot.rush = scene.machine, scene.guest, scene.rush
         if #bends[star] > 0 and scene.machine ~= "equalizer" and not scene.rush and (scene == climax or star > 3 and scene.heat > 0.75) then
             bent = bent + 1
             scene.twist = bends[star][1 + (bent - 1) % #bends[star]]
@@ -389,7 +451,8 @@ function O.compose(c, plan, v)
         for b = 1, scene.rush and #scene.bars - 1 or 0 do
             -- Gates arrive with the drums and leave a few steps earlier.
             local bar = scene.bars[b]
-            local space = gates[star] + 0.5 * (1 - bar.heat)
+            -- They follow each other faster as the flight goes on.
+            local space = gates[star] * (1.25 - 0.3 * b / #scene.bars) + 0.3 * (1 - bar.heat)
             for _, o in ipairs(rhythm(c, bar, star, 4, v, space)) do
                 local from
                 for _, t in ipairs(plan.steps or plan.beats) do
@@ -411,13 +474,14 @@ function O.compose(c, plan, v)
                         warningTime = from - 0.9,
                         pattern = "rush",
                         power = o.power,
-                        soft = step % 2 == 0 and o.power < 0.75 or star == 1 and step % 3 == 0,
+                        soft = star < 3 and step % 4 == 2 and o.power < 0.75,
                     }
                 end
             end
         end
-        for b = 2, scene.rush and 0 or #scene.bars - 1 do
-            local bar, call = scene.bars[b], scene.bars[b - 1]
+        -- Inside a medley there is no pause: the next machine is called over the last.
+        for b = scene.before and 1 or 2, scene.rush and 0 or #scene.bars - (scene.guestless and 0 or 1) do
+            local bar, call = scene.bars[b], scene.bars[b - 1] or scene.before
             if scene.guest and ((b - 2) % 4 == 3 or #scene.bars < 7 and #scene.bars > 3 and b == #scene.bars - 1) then
                 -- The machine rests for one bar and the enemies answer alone.
                 if scene.guest == "swarm" then
@@ -439,7 +503,7 @@ function O.compose(c, plan, v)
                 for _, t in ipairs(plan.steps or plan.beats) do
                     local free = #layers == 0 and t - last >= 0.9 * spaces[star]
                         or #layers > 0 and t - layers[#layers] >= 0.36
-                    if t >= bar.time - 0.01 and t < bar.stop - 0.05 and free and #layers < most and v(c, "hush", t + 0.1) < 0.1 then
+                    if t >= bar.time - 0.01 and t < math.min(bar.stop - 0.05, scene.clear - 0.35) and free and #layers < most and v(c, "hush", t + 0.1) < 0.1 then
                         layers[#layers + 1] = t
                     end
                 end
@@ -469,7 +533,7 @@ function O.compose(c, plan, v)
                 end
             else
                 local h = bar.heat
-                local space = (2.9 + (spaces[star] - 2.9) * math.min(1, 1.15 * h)) * (scene.machine == "equalizer" and 0.8 or 0.95)
+                local space = (2.9 + (spaces[star] - 2.9) * math.min(1, 1.15 * h)) * (scene.machine == "equalizer" and 0.8 or 0.95) * (scene.medley and 0.75 or 1)
                 local count = h < 0.3 and 1 or h < 0.55 and 2 or h < 0.8 and 3 or 4
                 local name
                 if scene.machine == "drumkit" then
@@ -478,7 +542,7 @@ function O.compose(c, plan, v)
                     strongest = name
                 end
                 for _, o in ipairs(rhythm(c, bar, star, count, v, space)) do
-                    if o.time - last >= 0.9 * space and v(c, "hush", o.time + 0.1) < 0.1 then
+                    if o.time - last >= 0.9 * space and o.time < scene.clear - 0.35 and v(c, "hush", o.time + 0.1) < 0.1 then
                         step = step + 1
                         local lead = call.beats[math.floor(o.index)] or call.beats[#call.beats]
                         if o.index % 1 > 0 then
@@ -524,6 +588,22 @@ function O.compose(c, plan, v)
         return a.time < b.time
     end)
     return events
+end
+
+--- What a designer may choose from on this difficulty.
+function O.choices(plan)
+    local star = plan.profile.difficulty
+    local list, known = { "none" }, {}
+    for _, name in ipairs(guests[star]) do
+        list[#list + 1] = name
+    end
+    local cast = {}
+    for _, k in ipairs(parts[star]) do
+        if not known[k] then
+            known[k], cast[#cast + 1] = true, plan.cast[k]
+        end
+    end
+    return cast, list
 end
 
 function O.scene(plan, t)

@@ -56,15 +56,15 @@ function R.compose(c, scenes, star, v)
             seen[scene.phase.id] = moves
         end
         for b, bar in ipairs(scene.bars) do
-            for _, t in ipairs(marks(bar, 0.85 + 0.75 * (1 - scene.heat))) do
+            for _, t in ipairs(marks(bar, scene.machine == "rush" and 0.8 or 0.85 + 0.75 * (1 - scene.heat))) do
                 local gap = t - last
                 if gap > 0.3 then
                     n = n + 1
                     local rise = v(c, "pitch", t) - v(c, "pitch", t - gap)
-                    local dir = moves[n] or (math.abs(rise) > 0.04 and (rise > 0 and 1 or -1) or heading)
+                    local dir = moves[n] or (math.abs(rise) > 0.04 and (rise > 0 and 1 or -1) or heading) * (scene.mirror and -1 or 1)
                     moves[n] = dir
-                    local force = 0.35 + 0.65 * v(c, "heat", t)
-                    local step = math.max(70, pace * math.min(gap, 1.6) * reach[star] * math.min(1, force))
+                    local force = flying and 1.25 or 0.35 + 0.65 * v(c, "heat", t)
+                    local step = math.max(70, pace * math.min(gap, 1.6) * math.min(0.95, reach[star] * math.min(flying and 1.25 or 1, force)))
                     step = math.min(step, 0.95 * pace * gap)
                     if round then
                         u = u + dir * step / 290

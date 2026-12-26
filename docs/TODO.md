@@ -43,14 +43,18 @@ Playtest of `a403b4f`: stepped shots do not tire the eyes, but the drums still f
 - [x] Give every song its own bullet pattern: the melody draws the outline, the drums choose the arms and the mix picks the family.
 - [x] Introduce it plainly, add layers as the song heats up and combine it with a second pattern at the climax.
 - [x] Scroll the arena for one scene, twice in long songs, with gates that arrive on beats. Nothing chases the player.
-- [ ] End 5-star songs with a scene that combines the machines.
+- [x] Make the flight harder: gates follow faster, some openings slide and the song's shots stream between them.
+- [x] End the climax of 5-star songs with a medley of all machines.
 - [ ] Playtest: do two songs feel like two different levels? Is the signature recognised when it returns?
 
 ## 5. AI level designer
 
-- [ ] Propose machines, routes and elements per section, test them with bots and keep the best level per recording.
-- [ ] Score music fit, target difficulty, variety, returning phrases and visual simplicity.
-- [ ] Show the number of drafts and the reason for the choice on the preparing screen.
+- [x] Propose machines, routes and elements per section, test them with bots and keep the best level per recording.
+- [x] Score music fit, target difficulty, variety, returning phrases and visual simplicity.
+- [x] Show the number of drafts and the reason for the choice on the preparing screen.
+- [x] Confirm finalists with simulated players that did not take part in the search.
+- [ ] Long 5-star songs get few trials. Bring their difficulty closer to the target.
+- [ ] Playtest: is the designed level better than the default one?
 
 ## 6. Release
 

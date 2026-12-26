@@ -13,6 +13,12 @@ function M.compile(c, boss, path)
     Level.install(c, M.value, boss)
     return c
 end
+--- Rebuild the level of a compiled chart from a design.
+function M.redesign(c, design)
+    c.plan.events = require("music_run.orchestra").compose(c, c.plan, M.value, design)
+    c.plan.design = design
+    return c
+end
 local B = require("music_run.barrage")
 local Ribbon = require("music_run.ribbon")
 local Risk = require("music_run.risk")

@@ -649,12 +649,13 @@ function V.banner(a)
     local info, age = Machines.info[scene.machine], a.time - scene.time
     label(16, info.name, 64, 666, amber, 300, "left")
     local hint = info.hint
-    local mark = a.chart.plan.signature
+    local mark, signing = a.chart.plan.signature, false
     for _, q in ipairs(mark and a.memory.events or {}) do
         local since = q.layers and a.time - q.warningTime or -1
         if since >= 0 and since < 2.4 and (q.debut or q.duet) then
             -- The song signs its name when the pattern first appears and at the peak.
             local alpha = math.min(1, since * 4, (2.4 - since) * 2)
+            signing = true
             label(14, "SONG SIGNATURE", 0, 566, { amber[1], amber[2], amber[3], alpha }, 1280)
             label(36, q.debut and mark.name or mark.name .. "  +  " .. mark.other, 0, 584, { 1, 1, 1, alpha }, 1280)
             break
@@ -666,9 +667,9 @@ function V.banner(a)
     if note and a.time - note.time < 1.8 then
         label(14, note.text, 880, 676, { amber[1], amber[2], amber[3], math.min(1, (note.time + 1.8 - a.time) * 2) }, 360, "right")
     end
-    if age < 2.2 then
+    if age < 2.2 and not signing then
         local alpha = math.min(1, age * 4, (2.2 - age) * 2)
-        label(36, info.name, 0, 548, { 1, 1, 1, alpha }, 1280)
+        label(36, scene.medley and "FINALE   /   " .. info.name or info.name, 0, 548, { 1, 1, 1, alpha }, 1280)
         label(19, hint, 0, 598, { mint[1], mint[2], mint[3], alpha }, 1280)
     end
 end

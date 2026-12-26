@@ -56,7 +56,34 @@ Playtest of `a403b4f`: stepped shots do not tire the eyes, but the drums still f
 - [ ] Long 5-star songs get few trials. Bring their difficulty closer to the target.
 - [ ] Playtest: is the designed level better than the default one?
 
-## 6. Release
+## 6. New machines
+
+- [x] Strings: the song plucks bands across the room and the player jumps between them.
+- [x] Laser show: beams turn with the route and burn on the beat.
+- [x] Cast three of five machines per song from its mix.
+- [ ] Playtest: was the asked move clear the first time?
+
+## 7. Cover and spotlight
+
+- [ ] Cover: a wave sweeps the room and only the shadow of a block is safe. Used blocks break.
+- [ ] Spotlight: in a calm scene only the moving light is safe on the beat.
+- [ ] Let the designer place all special scenes, at most two kinds per song.
+
+## 8. Fighting back
+
+- [ ] Lure homing shots into enemies.
+- [ ] Clean scenes crack the machine and enough cracks break it at the climax.
+
+## 9. Play screen
+
+- [ ] Song palette, lives around the ship, thin progress line and stronger moments.
+- [ ] Result screen, after agreeing with Ad2rien5.
+
+## 10. An AI that knows the player
+
+- [ ] Estimate personal risk per machine across runs and design the next level with it.
+
+## 11. Release
 
 - [ ] Rewrite the tutorial, which still shows old attacks.
 - [ ] Ship designed campaign levels and build the missing stem maps.

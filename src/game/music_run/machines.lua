@@ -12,16 +12,21 @@ M.info = {
     turntable = { name = "TURNTABLE", hint = "Ride the record as it turns" },
     drumkit = { name = "DRUM KIT", hint = "Kick walks closer, snare cuts, hats rain" },
     equalizer = { name = "EQUALIZER", hint = "Cross to the open columns" },
+    strings = { name = "STRINGS", hint = "Jump between the plucked strings" },
+    lasers = { name = "LASER SHOW", hint = "Flow with the lights" },
     rush = { name = "THE DROP", hint = "Fly through the gates" },
 }
 --- The balance of the mix casts the machines, so a song always keeps its own.
 -- Centre and spread come from 32 varied recordings and only level the scales.
 function M.cast(z)
-    local sum = z.drums + z.bass + z.vocals + z.other + 1e-6
+    local sum = z.drums + z.bass + z.vocals + z.other + z.hat + 1e-6
+    local v, o, h = z.vocals / sum, z.other / sum, z.hat / sum
     local list = {
-        { "drumkit", (z.drums / sum - 0.174) / 0.058 },
-        { "equalizer", (z.bass / sum - 0.262) / 0.073 },
-        { "turntable", ((z.vocals + z.other) / sum - 0.565) / 0.102 },
+        { "drumkit", (z.drums / sum - 0.166) / 0.053 },
+        { "equalizer", (z.bass / sum - 0.25) / 0.069 },
+        { "turntable", (v + 0.5 * o - 0.387) / 0.086 },
+        { "strings", (o - 0.308) / 0.089 },
+        { "lasers", (0.5 * v + 3 * h - 0.247) / 0.039 },
     }
     table.sort(list, function(a, b)
         return a[2] > b[2] or a[2] == b[2] and a[1] < b[1]
@@ -31,6 +36,15 @@ end
 M.disc = 72
 M.columns = 8
 M.slices = 12
+-- Six strings share the height of the room. Lamps hang under the ceiling.
+M.strings = { 120, 216, 312, 408, 504, 600 }
+M.lamps = { 160, 400, 640, 880, 1120 }
+-- Sources at a wall open the whole circle as a fan: { first angle, span }.
+M.fans = {
+    equalizer = { 0.05 * math.pi, 0.9 * math.pi },
+    lasers = { 0.05 * math.pi, 0.9 * math.pi },
+    strings = { -0.45 * math.pi, 0.9 * math.pi },
+}
 M.keys = { "bass", "kick", "bass", "snare", "vocals", "other", "snare", "hat" }
 M.drums = { kick = { 640, 150, 58 }, snare = { 390, 122, 38 }, hat = { 890, 122, 40 } }
 
@@ -39,6 +53,8 @@ function M.origin(name)
         return 640, 360, M.disc
     elseif name == "drumkit" then
         return M.drums.kick[1], M.drums.kick[2], M.drums.kick[3]
+    elseif name == "strings" then
+        return 100, 360, 30
     end
     return 640, 84, 20
 end
@@ -176,6 +192,15 @@ function M.shape(e, t, clock)
     if e.disc then
         return { disc = e.disc }
     end
+    if e.beams then
+        -- Lamps turn before, during and after the strike with the same motion.
+        local list, dt = {}, clamp(t - e.time, -0.9, e.hold)
+        for i, b in ipairs(e.beams) do
+            local a = b[3] + b[4] * dt
+            list[i] = { b[1], b[2], cos(a), sin(a) }
+        end
+        return { beams = list, thick = e.thick * clamp((t - e.time) / e.rise, 0, 1) }
+    end
     local u = e.rise and clamp((t - e.time) / e.rise, 0, 1) or 1
     if u < 1 and e.wedges then
         local wedges = {}
@@ -209,6 +234,15 @@ function M.danger(h, x, y, pad)
         local r = math.sqrt(dx * dx + dy * dy)
         local off = math.abs((atan(dy, dx) - b[5] + pi) % (2 * pi) - pi)
         return r > b[3] - pad and r < b[4] + pad and off > b[6] - pad / math.max(1, r)
+    end
+    if h.beams then
+        for _, b in ipairs(h.beams) do
+            local dx, dy = x - b[1], y - b[2]
+            if dx * b[3] + dy * b[4] > 0 and math.abs(dx * b[4] - dy * b[3]) < h.thick + pad then
+                return true
+            end
+        end
+        return false
     end
     if h.wedges then
         local dx, dy = x - 640, y - 360

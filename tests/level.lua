@@ -150,7 +150,7 @@ end
 -- A split or bend starts exactly where its parent ends, and only one part hurts.
 local real = c.plan.route
 c.plan.route = { points = { { time = 0, x = -900, y = -900 } }, width = 1 }
-for _, name in ipairs({ "turntable", "drumkit" }) do
+for _, name in ipairs({ "turntable", "drumkit", "strings", "lasers" }) do
     for _, kind in ipairs({ "split", "turn" }) do
         local g = M.new(c, plan.start, c.duration)
         local scene = { index = 1, clear = plan.start + 20, stop = plan.start + 21, machine = name }

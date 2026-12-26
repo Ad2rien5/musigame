@@ -229,6 +229,95 @@ function build.equalizer(c, q, v)
     return #caps.shots > 0 and { bars, caps } or { bars }
 end
 
+--- The neck of a guitar. The strings the song plucks swell into bands and only
+-- the ones around the route stay quiet. The one just left is always plucked.
+function build.strings(c, q, v)
+    local e, route = Machines.event(q, "string"), c.plan.route
+    e.lines, e.thick, e.rise = {}, 40, 0.08
+    e.hold = math.max(0.16, math.min(0.32, 0.5 * q.wait))
+    e.stop = q.time + e.hold
+    local lo, hi = math.huge, -math.huge
+    for k = 0, 6 do
+        local _, y = Route.at(route, q.time + e.hold * k / 6)
+        lo, hi = math.min(lo, y), math.max(hi, y)
+    end
+    local room = e.thick + 0.95 * route.width
+    local note = 7 - math.floor(1 + 5.99 * v(c, "pitch", q.time))
+    local _, before = Route.at(route, q.time - math.min(1.2, q.wait))
+    local edges = {}
+    for i, y in ipairs(Machines.strings) do
+        local free = y > lo - room and y < hi + room
+        -- Quiet passages pluck single notes, loud ones strum the whole neck.
+        local played = q.force > 0.35 or i == note or math.abs(y - before) < 90 or (i + q.step) % 3 == 0
+        if not free and played then
+            e.lines[#e.lines + 1] = { 640, y, 0, 1 }
+            edges[#edges + 1] = y
+        end
+    end
+    if #e.lines == 0 then
+        -- The route sits in the middle of everything played: take the far string.
+        local y = (lo + hi) / 2 < 360 and 600 or 120
+        e.lines[1], edges[1] = { 640, y, 0, 1 }, y
+    end
+    if q.force <= 0.6 or q.step % 2 == 1 then
+        return { e }
+    end
+    -- At the peak a strummed string throws its notes across the neck.
+    local spray = Machines.event(q, "notes")
+    spray.shots = {}
+    local n = math.floor(1152 / (1.5 * spacing[q.star]))
+    for _, y in ipairs(edges) do
+        local side = y < lo and 1 or -1
+        for i = 0, n do
+            if y == (side > 0 and edges[1] or edges[#edges]) then
+                shot(spray, 64 + 1152 * (i + 0.5 * (q.step / 2 % 2)) / n, y, side * pi / 2, speed(q))
+                spray.shots[#spray.shots].kind = "drop"
+            end
+        end
+    end
+    open(c, spray, v)
+    return #spray.shots > 0 and { e, spray } or { e }
+end
+
+--- Stage lamps. Their beams turn with the route, pass close on both sides of it
+-- and burn on the beat, so the player has to flow along with the lights.
+function build.lasers(c, q)
+    local e, route = Machines.event(q, "laser"), c.plan.route
+    e.beams, e.thick, e.rise = {}, 13 + q.star, 0.07
+    e.hold = math.max(0.2, math.min(0.45, 0.55 * q.wait))
+    e.stop = q.time + e.hold
+    local path = {}
+    for k = 0, 8 do
+        path[k] = { Route.at(route, q.time + e.hold * k / 8) }
+    end
+    local room = e.thick + ({ 1.2, 1.25, 1.2, 1.3, 1.5 })[q.star] * route.width
+    local count = math.min(5, 2 + math.floor(q.force * (1.4 + 0.5 * q.star)))
+    for n = 1, count do
+        local ox = Machines.lamps[1 + (q.step * 2 + 2 * n) % 5]
+        for side = -1, 1, 2 do
+            for ring = 0, q.force > 0.5 and 1 or 0 do
+                local off = room + ring * ({ 230, 200, 175, 155, 140 })[q.star]
+                local function aim(k)
+                    local dx, dy = path[k][1] - ox, path[k][2] - 72
+                    local d = math.sqrt(dx * dx + dy * dy)
+                    return atan(dy, dx) + side * math.asin(math.min(0.95, off / d))
+                end
+                local first, last = aim(0), aim(8)
+                local clear = first > 0.06 and first < pi - 0.06
+                for k = 0, 8 do
+                    local u = first + (last - first) * k / 8
+                    local dx, dy = path[k][1] - ox, path[k][2] - 72
+                    clear = clear and math.abs(dx * math.sin(u) - dy * math.cos(u)) > e.thick + 0.95 * route.width
+                end
+                if clear then
+                    e.beams[#e.beams + 1] = { ox, 72, first, (last - first) / e.hold }
+                end
+            end
+        end
+    end
+    return { e }
+end
+
 --- During the drop the arena flies. Walls come in from the right and each one
 -- arrives on its beat. Hard hits leave a gate, softer ones only a half wall.
 function build.rush(c, q, v)
@@ -302,11 +391,9 @@ local function signature(c, q, v)
         local flat = family == "wave" and q.machine ~= "turntable"
         local origin = v(c, "flowClock", at)
         local shape = flat and Signature.curtain(s, 1.15 * spacing[q.star], k) or Signature.layer(s, family, q.star, k)
-        if q.machine == "equalizer" then
-            -- Under the ceiling the whole circle opens as a fan.
-            for _, b in ipairs(shape) do
-                b[1] = flat and b[1] or 0.05 * pi + 0.45 * b[1]
-            end
+        local fan = not flat and Machines.fans[q.machine]
+        for _, b in ipairs(fan and shape or {}) do
+            b[1] = fan[1] + fan[2] * b[1] / (2 * pi)
         end
         local function pace(u)
             local best, value = math.huge, 1

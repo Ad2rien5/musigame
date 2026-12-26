@@ -142,6 +142,11 @@ function V.slab(h, mode, grow)
             g.arc("line", "open", b[1], b[2], r2, from, to, 72)
         end
     end
+    for _, b in ipairs(h.beams or {}) do
+        local x, y, k = b[1] + b[3] * 1500, b[2] + b[4] * 1500, math.max(0.5, (h.thick or 0) + grow)
+        local ox, oy = b[4] * k, -b[3] * k
+        g.polygon(mode, b[1] + ox, b[2] + oy, x + ox, y + oy, x - ox, y - oy, b[1] - ox, b[2] - oy)
+    end
     for _, l in ipairs(h.lines or {}) do
         local x, y, k = l[4] * 1500, -l[3] * 1500, (h.thick or 0) + grow
         local ox, oy = l[3] * k, l[4] * k
@@ -196,6 +201,19 @@ local function announce(a, e, nearest)
             g.setLineWidth(2)
             V.slab(e, "line")
         end
+    elseif e.beams then
+        -- Thin light already turns the way the beam will burn.
+        if nearest then
+            local h = Machines.shape(e, t)
+            g.setLineWidth(1.5 + 2 * u)
+            tint(amber, 0.25 + 0.65 * u)
+            for _, b in ipairs(h.beams) do
+                g.line(b[1], b[2], b[1] + 1500 * b[3], b[2] + 1500 * b[4])
+            end
+            h.thick = e.thick
+            tint(amber, 0.1 * alpha)
+            V.slab(h, "fill")
+        end
     elseif e.gate then
         -- The gate opens in the right wall before it takes off.
         tint(amber, 0.25 + 0.7 * u)
@@ -235,7 +253,7 @@ local function strike(a, e)
     end
     local h = sim.shape(a.chart, e, a.time)
     local u = math.max(0, 1 - (a.time - e.time) / math.max(0.01, e.stop - e.time))
-    if h.wedges or h.lines or h.band then
+    if h.wedges or h.lines or h.band or h.beams then
         tint(pink, 0.32 + 0.4 * u)
         V.slab(h, "fill")
         tint(pink)
@@ -249,6 +267,9 @@ local function strike(a, e)
         if h.band then
             local b = h.band
             g.arc("line", "open", b[1], b[2], b[4] - 3, b[5] + b[6], b[5] + 2 * pi - b[6], 72)
+        end
+        for _, b in ipairs(h.beams or {}) do
+            g.line(b[1], b[2], b[1] + 1500 * b[3], b[2] + 1500 * b[4])
         end
         for _, l in ipairs(h.lines or {}) do
             g.line(l[1] - l[4] * 1500, l[2] + l[3] * 1500, l[1] + l[4] * 1500, l[2] - l[3] * 1500)
@@ -387,6 +408,84 @@ function body.equalizer(a, scene, size, pulse)
         end
         g.setColor(0.62, 0.5, 1, 0.12)
         g.line(x, 72, x, 648)
+    end
+end
+
+--- The neck of a guitar. Strings ring with the song and swing when plucked.
+function body.strings(a, scene, size, pulse)
+    local t = a.time
+    local loud = sim.value(a.chart, "other", t)
+    for i, y in ipairs(Machines.strings) do
+        local swing = 2.5 * loud
+        for _, e in ipairs(a.active) do
+            for _, l in ipairs(e.kind == "string" and e.lines or {}) do
+                if l[2] == y then
+                    if t < e.time then
+                        local u = math.max(0, 1 - (e.time - t) / 0.9)
+                        swing = math.max(swing, 7 * u)
+                    else
+                        swing = math.max(swing, 16 * (1 - (t - e.time) / e.hold))
+                    end
+                end
+            end
+        end
+        local line = {}
+        for k = 0, 48 do
+            local u = k / 48
+            line[#line + 1] = 64 + 1152 * u * size
+            line[#line + 1] = y + swing * math.sin(math.pi * u) * math.sin(3 * math.pi * u + 40 * t + i)
+        end
+        g.setColor(0.72, 0.62, 1, (0.35 + 0.3 * loud) * size)
+        g.setLineWidth(1 + 0.45 * i)
+        g.line(line)
+    end
+    g.setColor(0.62, 0.5, 1, 0.1 * size)
+    g.setLineWidth(3)
+    for i = 1, 7 do
+        g.line(64 + 1152 * (1 - 0.86 ^ i) * 1.35, 72, 64 + 1152 * (1 - 0.86 ^ i) * 1.35, 648)
+    end
+    -- The sound hole at the wall is where the signature comes from.
+    g.setColor(0.03, 0.02, 0.07, 0.96)
+    g.circle("fill", 100, 360, 30 * size)
+    g.setColor(0.72, 0.62, 1, 0.8)
+    g.setLineWidth(3)
+    g.circle("line", 100, 360, (30 + 4 * pulse) * size)
+end
+
+--- Stage lamps on a truss. Their cones follow the coming beams.
+function body.lasers(a, scene, size, pulse)
+    local t, light = a.time, sim.value(a.chart, "vocals", a.time)
+    g.setColor(0.62, 0.5, 1, 0.45 * size)
+    g.setLineWidth(3)
+    g.line(64, 76, 1216, 76)
+    g.setLineWidth(1)
+    for x = 64, 1184, 32 do
+        g.line(x, 76, x + 16, 90, x + 32, 76)
+    end
+    g.line(64, 90, 1216, 90)
+    local aim, burning = {}, {}
+    for _, e in ipairs(a.active) do
+        if e.beams and (t >= e.time or e.time - t < 0.9) then
+            for i, b in ipairs(Machines.shape(e, t).beams) do
+                aim[b[1]] = aim[b[1]] or b
+                burning[b[1]] = burning[b[1]] or t >= e.time and i
+            end
+        end
+    end
+    for i, x in ipairs(Machines.lamps) do
+        local b = aim[x] or { x, 72, 0.5 * math.sin(0.8 * t + i), 1 }
+        g.push()
+        g.translate(x, 84)
+        g.rotate(math.atan2(b[4], b[3]))
+        g.setColor(0.62, 0.5, 1, (0.04 + 0.07 * light) * size)
+        g.polygon("fill", 0, 0, 640, -110, 640, 110)
+        g.setColor(0.1, 0.08, 0.2, size)
+        g.polygon("fill", -16, -13, 18, -18, 18, 18, -16, 13)
+        tint(burning[x] and pink or { 0.72, 0.62, 1 }, size)
+        g.setLineWidth(3)
+        g.polygon("line", -16, -13, 18, -18, 18, 18, -16, 13)
+        g.ellipse("fill", 18, 0, 4, 12 + 3 * pulse)
+        g.pop()
     end
 end
 
@@ -657,7 +756,7 @@ function V.banner(a)
             local alpha = math.min(1, since * 4, (2.4 - since) * 2)
             signing = true
             label(14, "SONG SIGNATURE", 0, 566, { amber[1], amber[2], amber[3], alpha }, 1280)
-            label(36, q.debut and mark.name or mark.name .. "  +  " .. mark.other, 0, 584, { 1, 1, 1, alpha }, 1280)
+            label(24, q.debut and mark.name or mark.name .. "  +  " .. mark.other, 0, 586, { 1, 1, 1, 0.8 * alpha }, 1280)
             break
         end
     end

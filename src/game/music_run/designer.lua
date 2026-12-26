@@ -4,7 +4,7 @@ local pilot = require("music_run.pilot")
 -- The level designer. It drafts many versions of a level, judges them on paper,
 -- lets simulated players try the best ones and repairs their weakest scenes.
 -- The search is seeded by the song, so a recording always gets the same level.
-local D = { version = 1 }
+local D = { version = 2 }
 local function clamp(x, l, h)
     return math.max(l, math.min(h, x))
 end
@@ -36,7 +36,7 @@ end
 local function study(c)
     local plan, table_ = c.plan, {}
     local all = {}
-    for _, k in ipairs({ "drums", "bass", "vocals", "other" }) do
+    for _, k in ipairs({ "drums", "bass", "vocals", "other", "hat" }) do
         all[k] = mean(c, k, plan.start, plan.finish) + 0.02
     end
     for i, s in ipairs(plan.slots) do
@@ -44,9 +44,9 @@ local function study(c)
         for k, usual in pairs(all) do
             x[k] = mean(c, k, s.time, s.stop) / usual
         end
-        local lead = math.max(x.vocals * 0.98, x.other)
-        local top = math.max(x.drums, x.bass, lead)
-        local low = math.min(x.drums, x.bass, lead)
+        local lead, light = 0.65 * x.vocals + 0.35 * x.other, 0.5 * (x.vocals + x.hat)
+        local top = math.max(x.drums, x.bass, lead, x.other, light)
+        local low = math.min(x.drums, x.bass, lead, x.other, light)
         local function part(v)
             return (v - low) / math.max(0.12, top - low)
         end
@@ -55,6 +55,8 @@ local function study(c)
             drumkit = part(x.drums),
             equalizer = part(x.bass),
             turntable = part(lead),
+            strings = part(x.other),
+            lasers = part(light),
             rush = clamp(s.heat + 1.5 * (s.heat - (before and before.heat or s.heat)), 0, 1),
         }
     end
@@ -190,7 +192,10 @@ function D.valid(c, saved)
     if type(scenes) ~= "table" or #scenes ~= #c.plan.slots then
         return false
     end
-    local machines, guests = { turntable = true, drumkit = true, equalizer = true }, { none = true }
+    local machines, guests = {}, { none = true }
+    for _, name in ipairs(c.plan.cast) do
+        machines[name] = true
+    end
     for _, name in ipairs(select(2, Orchestra.choices(c.plan))) do
         guests[name] = true
     end

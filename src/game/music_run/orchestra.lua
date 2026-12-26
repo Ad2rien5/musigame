@@ -533,7 +533,7 @@ function O.compose(c, plan, v, design)
                 end
             else
                 local h = bar.heat
-                local space = (2.9 + (spaces[star] - 2.9) * math.min(1, 1.15 * h)) * (scene.machine == "equalizer" and 0.8 or 0.95) * (scene.medley and 0.75 or 1)
+                local space = (2.9 + (spaces[star] - 2.9) * math.min(1, 1.15 * h)) * ((scene.machine == "equalizer" or scene.machine == "strings") and 0.8 or 0.95) * (scene.medley and 0.75 or 1)
                 local count = h < 0.3 and 1 or h < 0.55 and 2 or h < 0.8 and 3 or 4
                 local name
                 if scene.machine == "drumkit" then

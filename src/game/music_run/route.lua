@@ -24,6 +24,12 @@ end
 function rooms.drumkit(u, side)
     return u, 490 + 60 * side
 end
+function rooms.strings(u, side)
+    return 640 + 120 * side, u
+end
+function rooms.lasers(u, side)
+    return u, 490 + 50 * side
+end
 function rooms.rush(u, side)
     return 380 + 30 * side, u
 end
@@ -47,8 +53,9 @@ function R.compose(c, scenes, star, v)
     for _, scene in ipairs(scenes) do
         local round = scene.machine == "turntable"
         local flying = scene.machine == "rush"
-        local low, high = flying and 175 or 170, flying and 545 or 1110
-        local u = round and atan((y - 360) / 212, (x - 640) / 345) or clamp(flying and y or x, low, high)
+        local upright = flying or scene.machine == "strings"
+        local low, high = upright and 175 or 170, upright and 545 or 1110
+        local u = round and atan((y - 360) / 212, (x - 640) / 345) or clamp(upright and y or x, low, high)
         local moves = seen[scene.phase.id]
         local n, heading = 0, scene.index % 2 == 0 and 1 or -1
         if not moves then
@@ -64,7 +71,7 @@ function R.compose(c, scenes, star, v)
                     local dir = moves[n] or (math.abs(rise) > 0.04 and (rise > 0 and 1 or -1) or heading) * (scene.mirror and -1 or 1)
                     moves[n] = dir
                     local force = flying and 1.25 or 0.35 + 0.65 * v(c, "heat", t)
-                    local step = math.max(70, pace * math.min(gap, 1.6) * math.min(0.95, reach[star] * math.min(flying and 1.25 or 1, force)))
+                    local step = math.max(scene.machine == "strings" and 105 or 70, pace * math.min(gap, 1.6) * math.min(0.95, reach[star] * math.min(flying and 1.25 or 1, force)))
                     step = math.min(step, 0.95 * pace * gap)
                     if round then
                         u = u + dir * step / 290
@@ -81,7 +88,7 @@ function R.compose(c, scenes, star, v)
                     local k = math.min(1, pace * gap / math.max(1, far))
                     x, y, last = x + dx * k, y + dy * k, t
                     if k < 1 then
-                        u = round and atan((y - 360) / 212, (x - 640) / 345) or flying and y or x
+                        u = round and atan((y - 360) / 212, (x - 640) / 345) or upright and y or x
                     end
                     points[#points + 1] = { time = t, x = x, y = y }
                 end

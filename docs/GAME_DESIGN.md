@@ -1,4 +1,9 @@
-# Adaptive Rhythm Survival
+# Music-driven bullet hell
+
+Movement is the only required input. The first challenge is reading the warning, then reaching a gap before a musical impact. Five difficulty bands describe levels. Their internal energy curves can rise and fall. See [current design and benchmark](MUSIC_RUN.md).
+
+## Earlier implementation and reference material
+
 
 Survival wins the run. The optional boss adds a reason to take risks during the last energetic passage. Its 100 HP fall by 20 per landed counter. Defeating it awards 2,500 points. A timeout ends the fight without that bonus.
 

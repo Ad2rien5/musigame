@@ -1,5 +1,13 @@
 # Changes
 
+## 16.0 · Music-driven levels
+
+- Generate phase-based levels from audio features and choose between three arrangements.
+- Lock aim before launch and schedule crossings, splits, turns and bursts on musical accents.
+- Add a 14-stage campaign, local level cards, checkpoint retries, rhythm grazes, Flow and grades.
+- Ship a version 4 risk model and separate run16 records. Older charts remain readable.
+- Share projectile travel calculations between the renderer and route planner and pace throttled macOS windows.
+
 ## 15.0 · Rhythm Barrage
 
 - Score up to 60 seconds of music with a moving boss, two flank cannons and ten attack families.

@@ -1,5 +1,10 @@
 # Runtime architecture
 
+The V16 controller compiles cached audio features into a versioned profile and a deterministic phase plan. The runtime schedules warnings against source time, resolves aim and risk, validates routes and exposes one geometry for rendering and collisions. Simulation and the batch lab share this compiler. See [current design and benchmark](MUSIC_RUN.md).
+
+## Earlier implementation and reference material
+
+
 ```mermaid
 flowchart TD
     File[Library or local audio] --> Worker[Decode and analyze]

@@ -1,8 +1,8 @@
-# Musigame 15.0 · Rhythm Barrage
+# Musigame 16.0 · Music-driven bullet hell
 
-Press **Enter** to play Orbit Shift or **H** to choose a local track. The game selects up to 60 seconds and counts down automatically. Steer the white core through the gaps between pink shots. An amber line warns you where the boss will fire. See [controls and macOS setup](docs/MUSIC_RUN.md).
+Press **Enter** to play Orbit Shift or **H** to choose a local track. Press **B** for the 14-stage Campaign. Each track gets a continuous level of up to five minutes. Steer the white core through the gaps between pink shots. An amber line warns you where the boss will fire. See [controls and macOS setup](docs/MUSIC_RUN.md).
 
-Five levels mix moving passages with bursts of projectiles. Read the amber warnings, move out of marked targets and skim pink shots to build a combo. The Director learns where you stay and how you escape.
+Five difficulty ratings describe the overall challenge. Pressure rises and falls with musical phases. Read the amber warnings, move out of marked targets and skim pink shots to build a combo. The Director learns where you stay and how you escape.
 
 ## Play
 
@@ -14,14 +14,15 @@ Run with LÖVE 11.5 from the repository root using `love src/game`. On macOS use
 | 1 / 2 / 3 | Director / rhythm / layers |
 | T | Rehearse openings and shots in a 25-second movement tutorial |
 | WASD or arrows | Move |
-| B / H / O | Library / My music / open local MP3, WAV or OGG |
+| B / H / O | Campaign / My music / open local MP3, WAV or OGG |
 | G / F / M | Filter library / favorite / preview |
 | D / S | Cycle demos / settings |
 | R | Restart the current run |
+| Enter after losing a long run | Resume at the latest checkpoint |
 | Esc / Ctrl+Enter | Pause or back / toggle fullscreen |
 | P / C / Q in menu | AI Lab / credits / quit |
 
-H lists playable local files. Use O to add audio. Press 1 during play to inspect attack decisions and the estimated bot hit probability. See [training and local imports](docs/MUSIC_RUN.md#local-training). Drag audio onto the menu to analyze it. Use [the batch lab](docs/MUSIC_RUN.md#local-training) to benchmark a local collection. Local paths, scores and caches live in the LÖVE save directory. Imports are limited to 64 MiB, 10 minutes and 60 million decoded channel samples. The 14 bundled recordings use the same analyzer as imports. [Recording credits](src/game/CREDITS.md).
+H lists playable local files. Use O to add audio. Press 1 during play to inspect attack decisions and the estimated bot hit probability. See [training and local imports](docs/MUSIC_RUN.md#local-training). Drag audio onto the menu to analyze it. Use [the batch lab](docs/MUSIC_RUN.md#batch-lab) to benchmark a local collection. Local paths, scores and caches live in the LÖVE save directory. Imports are limited to 64 MiB, 10 minutes and 60 million decoded channel samples. The 14 bundled recordings use the same analyzer as imports. [Recording credits](src/game/CREDITS.md).
 
 ## Development
 

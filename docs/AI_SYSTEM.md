@@ -1,5 +1,10 @@
 # AI decisions
 
+The V16 director uses a version 4 decision tree to estimate damage probabilities at warning time. It changes density and can target repeated camping. The musical timeline and reaction window remain fixed. Press 1 to inspect decisions, 2 for rhythm and 3 for audio layers. See [current design and benchmark](MUSIC_RUN.md).
+
+## Earlier implementation and reference material
+
+
 Press F1 during a normal run. Stand still, leave the marked zone, then run along one edge. The overlay displays the active decision, movement speed and edge occupancy. F2 adds the audio measurements. Use P in the menu to demonstrate individual steering primitives separately.
 
 Movement samples arrive about ten times per second. The last 15 seconds supply path length, short-term velocity, direction reversals, hit and dash counts, grazes and an 8 × 5 occupancy histogram. The behavior rules prioritize stationary players, recovery after two hits, edge runners, passive players, aggressive play and loops. The histogram is diagnostic.

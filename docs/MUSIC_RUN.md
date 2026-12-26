@@ -1,8 +1,8 @@
-# Rhythm Barrage
+# Musigame 16
 
 ## Play a run
 
-Press **Enter** or **N** for the selected track. **B** opens demos and **H** opens your music. Use **O** or drop a recording onto the menu to import it. A three-second countdown leads into the recommended passage of up to 60 seconds. Five hits end the attempt. Press **T** for a 25-second rehearsal.
+Press **Enter** or **N** for the selected track. **B** opens Campaign and **H** opens your music. Use **O** or drop a recording onto the menu to import it. A three-second countdown leads into an automatically selected level of up to 300 seconds. After five hits on a level over 60 seconds, press Enter to resume at a checkpoint. R starts over. Press **T** for a 25-second rehearsal.
 
 Use **WASD** or **arrows** to move. **Esc** pauses, **Enter** resumes and a second **Esc** returns to the menu. **R** retries the same passage. **Ctrl+Enter** toggles fullscreen. **1**, **2** and **3** show the director, pulse and audio layers.
 
@@ -22,32 +22,25 @@ The model runs one chunk at a time with a six-second stride and context on both 
 
 ## From sound to play
 
-The analyzer recommends up to 60 seconds based on layer changes, pulse, diversity, energy variation, attack variety and audible coverage. The controller sets the in-memory barrage flag for new and cached charts. No separation rerun is necessary.
+The compiler reads 25 Hz features, beat confidence and phrase IDs. It estimates complexity from tempo, drum activity, onset density, high percussion and energy. Relative energy combines drum, bass, transient and overall levels. Labels such as Chorus and Drop describe estimated energy and recurrence. They are heuristic and can disagree with the actual song structure.
 
-The timeline starts a local beat count at each phrase. Even beats and strong kick or snare accents can launch a volley, with at least 320 ms between cues. Unreliable grids fall back to transient peaks with a sparse energy-based pulse. The director locks the target about 950 ms before launch. The boss follows pitch, bass and local tempo modulate travel, and the current phrase ID selects a recurring opening. Repeated high-energy openings and abrupt rises can trigger a nova. Phrase matches are estimates.
+Recordings up to 60 seconds play in full. Longer tracks use one continuous window. The five difficulty bands target 60–90, 90–135, 120–150, 150–210 and 210–300 seconds, bounded by the recording. The compiler considers section boundaries and eight-second fallback blocks. Quiet or speech-like blocks reduce the score. No lyrics or artist names enter the model.
 
-| Pattern | Cue | Response |
-| --- | --- | --- |
-| Spiral Bloom | Phrase opening or drum pulse | Follow the curved gaps |
-| Bass Rings | Bass or recovery | Cross the central break |
-| Crystal Rain | High drum accents | Move between falling diamonds |
-| Twin Helix | Alternating beats | Weave between curling strands |
-| Hunter Needle | Snare, exposed edge or camping | Sidestep the locked aim |
-| Laser Sweep | Late phrase, level 3+ | Move ahead of the line |
-| Butterfly | Vocal activity | Follow the separating wings |
-| Echo Mines | Late phrase, level 3+ | Leave the star before it bursts |
-| Side Cannons | Four-beat accents from level 3 | Watch both flanks |
-| Supernova | Energy jump or returning peak | Find a gap in both layers |
+Three deterministic arrangements simulate overlaps, reward different mechanics and musical accents, and penalize repetition. A phrase and its beat offset suggest the same motif on a return. A versioned profile selects one of Conductor, Hunter, Architect, Phantom or Storm. These profiles favor different pattern families. The boss appears during stronger sections. Campaign organizes 14 bundled tracks into four chapters. Each chapter ends in an intensified stage. All stages are selectable. Local cards come from levels16.json or first play. A newly separated track can replace a provisional plan on reopening.
 
-A quiet passage with only basic analysis may also use a gate. Silence of at least 250 ms freezes hazards and clears them on release.
+## Timing and safety
 
-## Adaptive play
+Intro, Verse, Build, Chorus, Drop, Break, Finale and Outro have base speeds of 0.65, 0.85, 1.05, 1.25, 1.50, 0.55, 1.40 and 0.65 respectively. Tempo and relative power adjust speed within 0.55–1.5. Quiet sections favor one cue every four beats. Peaks can propose a cue every beat. Minimum gaps, available reaction time, the two-group limit and route checks can remove proposals. A low-confidence grid uses transient peaks with fallback pulses.
 
-Awakening, Flow, Pulse, Overdrive and Finale cap simultaneous projectiles at 35, 65, 100, 150 and 200. Levels advance around fifths of the passage, favoring nearby musical transitions. Movement stays at 430 units/s. The director samples 15 seconds of movement and reacts to camping, edges and drifting. Two hits within about four seconds trigger lighter patterns. Risk estimates adjust volley density.
+A warning locks aim one second before launch. The two amber dots below the arena meet on the next scheduled impact. For a Hunter this is the locked position. For a wall or ring it is the midpoint. A mine opens after 750 ms. Helix divides, side shots reverse, Curve crosses its reference line and Pulse and Drift reach a reference travel distance. A real hit still depends on where the player moves. Moving at 430 units/s is independent of music speed.
 
-The planner samples the same geometry used for collisions at 32 Hz on a 32 × 18 walking grid. Repeated queries use 64-unit spatial cells. Rejected volleys lose alternate shots and are skipped after three unsuccessful attempts. A viable forecast cannot guarantee safety after a player changes course.
+The director samples 15 seconds of positions, responds to camping and edge play, and estimates hit risk. Two hits in about four seconds activate recovery. It limits shot counts by both phase and difficulty, with ceilings of 35, 65, 100, 150 and 200. Strong phases reserve extra room. The planner checks a walking grid and intermediate positions at 32 Hz. Forecast rays share the same travel clock as rendered shots. Unsafe volleys are thinned before rejection. A bounded forecast does not guarantee every possible move is safe. Silence freezes active hazards until release.
 
-Groups earn 100 points and a successful near pass adds 25 before multipliers. Each five clean groups add 0.5 to the multiplier up to 5×. Damage resets the streak. New records use run15, leaving prior results intact.
+## Scoring and retries
+
+Passing close and leaving safely earns 25 points, or 60 within 100 ms of a beat. Every five clean groups add 0.5 to the multiplier up to 5×. A perfect section earns 250. Fill the Flow bar to double group and graze points for five seconds. Damage resets the streak and Flow. Final grades use clean sections, hits, rhythmic passes and retries. S and A award three stars, B two and C one.
+
+On long levels the next phase boundary at least 18 seconds from the previous checkpoint and eight seconds from the end becomes a checkpoint. Enter after defeat restores its score snapshot, clears active hazards and preserves the plan. Hits and retries count across attempts. Leaderboards use run16 keys. R resets everything for a fresh attempt.
 
 ## Local training
 
@@ -59,7 +52,7 @@ The trainer orders unique recordings by SHA-256, reserving 18.75% each for valid
 
 The tree depth is selected from 3–6 by validation Brier score, the mean squared error of hit probabilities. A constant training-set hit rate is the reference. The report compares the original rules and the trained director on the same passages before refitting on all recordings. Only the test subset estimates generalization. A lower Brier score does not establish improved playability.
 
-The local save folder contains collection.json, training15-report.json, risk15.json and training15/ with cached simulations. Remove cached simulations before retraining if the baseline rules or bots change. The local tree overrides the bundled fallback. Neither tree uses file names, digests or artist metadata as inputs. Director panel 1 shows a bot-derived estimate for the last accepted attack. The same route checks apply to every proposal. The version 3 tree uses 42 inputs, including local density, estimated closing time and nine projectile families plus the existing laser feature.
+The local save folder contains collection.json, training16-report.json, risk16.json and training16/ with cached simulations. Remove cached simulations before retraining if the baseline rules or bots change. The local tree overrides the bundled fallback. Neither tree uses file names, digests or artist metadata as inputs. Director panel 1 shows a bot-derived estimate for the last accepted attack. The same route checks apply to every proposal. The version 4 tree uses 50 inputs, including local density, estimated closing time, phase power and slope, speed, time to impact, repetition, recent damage, graze rate and local tempo.
 
 ## Batch lab
 
@@ -73,7 +66,7 @@ python3 scripts/music_lab.py src/game/assets/orbit.ogg src/game/assets/demo.ogg
 
 The first command scans ~/Music/Musigame. The second reads previously linked recordings from saved preferences. Explicit paths can be files or folders. Each run replaces ~/Library/Application Support/LOVE/musigame/music-lab.json. Audio stays local. The script reuses cached and bundled maps, separates new tracks sequentially and reports failures per file.
 
-Full-song attack counts and rejected route attempts use a stationary invulnerable traversal. Quick Run compares stationary, corner, rightward and guided bots with normal health. The guided bot evaluates candidate directions every 100 ms using 25 ms forecast samples. These measurements help compare revisions and do not measure human enjoyment.
+Level attack counts and rejected route attempts use a stationary invulnerable traversal. The lab compares stationary, corner, rightward and guided bots with normal health. The guided bot evaluates candidate directions every 100 ms using 25 ms forecast samples. These measurements help compare revisions and do not measure human enjoyment.
 
 ## Verification
 
@@ -85,7 +78,8 @@ root="$HOME/Library/Application Support/MusigameAnalyzer"
 lua tests/music_run.lua
 lua tests/adaptive_run.lua
 lua tests/barrage.lua
-lua scripts/check_sync.lua src/game/assets/risk15.json src/game/assets/mr-*.json
+lua tests/level.lua
+lua scripts/check_sync.lua src/game/assets/risk16.json src/game/assets/mr-*.json
 ```
 
 Pass additional chart JSON paths to tests/music_run.lua to compare a stationary player, a reactive bot and one that follows opening cues. Output lists the map, start time and hit counts in that order. Bots can inspect the projected geometry and are optimistic compared with human players. CI runs synthesis and feature tests without model weights. A full integration check should also open an uncached recording, verify worker completion, listen to the preview, switch analysis modes and retry the passage.
@@ -93,21 +87,27 @@ Pass additional chart JSON paths to tests/music_run.lua to compare a stationary 
 For human playtests use three unfamiliar recordings, counterbalance sound-off and sound-on order, then ask which accents predicted danger, which hits felt unfair and whether replay was appealing. Record these observations separately from simulation data.
 
 
-### Version 15 local benchmark
+### Version 16 local benchmark
 
-All 32 recordings used four stems. The 20/6/6 split yielded 26,445 total examples. Depth 6 achieved a held-out Brier score of 0.0755 against a constant 0.0903. These probabilities refer to simulated hits. The release tree was refitted on all recordings.
+All 32 recordings used four stems. The 20/6/6 split yielded 28,232 examples in total. Depth 6 achieved a held-out Brier score of 0.0681 against a constant 0.0846. The release tree was refitted on all 32 songs. The selected levels ranged from 66 to 245.52 seconds.
 
-Completed attempts out of 96 per policy with each version's evaluation tree and three initial positions per song are shown below. This compares the entire rulesets, so it cannot isolate the effect of training.
+Completed attempts out of 96 per policy with each version's evaluation tree and three initial positions per song are shown below. Window lengths changed between releases. The comparison cannot isolate training effects.
 
-| Policy | v14 | v15 |
+| Policy | v15 | v16 |
 | --- | ---: | ---: |
 | Stationary | 0 | 0 |
 | Corner | 0 | 0 |
-| Circle | 0 | 1 |
-| Aggressive | 66 | 52 |
-| Guided | 96 | 58 |
-| Cautious | 96 | 52 |
-| Delayed | — | 83 |
-| Grazer | — | 65 |
+| Circle | 1 | 0 |
+| Aggressive | 52 | 26 |
+| Guided | 58 | 51 |
+| Cautious | 52 | 43 |
+| Delayed | 83 | 66 |
+| Grazer | 65 | 36 |
 
-The release tree produced 1,620 launches across 31 reliable beat grids in the 60 Hz check. All appeared within 50 ms of a grid beat. This tests scheduling only. It cannot verify perceptual beat alignment or device latency. The other recording used transient timing. A separate 200-shot LÖVE render loop averaged 60 FPS over 300 frames on the development Mac. This stress loop used prebuilt volleys and excludes route planning spikes.
+The delayed policy finished 22 of 30 difficulty-three runs. It encountered at least seven families in each attempt. In eight of 96 runs a family exceeded 30% of accepted attacks. This diversity target remains open. The two most frequent families accounted for about 33% of groups combined, down from about 64%.
+
+The release tree produced 2,224 scheduled impacts on 31 reliable beat grids at 60 Hz. All appeared within 50 ms of a grid beat. The harness also checked 216 locked target crossings across all tracks. The remaining song used transient timing. This measures simulation accuracy, not device latency or player perception.
+
+A macOS LÖVE stress loop drew 200 projectiles and ran a route forecast every 15 frames. Over 300 measured frames it averaged 59.99 FPS with a maximum sampled forecast time of 9.92 ms. This synthetic load exceeds the normal two-group cap. The window had previously been throttled to 30 Hz. After 20 consecutive slow presentation intervals during play, macOS pacing temporarily switches to a 60 Hz software limit. The previous window setting returns on leaving play.
+
+Eight local tracks passed short muted and audible playback checks. A human listening comparison remains necessary to assess fairness, rhythm prediction and replay appeal.

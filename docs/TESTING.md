@@ -1,4 +1,9 @@
-# Verification and balance report
+# Verification
+
+The current release uses 32 recordings, eight policies and three starts per policy. Use the timing harness to check scheduled impacts and locked targets. Earlier tests below also cover historical mechanics. See [current design and benchmark](MUSIC_RUN.md).
+
+## Earlier implementation and reference material
+
 
 Run from the root with Lua 5.4 or newer, Luacheck and StyLua.
 

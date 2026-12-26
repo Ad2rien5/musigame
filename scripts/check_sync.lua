@@ -10,6 +10,7 @@ local function bytes(path)
 end
 local model = assert(require("music_run.risk").decode(bytes(arg[1])))
 local births, onBeat, called = 0, 0, 0
+local turns, turnsOnBeat, minions, minionsOnBeat = 0, 0, 0, 0
 local frames, quiet, peak, external = 0, 0, 0, 0
 local limits = require("music_run.balance")
 local Orchestra = require("music_run.orchestra")
@@ -20,7 +21,7 @@ for index = 2, #arg do
     if c.beatModel then
         external = external + 1
     end
-    local seen = {}
+    local seen, extra = {}, {}
     local function onGrid(t)
         local beats = c.plan.beats
         for i, x in ipairs(beats) do
@@ -38,6 +39,14 @@ for index = 2, #arg do
                 active = active + 1
                 assert(not owner or owner == e.machine, "two machines share the stage")
                 owner = e.machine
+                if not extra[e] then
+                    extra[e] = true
+                    if e.support then
+                        minions, minionsOnBeat = minions + 1, minionsOnBeat + (onGrid(e.time) and 1 or 0)
+                    elseif e.turn then
+                        turns, turnsOnBeat = turns + 1, turnsOnBeat + (onGrid(e.turn) and 1 or 0)
+                    end
+                end
                 if e.scored and not seen[e] then
                     seen[e] = true
                     births = births + 1
@@ -56,4 +65,6 @@ for index = 2, #arg do
 end
 print("Songs, external grids, idle frame share, peak live shots", #arg - 1, external, quiet / math.max(frames, 1), peak)
 print("Strikes, on the beat or half beat, announced one bar ahead", births, onBeat, called)
+print("Bends or splits, on beat, small enemy strikes, on beat", turns, turnsOnBeat, minions, minionsOnBeat)
+assert(turns == turnsOnBeat and minions == minionsOnBeat)
 assert(births > 0 and onBeat / births >= 0.95 and called == births)

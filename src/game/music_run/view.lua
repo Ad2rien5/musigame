@@ -14,6 +14,7 @@ local D = require("music_run.director")
 local Stage = require("music_run.stage")
 local BarrageView = require("music_run.barrage_view")
 local MachineView = require("music_run.machine_view")
+local Glow = require("front.glow")
 local tips = {
     spiral = "Follow the turning gaps",
     rings = "Find the break",
@@ -194,16 +195,8 @@ local function hazard(a, e)
     g.setLineWidth(1)
 end
 
-return function(s)
+local function field(s, a)
     local r = s.run
-    g.push("all")
-    g.clear(0.025, 0.034, 0.078)
-    if not r.arena then
-        selection(s, r)
-        g.pop()
-        return
-    end
-    local a = r.arena
     local t, p = a.time, a.player
     -- Expand the playfield without scaling HUD typography or collision units.
     g.push("all")
@@ -261,6 +254,24 @@ return function(s)
         label(14, a.perfect == a.spark and "ON BEAT" or "GRAZE", p.x - 45, p.y - 38, mint, 90)
     end
     g.pop()
+end
+
+return function(s)
+    local r = s.run
+    g.push("all")
+    g.clear(0.025, 0.034, 0.078)
+    if not r.arena then
+        selection(s, r)
+        g.pop()
+        return
+    end
+    local a = r.arena
+    local t, p = a.time, a.player
+    -- Bloom stays inside the playfield. Text and lives are drawn crisp on top.
+    Glow.draw(s.effects, 0.55 + 0.25 * sim.value(a.chart, "pulse", t), function()
+        field(s, a)
+    end)
+    local scenes = a.chart.plan and a.chart.plan.scenes
     g.setColor(0.024, 0.024, 0.079, 0.94)
     g.rectangle("fill", 0, 0, 1280, 56)
     g.rectangle("fill", 0, 664, 1280, 56)

@@ -56,6 +56,10 @@ end
 function S.distance(h, b, x, y)
     return (x - b.x - b.dx * h.distance) ^ 2 + (y - b.y - b.dy * h.distance) ^ 2
 end
+--- Bent shots are stored in parts. Only the part flying right now is real.
+function S.live(h, b)
+    return not b.out or h.clock < b.out and h.clock >= (b.from or 0)
+end
 function S.danger(h, x, y, pad)
     -- Build a cell index only for frames queried repeatedly by the planner.
     if #h.shots >= 12 and pad <= 40 then
@@ -64,10 +68,12 @@ function S.danger(h, x, y, pad)
             if not h.grid then
                 local grid = {}
                 for _, b in ipairs(h.shots) do
-                    local k = math.floor((b.x + b.dx * h.distance) / 64)
-                        + 64 * math.floor((b.y + b.dy * h.distance) / 64)
-                    grid[k] = grid[k] or {}
-                    grid[k][#grid[k] + 1] = b
+                    if S.live(h, b) then
+                        local k = math.floor((b.x + b.dx * h.distance) / 64)
+                            + 64 * math.floor((b.y + b.dy * h.distance) / 64)
+                        grid[k] = grid[k] or {}
+                        grid[k][#grid[k] + 1] = b
+                    end
                 end
                 h.grid = grid
             end
@@ -88,7 +94,7 @@ function S.danger(h, x, y, pad)
         end
     end
     for _, b in ipairs(h.shots) do
-        if S.distance(h, b, x, y) < (7 + pad) ^ 2 then
+        if S.live(h, b) and S.distance(h, b, x, y) < (7 + pad) ^ 2 then
             return true
         end
     end
@@ -97,7 +103,7 @@ end
 function S.graze(a, e, h)
     local s = a.score
     for i, b in ipairs(e.barrage and h.shots or e.shots) do
-        local r = S.distance(h, b, a.player.x, a.player.y)
+        local r = S.live(h, b) and S.distance(h, b, a.player.x, a.player.y) or math.huge
         -- Wait for the shot to leave the near zone. Direct hits never award a graze.
         if r < (e.barrage and 11 or 14) ^ 2 then
             e.grazed[i] = true

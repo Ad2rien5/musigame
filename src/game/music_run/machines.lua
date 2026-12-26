@@ -14,8 +14,38 @@ M.info = {
     metronome = { name = "METRONOME", hint = "Cross to the quiet side before the tick" },
     equalizer = { name = "EQUALIZER", hint = "Stand on the low columns" },
 }
--- Stars unlock machines. Songs only decide the order in which they return.
-M.roster = { "turntable", "metronome", "equalizer" }
+-- One extra idea per scene, never two.
+M.twists = {
+    needle = "Needles fly fast and straight",
+    split = "Big shots burst on the beat",
+    turn = "Shots bend on the beat",
+    tweeter = "Step off the Tweeter's line",
+}
+-- Stars unlock ideas. The first number picks the machine, 1 is the headliner.
+-- New phrases walk down the list, so a level teaches before it combines.
+M.ladder = {
+    { { 1 } },
+    { { 1 }, { 1, "needle" } },
+    { { 1 }, { 2 }, { 1, "split" }, { 1, "tweeter" }, { 2, "split" } },
+    { { 1 }, { 2 }, { 1, "turn" }, { 1, "tweeter" }, { 2, "turn" } },
+    { { 1 }, { 2, "turn" }, { 1, "split" }, { 3, "needle" }, { 1, "tweeter" }, { 2, "split" }, { 1, "turn" } },
+}
+M.finale = { nil, "needle", "split", "turn", "split" }
+
+--- The balance of the mix casts the machines, so a song always keeps its own.
+-- Centre and spread come from 32 varied recordings and only level the scales.
+function M.cast(z)
+    local sum = z.drums + z.bass + z.vocals + z.other + 1e-6
+    local list = {
+        { "metronome", (z.drums / sum - 0.174) / 0.058 },
+        { "equalizer", (z.bass / sum - 0.262) / 0.073 },
+        { "turntable", ((z.vocals + z.other) / sum - 0.565) / 0.102 },
+    }
+    table.sort(list, function(a, b)
+        return a[2] > b[2] or a[2] == b[2] and a[1] < b[1]
+    end)
+    return { list[1][1], list[2][1], list[3][1] }
+end
 M.disc = 72
 M.columns = 8
 
@@ -26,7 +56,7 @@ function M.origin(name)
     return 640, 84
 end
 
-local function event(q, kind)
+function M.event(q, kind)
     return {
         machine = q.machine,
         kind = kind,
@@ -45,23 +75,70 @@ local function event(q, kind)
     }
 end
 
+local event = M.event
+
 -- Seconds along a ray until it has left the arena, on the shared flow clock.
 local function exit(b)
-    local s = math.huge
+    local s, x, y = math.huge, b.px or b.x, b.py or b.y
     if b.dx ~= 0 then
-        s = math.min(s, ((b.dx > 0 and 1232 or 48) - b.x) / b.dx)
+        s = math.min(s, ((b.dx > 0 and 1232 or 48) - x) / b.dx)
     end
     if b.dy ~= 0 then
-        s = math.min(s, ((b.dy > 0 and 664 or 56) - b.y) / b.dy)
+        s = math.min(s, ((b.dy > 0 and 664 or 56) - y) / b.dy)
     end
     return math.max(0, s) / b.speed
 end
 
-local function finish(c, e, v)
+local fans = { split = { -0.55, 0, 0.55 }, burst = { -0.9, -0.45, 0, 0.45, 0.9 } }
+-- A bent path is two straight ones. The second starts on a beat and is stored
+-- as a ray from the launch, so drawing, damage and planning need no new math.
+local function twist(c, e, v, q, spin)
+    local kind = q.twist
+    if kind == "needle" then
+        local kept = {}
+        for i = 1, #e.shots, 2 do
+            local b = e.shots[i]
+            b.kind, b.speed = "needle", math.min(balance.speed, 1.35 * b.speed)
+            kept[#kept + 1] = b
+        end
+        e.shots = kept
+    elseif q.turn and (kind == "split" or kind == "turn") then
+        local origin, at = v(c, "flowClock", q.time), v(c, "flowClock", q.turn)
+        local d, list = at - origin, {}
+        e.turn = q.turn
+        for i, b in ipairs(e.shots) do
+            list[#list + 1] = b
+            local x, y = b.x + b.dx * b.speed * d, b.y + b.dy * b.speed * d
+            local fan = kind == "turn" and { spin * 0.85 }
+                -- The Metronome bursts one clean column per bar, all in unison.
+                or q.machine == "metronome" and (q.first and i % 2 == 1 and fans.split)
+                or q.machine ~= "metronome" and i % 4 == 2 and (q.star == 5 and fans.burst or fans.split)
+            if fan and x > left and x < right and y > top and y < bottom then
+                b.out, b.kind = at, kind == "split" and "big" or "turner"
+                for _, u in ipairs(fan) do
+                    local dx, dy = b.dx * cos(u) - b.dy * sin(u), b.dy * cos(u) + b.dx * sin(u)
+                    list[#list + 1] = {
+                        x = x - dx * b.speed * d,
+                        y = y - dy * b.speed * d,
+                        dx = dx,
+                        dy = dy,
+                        speed = b.speed,
+                        from = at,
+                        px = x,
+                        py = y,
+                    }
+                end
+            end
+        end
+        e.shots = list
+    end
+end
+
+function M.finish(c, e, v)
     local clock, far = c.features.flowClock, 0
     local origin = v(c, "flowClock", e.time)
     for _, b in ipairs(e.shots) do
-        b.out = origin + exit(b)
+        b.out = b.out or (b.from or origin) + exit(b)
         far = math.max(far, b.out)
     end
     local i = math.floor(e.time * c.fps) + 1
@@ -74,26 +151,28 @@ local function finish(c, e, v)
     return e
 end
 
-local function shoot(p, e, x, y, angle, speed)
+local finish = M.finish
+
+--- Drop every other shot, keeping bent paths whole.
+function M.thin(e)
+    local kept, n = {}, 0
+    for _, b in ipairs(e.shots) do
+        n = n + (b.from and 0 or 1)
+        if n % 2 == 1 then
+            kept[#kept + 1] = b
+        end
+    end
+    e.shots, e.thinned = kept, true
+end
+
+function M.shoot(p, e, x, y, angle, speed)
     if (x - p.x) ^ 2 + (y - p.y) ^ 2 > 150 ^ 2 then
         e.shots[#e.shots + 1] =
             { x = x, y = y, dx = cos(angle), dy = sin(angle), speed = math.min(speed, balance.speed) }
     end
 end
 
---- Sparse aimed fire keeps a parked player honest.
-function M.support(a, q, v)
-    local e, p = event(q, "aimed"), a.player
-    e.shots, e.support = {}, true
-    local x, y = M.origin(q.machine)
-    local aim = atan(p.y - y, p.x - x)
-    e.target = { x = p.x, y = p.y }
-    for i = -1, 1 do
-        shoot(p, e, x, y, aim + 0.15 * i, balance.speed)
-    end
-    return #e.shots > 0 and finish(a.chart, e, v) or nil
-end
-
+local shoot = M.shoot
 local build = {}
 function build.turntable(a, q, v, act)
     local p, star, force = a.player, q.star, q.force
@@ -108,9 +187,10 @@ function build.turntable(a, q, v, act)
         end
         act.angle = act.angle + act.spin * math.min(0.42 + 0.05 * star, 0.8 * q.wait)
     end
-    local gap = ({ 0.6, 0.52, 0.45, 0.4, 0.36 })[star]
-    local n, rows = 22 + 3 * star, math.min(3, 1 + math.floor(force * 1.6 + 0.5), math.max(1, math.floor((a.room or 300) / 40)))
-    local speed = (165 + 9 * star) * (0.9 + 0.2 * force)
+    local gap = ({ 0.6, 0.5, 0.42, 0.36, 0.32 })[star]
+    local bent = q.twist == "split" or q.twist == "turn"
+    local n, rows = 22 + 3 * star, math.min(bent and 2 or 3, 1 + math.floor(force * 1.6 + 0.5), math.max(1, math.floor((a.room or 300) / 40)))
+    local speed = (165 + 12 * star) * (0.9 + 0.2 * force)
     for row = 0, rows - 1 do
         for j = 0, n - 1 do
             local u = act.angle + 2 * pi * (j + 0.5 * (row % 2)) / n
@@ -122,6 +202,7 @@ function build.turntable(a, q, v, act)
         end
     end
     e.angle, e.gap = act.angle, gap
+    twist(a.chart, e, v, q, act.spin)
     finish(a.chart, e, v)
     if act.disc then
         return { e }
@@ -135,7 +216,7 @@ end
 function build.metronome(a, q, v, act)
     local p, star = a.player, q.star
     -- A quick double tick lands twice on one side. Nobody can cross in 0.4 s.
-    local hold = q.wait < 0.55 or star >= 3 and q.step % 5 == 4
+    local hold = q.wait < (star < 5 and 0.66 or 0.55) or star >= 3 and q.step % 5 == 4
     if not act.side then
         act.side = q.scene.index % 2 == 0 and 1 or -1
     elseif not hold then
@@ -147,7 +228,7 @@ function build.metronome(a, q, v, act)
     -- The slammed half reaches past the middle. Crossing must fit the shorter gap
     -- around this tick, minus the time the slab stays closed.
     local walk = 430 * (math.min(q.wait, q.after or 1) - 0.17)
-    local reach = clamp(0.2 * walk, 14, 24 + 8 * star)
+    local reach = clamp(0.2 * walk, 14, 30 + 4 * star)
     local slab = event(q, "slab")
     slab.side = side
     slab.rects = {
@@ -157,8 +238,10 @@ function build.metronome(a, q, v, act)
     slab.stop = q.time + slab.hold
     local e = event(q, "tick")
     e.shots = {}
-    local gap = ({ 140, 128, 118, 110, 102 })[star]
-    local copies = math.max(1, math.min(2 + math.floor(q.force * (star >= 3 and 5 or 3)), math.floor((a.room or 300) / 6)))
+    local gap = ({ 144, 138, 130, 122, 104 })[star]
+    local split, bent = q.twist == "split", q.twist == "turn"
+    local many = split and 1 or (bent and 1 or 2) + math.floor(q.force * (bent and 2 or star >= 3 and 4 or 3))
+    local copies = math.max(1, math.min(many, math.floor((a.room or 300) / 6)))
     local y = top + 26 + (math.floor(q.unit / 3) % 2) * gap / 2
     while y < bottom - 10 do
         for k = 0, copies - 1 do
@@ -167,19 +250,20 @@ function build.metronome(a, q, v, act)
         end
         y = y + gap
     end
+    twist(a.chart, e, v, q, q.unit % 2 == 0 and side or -side)
     return { finish(a.chart, e, v), slab }
 end
 
 function build.equalizer(a, q, v, act)
     local p, star, c = a.player, q.star, a.chart
     local width = (right - left) / M.columns
-    local size = star < 5 and 3 or 2
+    local size = (star < 5 or q.twist or q.scene.minions ~= 0) and 3 or 2
     local last = M.columns - size
     if not act.column then
         act.dir = q.scene.index % 2 == 0 and 1 or -1
         act.column = clamp(math.floor((p.x - left) / width) + 2 * act.dir, 0, last)
     else
-        local step = math.max(1, math.min(size, math.floor(0.62 * 430 * q.wait / width + 0.4)))
+        local step = math.max(1, math.min(size, math.floor((star < 5 and 0.54 or 0.62) * 430 * q.wait / width + 0.4)))
         if act.column + act.dir * step < 0 or act.column + act.dir * step > last then
             act.dir = -act.dir
         end
@@ -194,7 +278,7 @@ function build.equalizer(a, q, v, act)
         if i < act.column or i >= act.column + size then
             local h = (bottom - top) * clamp(0.64 + 0.24 * v(c, keys[i + 1], q.time) + 0.05 * sin(i * 2 + q.step), 0, 0.92)
             bars.rects[#bars.rects + 1] = { x + 3, bottom - h, x + width - 3, bottom }
-            local n = 1 + math.floor(q.force * (star >= 3 and 3.4 or 2.4))
+            local n = 1 + math.floor(q.force * (star == 5 and 3.4 or 2.4))
             -- Blocks leave the column one above the other, like stacked level lights.
             for j = 1, n do
                 for k = 0, math.min(1 + math.floor(2 * q.force), math.floor((a.room or 300) / 20)) do
@@ -208,6 +292,7 @@ function build.equalizer(a, q, v, act)
     bars.stop = q.time + bars.hold
     local list = { bars }
     if #e.shots > 0 then
+        twist(c, e, v, q, -act.dir)
         list[2] = finish(c, e, v)
     end
     return list
@@ -217,8 +302,9 @@ function M.attack(a, q, v)
     if not a.act or a.act.scene ~= q.scene then
         a.act = { scene = q.scene }
     end
-    if q.support then
-        return { M.support(a, q, v) }
+    -- A burst triples part of its volley later, so it starts with fewer shots.
+    if q.twist == "split" and a.room then
+        a.room = a.room * 0.6
     end
     local list = build[q.machine](a, q, v, a.act)
     for i, e in ipairs(list) do

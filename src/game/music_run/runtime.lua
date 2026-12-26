@@ -4,6 +4,7 @@ local M = {}
 local Level = require("music_run.level")
 local Impact = require("music_run.impact")
 local Machines = require("music_run.machines")
+local Minions = require("music_run.minions")
 local Orchestra = require("music_run.orchestra")
 function M.compile(c, boss, path)
     require("music_run.timeline").attach(c, path)
@@ -396,9 +397,17 @@ local function schedule(a, item)
     if item.machine then
         local d = a.director
         local still = d.style == "camping" or d.style == "edge"
-        if still and not item.support and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
+        if item.support then
+            a.active[#a.active + 1] = Minions.fire(a, item, M.value)
+            return
+        end
+        if still and item.scene.minions == 0 and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
             a.lastAim = t
-            a.active[#a.active + 1] = Machines.support(a, item, M.value)
+            a.active[#a.active + 1] = Minions.fire(a, item, M.value)
+            a.notice = {
+                time = a.time,
+                text = (d.style == "edge" and "YOU HUG THE EDGE" or "YOU STAND STILL") .. "   >   TWEETER",
+            }
         end
         a.room = balance.caps[item.star] - Orchestra.live(a, t, M.value)
         for _, e in ipairs(Machines.attack(a, item, M.value)) do

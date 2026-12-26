@@ -73,6 +73,7 @@ function I.shape(c, e, t, v, forecast)
     local h = { distance = 0, shots = {} }
     local mode = e.motion
     local clock = age
+    h.clock = v(c, "flowClock", t)
     if mode == "Freeze" then
         h.waiting = t < e.impactTime
         clock = after
@@ -94,7 +95,18 @@ function I.shape(c, e, t, v, forecast)
         if e.projectedFrom ~= e.shots then
             local rays = {}
             for i, b in ipairs(e.shots) do
-                rays[i] = { x = b.x, y = b.y, dx = b.dx * b.speed, dy = b.dy * b.speed, out = b.out, angle = atan(b.dy, b.dx) }
+                rays[i] = {
+                    x = b.x,
+                    y = b.y,
+                    dx = b.dx * b.speed,
+                    dy = b.dy * b.speed,
+                    out = b.out,
+                    from = b.from,
+                    px = b.px,
+                    py = b.py,
+                    kind = b.kind,
+                    angle = atan(b.dy, b.dx),
+                }
             end
             e.projectedFrom, e.rays = e.shots, rays
         end

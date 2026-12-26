@@ -1,6 +1,7 @@
 local g = love.graphics
 local sim = require("music_run.runtime")
 local Machines = require("music_run.machines")
+local Minions = require("music_run.minions")
 local label = require("front.menu").label
 -- Pink hurts, amber warns, mint is safe. Nothing else may use those colors.
 local V = {}
@@ -10,27 +11,42 @@ local sprites
 local function tint(c, alpha)
     g.setColor(c[1], c[2], c[3], alpha or 1)
 end
+-- White core, pink body, dark rim. Shape alone tells what a shot will do.
+local outline = {
+    orb = function(grow)
+        g.circle("fill", 0, 0, 8 + grow)
+    end,
+    needle = function(grow)
+        g.polygon("fill", 19 + 1.6 * grow, 0, 4, -4.4 - grow, -19 - grow, 0, 4, 4.4 + grow)
+    end,
+    big = function(grow)
+        g.circle("fill", 0, 0, 13 + grow)
+    end,
+    turner = function(grow)
+        g.polygon("fill", 11 + 1.4 * grow, 0, -7 - grow, -9 - grow, -3 - grow, 0, -7 - grow, 9 + grow)
+    end,
+}
 local function load()
     sprites = {}
-    for _, name in ipairs({ "orb", "dart" }) do
-        local image = g.newCanvas(96, 96)
+    for name, draw in pairs(outline) do
+        local image = g.newCanvas(144, 144)
         g.push("all")
         g.reset()
         g.setCanvas(image)
-        g.translate(48, 48)
+        g.translate(72, 72)
         g.scale(3)
-        for r = 15, 9, -1 do
-            tint(pink, 0.05)
-            g.circle("fill", 0, 0, r)
-        end
+        g.setColor(0.13, 0, 0.09, 0.85)
+        draw(2.4)
         tint(pink)
-        if name == "dart" then
-            g.polygon("fill", 13, 0, -9, -6, -5, 0, -9, 6)
+        draw(0)
+        g.setColor(1, 0.97, 0.97)
+        if name == "needle" then
+            g.polygon("fill", 14, 0, 4, -1.8, -10, 0, 4, 1.8)
+        elseif name == "big" then
+            g.circle("fill", 0, 0, 6)
         else
-            g.circle("fill", 0, 0, 8)
+            g.circle("fill", 0, 0, 3.8)
         end
-        g.setColor(1, 0.96, 0.96)
-        g.circle("fill", 0, 0, 3.6)
         g.pop()
         sprites[name] = image
     end
@@ -39,13 +55,28 @@ end
 local function shots(a, e)
     local now = e.held or a.time
     local rays, clock = sim.shape(a.chart, e, now, true), sim.value(a.chart, "flowClock", now)
-    local image = sprites[e.support and "dart" or "orb"]
-    local scale = (1 + 0.14 * sim.value(a.chart, "pulse", a.time) + 0.5 * math.max(0, 1 - (now - e.time) / 0.16)) / 3
+    local birth = 1 + 0.5 * math.max(0, 1 - (now - e.time) / 0.16)
+    local scale = birth * (1 + 0.14 * sim.value(a.chart, "pulse", a.time)) / 3
+    -- One beat before the change, shots tremble and show where they will go.
+    local soon = e.turn and now < e.turn and math.max(0, 1 - (e.turn - now) / 0.45) or 0
+    if soon > 0 then
+        g.setLineWidth(1.5)
+        tint(amber, 0.55 * soon)
+        for _, b in ipairs(rays.shots) do
+            if b.from then
+                local s = 34 / math.max(1, math.sqrt(b.dx * b.dx + b.dy * b.dy))
+                g.line(b.px, b.py, b.px + b.dx * s, b.py + b.dy * s)
+            end
+        end
+    end
     -- The stage clears by fading. Faded shots are already gone from the collision list.
     g.setColor(1, 1, 1, e.held and 0.35 or 1)
-    for _, b in ipairs(rays.shots) do
-        if clock < b.out then
-            g.draw(image, b.x + b.dx * rays.distance, b.y + b.dy * rays.distance, b.angle, scale, scale, 48, 48)
+    for i, b in ipairs(rays.shots) do
+        if clock < b.out and clock >= (b.from or 0) then
+            local shake = b.kind == "big" and 0.16 * soon * math.sin(now * 70 + i) or 0
+            local image = sprites[b.kind or "orb"]
+            local x, y = b.x + b.dx * rays.distance, b.y + b.dy * rays.distance
+            g.draw(image, x, y, b.angle, scale * (1 + shake), scale * (1 - shake), 72, 72)
         end
     end
 end
@@ -97,10 +128,11 @@ local function announce(a, e, nearest)
         tint(mint, alpha)
         g.rectangle("fill", x, 640, w, 6, 3)
     elseif e.support then
-        local x, y = Machines.origin(e.machine)
+        local x, y = e.emitter.x, e.emitter.y
         tint(amber, 0.35 + 0.5 * u)
         g.setLineWidth(1 + 2 * u)
-        g.line(x, y, e.target.x, e.target.y)
+        local dx, dy = e.target.x - x, e.target.y - y
+        g.line(x, y, x + 3 * dx, y + 3 * dy)
         g.circle("line", e.target.x, e.target.y, 8 + 22 * (1 - u))
     end
 end
@@ -215,6 +247,45 @@ function body.equalizer(a, scene, size, pulse)
     end
 end
 
+-- A loudspeaker with wings. The cone swells before it fires.
+local function tweeter(a, x, y, charge, alpha)
+    local p = a.player
+    g.push()
+    g.translate(x, y)
+    g.rotate(math.atan2(p.y - y, p.x - x))
+    g.scale(1.35 + 0.2 * charge)
+    g.setColor(0.24 + 0.3 * charge, 0.14 + 0.14 * charge, 0.46 - 0.3 * charge, alpha)
+    g.polygon("fill", -16, -10, 0, -18, 14, -22, 14, 22, 0, 18, -16, 10)
+    g.setColor(0.62 + 0.38 * charge, 0.5 + 0.24 * charge, 1 - 0.7 * charge, alpha)
+    g.setLineWidth(3)
+    g.polygon("line", -16, -10, 0, -18, 14, -22, 14, 22, 0, 18, -16, 10)
+    g.line(-4, -18, -22, -30 - 5 * math.sin(a.time * 14))
+    g.line(-4, 18, -22, 30 + 5 * math.sin(a.time * 14))
+    g.setColor(1, 0.9 + 0.1 * charge, 1 - 0.5 * charge, alpha)
+    g.ellipse("fill", 15, 0, 4 + 5 * charge, 13 + 3 * charge)
+    g.pop()
+end
+local function minions(a, scene)
+    local t, charge = a.time, {}
+    for _, e in ipairs(a.active) do
+        if e.support then
+            local power = t < e.time and math.max(0, 1 - (e.time - t) / 0.9) or math.max(0, 1 - (t - e.time) / 0.2)
+            if e.visitor then
+                local fade = math.min(1, (t - e.callTime) / 0.25, (e.time + 0.5 - t) / 0.3)
+                if fade > 0 then
+                    tweeter(a, e.emitter.x, e.emitter.y, power, fade)
+                end
+            else
+                charge[e.item.minion] = math.max(charge[e.item.minion] or 0, power)
+            end
+        end
+    end
+    for i = 1, t < scene.clear and scene.minions or 0 do
+        local x, y = Minions.position(scene, i, t)
+        tweeter(a, x, y, charge[i] or 0, 1)
+    end
+end
+
 function V.scene(a)
     if not sprites then
         load()
@@ -245,6 +316,7 @@ function V.scene(a)
     if size > 0 then
         body[scene.machine](a, scene, size, pulse)
     end
+    minions(a, scene)
     for _, e in ipairs(a.active) do
         if e.machine and e.shots and t >= e.time then
             shots(a, e)
@@ -291,11 +363,17 @@ function V.banner(a)
     end
     local info, age = Machines.info[scene.machine], a.time - scene.time
     label(16, info.name, 64, 666, amber, 300, "left")
-    label(14, info.hint, 64, 690, { 0.63, 0.69, 0.83 }, 420, "left")
+    local hint = scene.twist and Machines.twists[scene.twist] or info.hint
+    label(14, hint, 64, 690, { 0.63, 0.69, 0.83 }, 420, "left")
+    -- Say out loud what the Director noticed about the player.
+    local note = a.notice
+    if note and a.time - note.time < 1.8 then
+        label(16, note.text, 0, 92, { amber[1], amber[2], amber[3], math.min(1, (note.time + 1.8 - a.time) * 2) }, 1280)
+    end
     if age < 2.2 then
         local alpha = math.min(1, age * 4, (2.2 - age) * 2)
-        label(36, info.name .. (scene.visit > 1 and "  RETURNS" or ""), 0, 548, { 1, 1, 1, alpha }, 1280)
-        label(19, info.hint, 0, 598, { mint[1], mint[2], mint[3], alpha }, 1280)
+        label(36, info.name .. (scene.twist and "  +  " .. scene.twist:upper() or ""), 0, 548, { 1, 1, 1, alpha }, 1280)
+        label(19, hint, 0, 598, { mint[1], mint[2], mint[3], alpha }, 1280)
     end
 end
 return V

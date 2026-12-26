@@ -8,7 +8,7 @@ return {
     gapScale = 1.25,
     caps = { 80, 130, 190, 260, 350 },
     recovery = 3,
-    aimCooldown = 5,
+    aimCooldown = 3,
     pace = {
         Intro = 0.60,
         Verse = 0.80,

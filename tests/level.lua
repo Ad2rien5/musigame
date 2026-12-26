@@ -66,10 +66,25 @@ for _, fps in ipairs({ 30, 60, 144 }) do
 end
 local O = require("music_run.orchestra")
 local Machines = require("music_run.machines")
--- Neighbouring scenes change machine and the song never picks an unknown one.
-for i, scene in ipairs(plan.scenes) do
-    assert(Machines.info[scene.machine] and scene.clear <= scene.stop and scene.time < scene.clear)
-    assert(i == 1 or scene.machine ~= plan.scenes[i - 1].machine)
+-- Stars limit how many ideas one song may use. The first scene is always plain.
+local allowed = { 1, 1, 2, 2, 3 }
+for star = 1, 5 do
+    local g = M.compile(J.decode(raw))
+    g.plan.profile.difficulty = star
+    local events = O.compose(g, g.plan, M.value)
+    local machines, count = {}, 0
+    for i, scene in ipairs(g.plan.scenes) do
+        assert(Machines.info[scene.machine] and scene.clear <= scene.stop and scene.time < scene.clear)
+        assert(i > 1 or not scene.twist and scene.machine == g.plan.cast[1])
+        assert(not scene.twist or star > 1 and Machines.twists[scene.twist])
+        assert(scene.minions == 0 or scene.twist == "tweeter")
+        count = count + (machines[scene.machine] and 0 or 1)
+        machines[scene.machine] = true
+    end
+    assert(count <= allowed[star])
+    for _, q in ipairs(events) do
+        assert(not q.turn or q.turn - q.time >= 0.5 and q.turn < q.scene.clear)
+    end
 end
 -- Every star keeps one source on stage, away from the player, with a way out.
 for star = 1, 5 do
@@ -107,6 +122,44 @@ for star = 1, 5 do
                 elseif e.kind == "slab" then
                     assert(not Machines.danger(e, 640 - e.side * 200, 360, 11))
                 end
+            end
+        end
+    end
+end
+-- A split or bend starts exactly where its parent ends, and only one part hurts.
+for _, name in ipairs({ "turntable", "metronome", "equalizer" }) do
+    for _, kind in ipairs({ "split", "turn" }) do
+        local g = M.new(c, plan.start, c.duration)
+        local scene = { index = 1, clear = plan.start + 20, stop = plan.start + 21, machine = name }
+        g.player.x, g.player.y = 150, 360
+        local at = plan.start + 5
+        local cue = { machine = name, scene = scene, phase = plan.parts[1], star = 4, force = 0.8, unit = 0, step = 1 }
+        cue.first, cue.wait, cue.after, cue.time, cue.warningTime = true, 0.6, 0.6, at, at - 1
+        cue.twist, cue.turn = kind, at + 0.6
+        local e
+        for _, x in ipairs(Machines.attack(g, cue, M.value)) do
+            e = x.shots and x or e
+        end
+        local clock = M.value(c, "flowClock", cue.turn)
+        local h, parts, parent = M.shape(c, e, cue.turn, true), 0, nil
+        for _, b in ipairs(h.shots) do
+            local x, y = b.x + b.dx * h.distance, b.y + b.dy * h.distance
+            if not b.from then
+                parent = { x = x, y = y }
+            else
+                parts = parts + 1
+                assert(b.from == clock and (x - parent.x) ^ 2 + (y - parent.y) ^ 2 < 1e-6)
+                assert((x - b.px) ^ 2 + (y - b.py) ^ 2 < 1e-6)
+            end
+        end
+        assert(parts > 0, name .. kind)
+        local Shots = require("music_run.shots")
+        for _, dt in ipairs({ -0.2, 0.2 }) do
+            local f = M.shape(c, e, cue.turn + dt, true)
+            for _, b in ipairs(f.shots) do
+                local alive = f.clock < b.out and f.clock >= (b.from or 0)
+                assert(alive == Shots.live(f, b) and not (alive and dt < 0 and b.from))
+                assert(not alive or M.danger(e.kind, f, b.x + b.dx * f.distance, b.y + b.dy * f.distance, 4))
             end
         end
     end

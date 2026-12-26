@@ -116,29 +116,48 @@ function O.compose(c, plan, v)
         return {}
     end
     local star = plan.profile.difficulty
-    local scenes, events, cast = stage(plan, list), {}, {}
-    local turn, previous = 0, nil
-    for _, scene in ipairs(scenes) do
+    local scenes, events, seen = stage(plan, list), {}, {}
+    local cast, ladder, rung, previous = Machines.cast(plan.profile), Machines.ladder[star], 0, nil
+    plan.cast = cast
+    -- Shots may only split or bend on a beat or halfway between two.
+    local function bend(t, scene)
+        for i, x in ipairs(plan.beats) do
+            local half = plan.beats[i + 1] and (x + plan.beats[i + 1]) / 2 or x
+            for _, at in ipairs({ x, half }) do
+                if at >= t + 0.5 then
+                    return at < math.min(t + 1.1, scene.clear) and at or nil
+                end
+            end
+        end
+    end
+    for number, scene in ipairs(scenes) do
         local p = scene.phase
-        -- A returning phrase brings its machine back in a stronger form.
-        local role = cast[p.id]
-        if not role or role.machine == previous then
-            repeat
-                turn = turn + 1
-            until Machines.roster[1 + (turn - 1) % #Machines.roster] ~= previous
-            role = { machine = Machines.roster[1 + (turn - 1) % #Machines.roster], visits = 0 }
-            cast[p.id] = role
+        -- A returning phrase brings its attack back in a stronger form.
+        local role = seen[p.id]
+        if number == #scenes and number > 1 then
+            role = { machine = cast[1], twist = Machines.finale[star], visits = 0 }
+        elseif not role or role == previous then
+            rung = rung + 1
+            local idea = ladder[1 + (rung - 1) % #ladder]
+            role = { machine = cast[idea[1]], twist = idea[2], visits = 0 }
+            seen[p.id] = role
         end
         role.visits = role.visits + 1
-        scene.machine, scene.visit, previous = role.machine, role.visits, role.machine
+        scene.machine, scene.visit, scene.twist, previous = role.machine, role.visits, role.twist, role
+        local tweeter = role.twist == "tweeter"
+        scene.minions = tweeter and (star > 3 and 2 or 1) or 0
         local canon = star == 5 or star >= 3 and p.peak
         local unit, step, last = 0, 0, scene.time
         local final
         for b = 2, #scene.bars - 1, canon and 1 or 2 do
             local bar, call = scene.bars[b], scene.bars[b - 1]
             local grow = (b - 1) / math.max(1, #scene.bars - 2)
-            local force = clamp(0.4 * grow + 0.4 * p.norm + (p.peak and 0.2 or 0) + 0.08 * (scene.visit - 1), 0, 1)
+            local force = clamp(0.3 * grow + 0.2 * number / #scenes + 0.3 * p.norm + (p.peak and 0.2 or 0) + 0.08 * (scene.visit - 1), 0, 1)
             local count = unit == 0 and 2 or force > 0.55 and 4 or 3
+            if tweeter then
+                count = 2
+            end
+            local taken = {}
             for i, o in ipairs(rhythm(c, bar, star, count, v, scene.machine == "equalizer" and 0.5 or 0)) do
                 step = step + 1
                 local before = final
@@ -163,27 +182,43 @@ function O.compose(c, plan, v)
                     warningTime = lead,
                     pattern = scene.machine,
                     power = o.power,
+                    twist = not tweeter and scene.twist or nil,
                 }
+                if final.twist == "split" or final.twist == "turn" then
+                    final.turn = bend(o.time, scene)
+                end
+                taken[#taken + 1] = o.time
                 if before then
                     before.after = final.wait
                 end
                 last = o.time
                 events[#events + 1] = final
             end
-            if star >= 3 and unit % 2 == 1 and not canon then
-                local t = scene.bars[b + 1].time
-                if t < scene.rest then
+            -- The Tweeter answers in the widest hole the machine leaves in the bar.
+            if tweeter then
+                local at, room = nil, 0.3
+                for _, t in ipairs(bar.beats) do
+                    local free = math.huge
+                    for _, x in ipairs(taken) do
+                        free = math.min(free, math.abs(x - t))
+                    end
+                    if free > room and t < scene.rest then
+                        at, room = t, free
+                    end
+                end
+                if at then
                     events[#events + 1] = {
                         machine = scene.machine,
                         support = true,
+                        minion = 1 + unit % scene.minions,
                         scene = scene,
                         phase = p,
                         star = star,
-                        time = t,
-                        launchTime = t,
-                        impactTime = t,
-                        warningTime = t - 0.9,
-                        pattern = "aimed",
+                        time = at,
+                        launchTime = at,
+                        impactTime = at,
+                        warningTime = at - 0.9,
+                        pattern = "tweeter",
                     }
                 end
             end
@@ -216,7 +251,7 @@ function O.live(a, t, v)
     for _, e in ipairs(a.active) do
         if e.shots and e.time <= t then
             for _, b in ipairs(e.shots) do
-                if not b.out or clock < b.out then
+                if not b.out or clock < b.out and clock >= (b.from or 0) then
                     n = n + 1
                 end
             end
@@ -255,7 +290,8 @@ local function search(a, at, sim, v)
                     if h.shots then
                         for _, b in ipairs(h.shots) do
                             local x, y = b.x + b.dx * h.distance, b.y + b.dy * h.distance
-                            for j = math.max(0, math.ceil((y - 104) / 16)), math.min(34, math.floor((y - 72) / 16)) do
+                            local live = h.clock >= (b.from or 0) and h.clock < b.out
+                            for j = live and math.max(0, math.ceil((y - 104) / 16)) or 35, math.min(34, math.floor((y - 72) / 16)) do
                                 for i = math.max(0, math.ceil((x - 98) / 18)), math.min(62, math.floor((x - 66) / 18)) do
                                     if (82 + 18 * i - x) ^ 2 + (88 + 16 * j - y) ^ 2 < 256 then
                                         frame[j * 64 + i] = true
@@ -364,11 +400,7 @@ function O.plan(a, sim, v)
             if not a.lane then
                 for _, e in ipairs(a.active) do
                     if e.machine and e.shots and t < e.time and not e.thinned then
-                        local kept = {}
-                        for i = 1, #e.shots, 2 do
-                            kept[#kept + 1] = e.shots[i]
-                        end
-                        e.shots, e.thinned = kept, true
+                        Machines.thin(e)
                     end
                 end
             end

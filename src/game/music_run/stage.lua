@@ -100,11 +100,24 @@ end
 function S.ship(a, effects)
     local p = a.player
     if effects then
-        local trail = a.trail
-        for i = math.max(1, #trail - 8), #trail do
-            local k = 1 - (#trail - i) / 9
-            g.setColor(0.22, 0.85, 1, 0.24 * k)
-            g.circle("fill", trail[i].x, trail[i].y, 4 * k)
+        -- The flight path is view-only and never feeds the simulation.
+        local trail = a.path or {}
+        a.path = trail
+        local newest = trail[#trail]
+        if not newest or a.time < newest.t then
+            trail = { { x = p.x, y = p.y, t = a.time } }
+            a.path = trail
+        elseif a.time - newest.t >= 0.012 then
+            trail[#trail + 1] = { x = p.x, y = p.y, t = a.time }
+            if #trail > 16 then
+                table.remove(trail, 1)
+            end
+        end
+        for i = 2, #trail do
+            local k = i / #trail
+            g.setColor(0.22, 0.85, 1, 0.5 * k * k)
+            g.setLineWidth(1 + 8 * k)
+            g.line(trail[i - 1].x, trail[i - 1].y, trail[i].x, trail[i].y)
         end
         if a.spark and a.time - a.spark < 0.32 then
             local u = (a.time - a.spark) / 0.32
@@ -117,9 +130,23 @@ function S.ship(a, effects)
     end
     g.push()
     g.translate(p.x, p.y)
-    g.rotate(math.atan2(p.fy, p.fx))
+    -- Flow fills a ring around the ship, so the eyes never leave the shots.
+    local flow = a.chart.plan and a.score.flow / 100 or 0
+    if flow > 0.02 then
+        g.setColor(mint[1], mint[2], mint[3], flow >= 1 and 1 or 0.75)
+        g.setLineWidth(3)
+        g.arc("line", "open", 0, 0, 26, -math.pi / 2, -math.pi / 2 + 2 * math.pi * flow, 40)
+    end
+    -- The hull eases into turns and stretches with speed. Control stays instant.
+    local want = math.atan2(p.fy, p.fx)
+    local blend = 1 - math.exp(-18 * math.min(0.1, math.max(0, a.time - (a.shipAt or a.time))))
+    a.shipAngle = (a.shipAngle or want) + ((want - (a.shipAngle or want) + math.pi) % (2 * math.pi) - math.pi) * blend
+    a.shipAt = a.time
+    local bank = (want - a.shipAngle + math.pi) % (2 * math.pi) - math.pi
+    g.rotate(a.shipAngle)
     g.setColor(0.19, 1, 0.89, 0.16)
     g.circle("fill", 0, 0, 18)
+    g.scale(1 + 0.12 * math.abs(bank), 1 - 0.3 * math.min(1, math.abs(bank)))
     g.setColor(0.4, 0.55, 1)
     g.polygon("fill", -5, -4, -19, -0, -5, 4)
     g.setColor(0.02, 0.17, 0.24)

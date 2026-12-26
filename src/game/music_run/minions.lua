@@ -43,6 +43,10 @@ end
 local function patrol(a, scene, u, i, t)
     local settle = math.max(0, 1 - (t - scene.time) / 0.9) ^ 2 + math.max(0, 1 - (scene.clear - t) / 0.4) ^ 2
     u.x = 640 + u.side * (536 + 130 * settle)
+    if u.down and t < u.down then
+        -- Knocked off stage by the Flow wave. It slides back in later.
+        u.x = u.x + u.side * 190 * math.min(1, 8 * (t - u.down + 5), 2 * (u.down - t))
+    end
     local p, want = a.player, nil
     if u.fire and t < u.fire + 0.12 then
         want, u.mood = clamp(6 * (u.post - u.y), -240, 240), "arrive"
@@ -104,7 +108,7 @@ local function hunt(a, e, v)
             local u = now + clamp(off, -h.limit, h.limit)
             local dx, dy = cos(u), sin(u)
             local child = { x = x - dx * far, y = y - dy * far, dx = dx, dy = dy, speed = b.speed }
-            child.from, child.px, child.py, child.kind = clock, x, y, "homer"
+            child.from, child.px, child.py, child.kind, child.parent = clock, x, y, "homer", b
             b.out = clock
             e.heads[i] = child
             list[#list + 1] = child
@@ -241,7 +245,7 @@ function N.update(a, v)
                 e.clock = e.clock + dt
                 flock(a, e, e.clock, v)
             end
-            if a.time >= e.burst and not e.done and not a.silent and e.center then
+            if a.time >= e.burst and not e.done and not a.silent and e.center and #e.swarm > 0 then
                 e.done = true
                 explode(a, e, v)
             end
@@ -265,6 +269,9 @@ function N.fire(a, q, v)
         end
     elseif guest then
         local u = posts(a, q.scene)[q.minion]
+        if u.down and q.time < u.down then
+            return nil
+        end
         u.post, u.fire = clamp(u.y + 0.2 * u.v, 130, q.machine == "equalizer" and 330 or 600), q.time
         x, y = 640 + u.side * 536, u.post
         e.post = q.minion

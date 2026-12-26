@@ -105,7 +105,7 @@ function S.graze(a, e, h)
     for i, b in ipairs(e.barrage and h.shots or e.shots) do
         local r = S.live(h, b) and S.distance(h, b, a.player.x, a.player.y) or math.huge
         -- Wait for the shot to leave the near zone. Direct hits never award a graze.
-        if r < (e.barrage and 11 or 14) ^ 2 then
+        if r < (e.barrage and 11 or 14) ^ 2 or e.shots and e.shots[i].gone then
             e.grazed[i] = true
         elseif r <= 32 ^ 2 and not e.grazed[i] then
             e.grazed[i] = "near"

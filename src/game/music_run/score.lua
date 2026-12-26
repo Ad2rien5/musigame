@@ -3,10 +3,15 @@ local S = {}
 function S.reset()
     return { points = 0, streak = 0, maximum = 0, mult = 1, grazes = 0, rhythm = 0, flow = 0, bonus = 0 }
 end
+-- Sparse songs offer fewer close passes, so each one is worth more Flow.
+local gain = { 2.4, 2, 1, 0.8, 0.7 }
+local function worth(star)
+    return star and gain[star] or 1
+end
 function S.complete(s, e)
     s.points = s.points + 100 * s.mult * (s.bonus > (e.stop or 0) and 2 or 1)
     if not e.damaged then
-        s.flow = math.min(100, s.flow + 5)
+        s.flow = math.min(100, s.flow + 5 * worth(e.item and e.item.star))
         s.streak = s.streak + 1
         s.maximum = math.max(s.maximum, s.streak)
         s.mult = math.min(5, 1 + 0.5 * math.floor(s.streak / 5))
@@ -14,7 +19,7 @@ function S.complete(s, e)
 end
 function S.hit(s)
     s.mult, s.streak = 1, 0
-    s.flow, s.bonus = 0, 0
+    s.flow, s.bonus = 0.5 * s.flow, 0
 end
 function S.graze(a)
     local s = a.score
@@ -29,7 +34,7 @@ function S.graze(a)
         s.rhythm = s.rhythm + 1
         a.perfect = a.time
     end
-    s.flow = math.min(100, s.flow + (perfect and 18 or 8))
+    s.flow = math.min(100, s.flow + (perfect and 18 or 8) * worth(a.chart.plan and a.chart.plan.profile.difficulty))
     s.points = s.points + (perfect and 60 or 25) * s.mult * (s.bonus > a.time and 2 or 1)
 end
 function S.rank(a)

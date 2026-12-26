@@ -5,6 +5,7 @@ local Level = require("music_run.level")
 local Impact = require("music_run.impact")
 local Machines = require("music_run.machines")
 local Minions = require("music_run.minions")
+local Power = require("music_run.power")
 local Orchestra = require("music_run.orchestra")
 function M.compile(c, boss, path)
     require("music_run.timeline").attach(c, path)
@@ -398,6 +399,9 @@ local function schedule(a, item)
     end
     local level = Director.level(a.memory, t)
     if item.machine then
+        if t < (a.stunned or 0) then
+            return
+        end
         local d = a.director
         local still = d.style == "camping" or d.style == "edge"
         if item.support then
@@ -603,6 +607,7 @@ function M.update(a, at, dx, dy)
         if c.plan and c.plan.events then
             Orchestra.plan(a, M, M.value)
             Minions.update(a, M.value)
+            Power.update(a, M.shape)
         end
         local item = a.memory.events[a.index]
         if not c.barrage then
@@ -647,7 +652,7 @@ function M.update(a, at, dx, dy)
                 end
             end
         end
-        if c.plan and a.score.flow >= 100 then
+        if c.plan and not c.plan.scenes and a.score.flow >= 100 then
             a.score.flow = 0
             a.score.bonus = t + 5
         end

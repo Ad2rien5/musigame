@@ -221,6 +221,35 @@ do
         end
     end
 end
+-- A full Flow bar releases on a beat, clears real shots and pays in notes.
+do
+    local g = M.new(c, plan.start, c.duration)
+    g.immune = 1000
+    M.update(g, plan.start + 9, 0, 0)
+    local x, y = g.player.x + 200, g.player.y
+    local shot = { x = x, y = y, dx = 1, dy = 0, speed = 1, from = 0, out = 1e9 }
+    local later = { x = x, y = y, dx = 0, dy = 1, speed = 1, from = 1e8, out = 1e9, parent = shot }
+    local now = g.time
+    local e = { machine = "turntable", kind = "groove", barrage = true, motion = "Pulse", grazed = {}, scene = plan.scenes[1] }
+    e.time, e.impactTime, e.stop, e.shots = now, now, now + 5, { shot, later }
+    g.active = { e }
+    g.score.flow = 100
+    M.update(g, now + 0.02, 0, 0)
+    assert(not g.wave and g.waveAt, "the wave waits for a beat")
+    M.update(g, g.waveAt + 0.45, 0, 0)
+    assert(g.waves == 1 and shot.gone and later.gone and g.score.flow < 100)
+    local near = false
+    for _, b in ipairs(plan.beats) do
+        near = near or math.abs(b - g.wave.time) < 0.01
+    end
+    assert(near and #g.notes > 0)
+    -- Collecting needs movement, and a note pays once.
+    local points = g.score.points
+    g.notes = { { x = g.player.x + 60, y = g.player.y, vx = 0, vy = 0, born = g.time } }
+    local before = g.picked or 0
+    M.update(g, g.time + 0.8, 0, 0)
+    assert(g.picked == before + 1 and g.score.points > points)
+end
 -- The planner must find a route while a real scene is running.
 do
     local g = M.new(c, plan.start, c.duration)

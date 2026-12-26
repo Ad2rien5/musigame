@@ -348,6 +348,28 @@ local function minions(a, scene)
     end
 end
 
+-- Mint is always good news: notes to collect and the wave that made them.
+function V.power(a)
+    local t, w = a.time, a.wave
+    for i, n in ipairs(a.notes or {}) do
+        local age = t - n.born
+        local alpha = math.min(1, 6 * age, (3.6 - age) * 1.5)
+        local bob = 2 * math.sin(6 * t + i)
+        tint(mint, alpha)
+        g.ellipse("fill", n.x, n.y + bob, 5.5, 4.2)
+        g.setLineWidth(2)
+        g.line(n.x + 4.6, n.y + bob, n.x + 4.6, n.y - 15 + bob, n.x + 10, n.y - 11 + bob)
+    end
+    if w and t - w.time < 0.6 then
+        local u = (t - w.time) / 0.6
+        for k = 0, 2 do
+            tint(mint, (1 - u) * (1 - 0.3 * k))
+            g.setLineWidth(7 - 2 * k)
+            g.circle("line", w.x, w.y, math.max(1, 620 * u - 26 * k))
+        end
+    end
+end
+
 function V.scene(a)
     if not sprites then
         load()
@@ -359,7 +381,7 @@ function V.scene(a)
     end
     local pulse = sim.value(a.chart, "pulse", t)
     -- Dim the scenery while a machine is performing.
-    g.setColor(0.01, 0.01, 0.04, t < scene.clear and 0.5 or 0.25)
+    g.setColor(0.01, 0.01, 0.04, t < scene.clear and 0.66 or 0.4)
     g.rectangle("fill", 64, 72, 1152, 576)
     local nearest = {}
     for _, e in ipairs(a.active) do

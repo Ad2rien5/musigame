@@ -39,15 +39,16 @@ Use the course behaviors where the player can see them. This extends the pattern
 
 Controls stay movement only and top speed stays fixed.
 
-- [ ] Turn cleared shots into notes that are pulled toward the player.
-- [ ] Let close passes and notes fill Flow. A full bar releases a wave that hits the machine and clears small enemies.
-- [ ] Give close passes, notes and hits their own sound, light and particles.
-- [ ] Try a short acceleration, a banking ship and a stronger trail. Keep them only if control still feels precise.
+- [x] Turn cleared shots into notes that are pulled toward the player.
+- [x] Let close passes and notes fill Flow. A full bar releases a wave that hits the machine and clears small enemies.
+- [x] Give close passes, notes and hits their own sound, light and particles.
+- [x] Add a banking ship and a longer trail. Input stays instant.
+- [ ] Decide after a playtest whether a short acceleration helps.
 
 ## 5. Bullet hell in front
 
 - [ ] Add denser signature patterns such as spirals, flowers and crossing curtains, always with a readable route.
-- [ ] Quiet the skyline, grid and side bars so shots stand out.
+- [x] Quiet the skyline, grid and side bars so shots stand out.
 
 ## 6. Menu and game interface
 
@@ -62,8 +63,9 @@ Agree on the split with Ad2rien5 first. Issue #14 covers the menu, and the `Adri
 
 ## 7. Music response
 
-- [ ] Muffle the song briefly after a hit.
-- [ ] Tune note and close-pass sounds to the current pitch.
+- [x] Muffle the song briefly after a hit.
+- [x] Place note and close-pass sounds on quarter beats and let them follow the melody contour.
+- [ ] Store the song key during analysis, then tune those sounds to it.
 - [ ] Darken and thin the stage before a drop, then open everything together.
 
 ## Before release

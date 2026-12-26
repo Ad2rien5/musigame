@@ -131,6 +131,7 @@ local function twist(c, e, v, q, spin)
                         from = at,
                         px = x,
                         py = y,
+                        parent = b,
                     }
                 end
             end

@@ -15,6 +15,7 @@ local Stage = require("music_run.stage")
 local BarrageView = require("music_run.barrage_view")
 local MachineView = require("music_run.machine_view")
 local Glow = require("front.glow")
+local Sparks = require("front.sparks")
 local tips = {
     spiral = "Follow the turning gaps",
     rings = "Find the break",
@@ -235,6 +236,12 @@ local function field(s, a)
         g.circle("line", p.x, p.y, 16 + 58 * u)
         g.setLineWidth(1)
         label(16, "-1", p.x - 24, p.y - 36 - u * 32, pink, 48)
+    end
+    if scenes then
+        MachineView.power(a)
+        if s.effects then
+            Sparks.draw(a, r.hit)
+        end
     end
     Stage.ship(a, s.effects)
     if a.spark and t - a.spark < 0.38 then

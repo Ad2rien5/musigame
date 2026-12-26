@@ -1,5 +1,12 @@
 -- Simulation uses the audio clock and a 1152 x 576 field in screen coordinates.
 local M = {}
+local Level = require("music_run.level")
+local Impact = require("music_run.impact")
+function M.compile(c, boss)
+    M.prepare(c)
+    Level.install(c, M.value, boss)
+    return c
+end
 local B = require("music_run.barrage")
 local Risk = require("music_run.risk")
 local Hunters = require("music_run.hunters")
@@ -115,6 +122,9 @@ end
 
 -- One geometry definition for previews, the route filter and contact tests.
 function M.shape(c, e, t)
+    if e.motion and e.shots then
+        return Impact.shape(c, e, t, M.value)
+    end
     if e.barrage then
         return B.shape(c, e, t, M.value)
     end
@@ -128,6 +138,10 @@ function M.shape(c, e, t)
     local u = limit((t - e.time) / e.life, 0, 1)
     local d = e.span
     local phase = d > 0.001 and limit((v(c, "motion", t) - e.origin) / d, 0, 1) or u
+    if e.phase and (e.kind == "gate" or e.kind == "ring") then
+        local dt = t - e.time
+        phase = dt <= 0.9 and 0.5 * dt / 0.9 or 0.5 + 0.5 * (dt - 0.9) / (e.life - 0.9)
+    end
     local gap = e.gap
     local y = limit(
         v(c, "route", (e.reference or e.time) + (e.kind == "gate" and e.life * 0.5 or t - e.time)) + e.offset,
@@ -180,7 +194,7 @@ local function safe(a, candidate)
         list[#list + 1] = e
     end
     local frames, dead = {}, {}
-    local slices = candidate.barrage and math.ceil((candidate.stop - a.time) * 8) or 24
+    local slices = (candidate.barrage or candidate.phase) and math.ceil((candidate.stop - a.time) * 8) or 24
     for k = 1, slices * 4 do
         local t = a.time + k / 32
         local frame = {}
@@ -355,11 +369,28 @@ local function schedule(a, item)
     end
     local level = Director.level(a.memory, t)
     if a.chart.barrage then
-        local pick = B.choose(a, item, level, intensity)
+        local pick = item.pattern or B.choose(a, item, level, intensity)
+        if item.phase then
+            local d = a.director
+            if
+                (d.style == "camping" or d.style == "edge")
+                and (not a.lastAim or t - a.lastAim > 3.6)
+                and item.impactTime - t > 0.85
+            then
+                pick = "needle"
+            end
+            intensity = item.phase.norm
+        end
         if not pick then
             return
         end
         local capacity = B.caps[level]
+        if item.phase then
+            capacity = math.min(capacity, B.caps[a.chart.plan.profile.difficulty])
+            if item.phase.speed > 1.2 then
+                capacity = math.floor(capacity * 0.82)
+            end
+        end
         local groups = 0
         for _, other in ipairs(a.active) do
             if other.stop >= t then
@@ -370,20 +401,35 @@ local function schedule(a, item)
                 end
             end
         end
-        if groups >= (a.director.recovery and 2 or 3 + level) then
+        if
+            groups
+            >= (item.phase and (a.director.recovery and 1 or 2) or a.director.recovery and 2 or 3 + level)
+        then
             return
         end
+        a.proposal = item
         local features = a.model and Risk.vector(a, t, pick, level, M.value)
         local risk = features and Risk.predict(a.model, features)
         local e
-        if pick == "beam" or pick == "gate" then
+        if pick == "beam" or pick == "gate" or pick == "tiles" or pick == "flow" or pick == "ring" then
             e = obstacle(a, item, pick, intensity, level)
         else
             e = B.make(a, item, pick, level, intensity, M.value, capacity, risk)
         end
         if e then
             e.features = features
-            accept(a, item, e)
+            if item.phase then
+                local cue = item
+                if pick ~= item.pattern then
+                    cue = setmetatable({ motion = "Hunter", pattern = pick }, { __index = item })
+                end
+                if not Impact.lock(a, e, cue) then
+                    return
+                end
+            end
+            if accept(a, item, e) and pick == "needle" then
+                a.lastAim = t
+            end
         end
         return
     end
@@ -424,8 +470,10 @@ local function schedule(a, item)
 end
 
 function M.new(c, start, duration, full, memory, model)
-    local finish = full and duration or math.min(duration, start + 60)
-    memory = memory or Memory.new(c, start, finish, full)
+    local finish = c.plan and math.min(c.plan.finish, duration)
+        or full and duration
+        or math.min(duration, start + 60)
+    memory = memory or c.plan and Level.memory(c.plan) or Memory.new(c, start, finish, full)
     if not memory.arranged then
         if c.barrage then
             B.arrange(c, memory, start, finish, M.value)
@@ -494,7 +542,7 @@ function M.update(a, at, dx, dy)
         if not c.barrage then
             Hunters.track(a, item, dt, M.value)
         end
-        while item and item.time <= t + 0.95 do
+        while item and (item.warningTime or item.time - 0.95) <= t do
             schedule(a, item)
             a.index = a.index + 1
             item = a.memory.events[a.index]
@@ -530,7 +578,11 @@ function M.update(a, at, dx, dy)
                 end
             end
         end
+        local clean = m.clean
         Memory.advance(a.memory, t, a.hp < hp)
+        if c.plan and m.clean > clean then
+            a.score.points = a.score.points + 250
+        end
     end
 end
 return M

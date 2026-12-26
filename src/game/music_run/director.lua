@@ -48,6 +48,14 @@ function D.levels(c, start, finish, trained)
     return times
 end
 function D.level(m, t)
+    if m.plan then
+        for i = #m.parts, 1, -1 do
+            if t >= m.parts[i].time then
+                return m.parts[i].level
+            end
+        end
+        return 1
+    end
     for i = 5, 1, -1 do
         if t >= m.levels[i] then
             return i

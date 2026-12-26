@@ -12,15 +12,16 @@ end
 local function ready(s, c)
     local r = s.run
     c.duration = math.min(s.track.duration, c.duration)
+    c.audioId = s.track.audioId or c.audioId
     r.chart = Runtime.compile(c, s.track.bossStage)
     r.start = c.plan.start
     local z = c.plan.profile
     s.track.card = { difficulty = z.difficulty, boss = z.boss, length = c.plan.finish - r.start }
     if not s.track.id then
         s.ranks = s.ranks or {}
-        s.ranks["card16:" .. s.track.audioId] = s.track.card
+        s.ranks["card17:" .. s.track.audioId] = s.track.card
         if s.track.path then
-            s.ranks["file16:" .. s.track.path] = s.track.audioId
+            s.ranks["file17:" .. s.track.path] = s.track.audioId
         end
         require("profile").save(s)
     end
@@ -216,7 +217,7 @@ function Run.key(s, key)
     end
     local r = s.run
     local source = s.track.source
-    key = ({ ["1"] = "f1", ["2"] = "f2", ["3"] = "f3", ["0"] = "home" })[key] or key
+    key = ({ ["1"] = "f1", ["2"] = "f2", ["3"] = "f3", ["4"] = "f4", ["0"] = "home" })[key] or key
     if key == "escape" then
         if r.mode == "play" or r.mode == "count" then
             Run.pause(s)
@@ -225,7 +226,7 @@ function Run.key(s, key)
             s.run = nil
             s.state = "menu"
         end
-    elseif key == "f1" or key == "f2" or key == "f3" then
+    elseif key == "f1" or key == "f2" or key == "f3" or key == "f4" then
         r[key] = not r[key]
     elseif r.mode == "lost" and key == "return" and #r.arena.memory.checkpoints > 1 then
         begin(s, true)
@@ -323,7 +324,7 @@ function Run.update(s, dt)
             FX.play(s, r.mode)
             if r.mode == "won" then
                 local rank, stars = Score.rank(a)
-                local id = "clear16:" .. s.track.audioId
+                local id = "clear17:" .. s.track.audioId
                 local old = s.ranks[id]
                 if type(old) ~= "table" or stars > old.stars or (stars == old.stars and rank == "S") then
                     s.ranks[id] = { rank = rank, stars = stars }

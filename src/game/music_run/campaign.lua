@@ -7,17 +7,17 @@ local function read(name)
 end
 function C.card(s, entry)
     if not bundled then
-        bundled = read("assets/campaign16.json")
+        bundled = read("assets/campaign17.json")
     end
     if not localCards then
-        localCards = read("levels16.json")
+        localCards = read("levels17.json")
     end
     local ranks = s.ranks or {}
-    local digest = entry.audioId or entry.path and ranks["file16:" .. entry.path]
+    local digest = entry.audioId or entry.path and ranks["file17:" .. entry.path]
     local card = entry.card
         or bundled[entry.id]
-        or digest and (ranks["card16:" .. digest] or localCards[digest])
-    return card, ranks["clear16:" .. (digest or card and card.id or "")]
+        or digest and (ranks["card17:" .. digest] or localCards[digest])
+    return card, ranks["clear17:" .. (digest or card and card.id or "")]
 end
 function C.order(s, entries)
     for _, e in ipairs(entries) do
@@ -41,7 +41,7 @@ function C.order(s, entries)
         e.chapter = math.ceil(i / 4)
         e.bossStage = i % 4 == 0 or i == #entries
         if e.card then
-            e.clear = (s.ranks or {})["clear16:" .. e.card.id]
+            e.clear = (s.ranks or {})["clear17:" .. e.card.id]
         end
     end
 end

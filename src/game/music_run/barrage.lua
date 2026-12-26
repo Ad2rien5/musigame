@@ -148,8 +148,15 @@ function B.make(a, item, kind, level, energy, v, capacity, risk)
     local density = (a.director.recovery and 0.5 or 1)
         * (0.72 + 0.4 * energy)
         * clamp(1 + (a.model and a.model.targets[level] or 0.22) - (risk or 0.22), 0.65, 1.15)
+    if item.phase and item.phase.peak then
+        density = density * (1 + 0.10 * math.max(0, (item.phase.difficulty or 1) - 2))
+    end
     local n =
         math.min(capacity, math.max(3, math.floor((7 + level * 4) * density * (kind == "nova" and 2 or 1))))
+    -- Parallel rain needs a navigable lane even at peak density.
+    if item.phase and kind == "crystal" then
+        n = math.min(n, 18)
+    end
     if n < 1 then
         return
     end

@@ -101,7 +101,7 @@ function Menu.draw(s)
     label(14,"R U N   T I M E",755,222,dim,290)
     local card=require("music_run.campaign").card(s,track)
     label(52,Menu.clock(card and card.length or track.duration),755,245,mint,290)
-    label(16,card and (card.boss.."   /   "..card.difficulty.." of 5") or "5 LIVES",755,318,white,290)
+    label(16,card and (card.boss.."   /   "..card.difficulty.." of 5") or require("music_run.balance").lives.." LIVES",755,318,white,290)
     g.setColor(0.33,0.96,0.85,0.15+power*0.4)
     g.circle("line",900,279,107+power*14)
     if s.state=="menu" then

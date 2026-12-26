@@ -121,6 +121,18 @@ function V.draw(a, e, h, pre, color)
         end
         return
     end
+    if h.waiting then
+        local b = h.shots[1]
+        local r = 12 + 26 * (e.impactTime - a.time)
+        g.setColor(1, 0.74, 0.28, 0.9)
+        g.circle("line", b.x, b.y, r)
+        for i = 1, #h.shots, 3 do
+            local ray = h.shots[i]
+            local x, y = b.x + ray.dx * r, b.y + ray.dy * r
+            g.polygon("fill", x - 3, y, x, y - 5, x + 3, y, x, y + 5)
+        end
+        return
+    end
     -- Echo the sampled path instead of drawing a straight tail on curling shots.
     local trail
     if not e.held and (k == "helix" or k == "spiral" or k == "butterfly") then

@@ -9,12 +9,15 @@ import numpy as np
 from sklearn.tree import DecisionTreeClassifier
 from collection import SAVE, ROOT, chart_path, index, write
 
-WORK = SAVE / "training16"
+WORK = SAVE / "training17"
 
 
 def simulate(chart, model=None):
     target = WORK / chart.name
-    if not model and target.exists():
+    sources = [chart, *SAVE.glob(f"v3-*-{chart.name.split('-')[1]}.json"),
+               *(ROOT/"src/game/music_run").glob("*.lua"), ROOT/"scripts/run_bot.lua",
+               ROOT/"scripts/simulate.lua"]
+    if not model and target.exists() and all(p.stat().st_mtime < target.stat().st_mtime for p in sources):
         return json.loads(target.read_text())
     cmd = [shutil.which("lua") or "lua5.4", "scripts/simulate.lua", chart]
     if model:
@@ -58,7 +61,7 @@ def export(tree, songs, groups):
     x, y = data(groups)
     rates = [float(y[x[:, 0] == level].mean()) if (x[:, 0] == level).any() else float(y.mean()) for level in range(1, 6)]
     targets = np.clip(np.array(rates)*.25 + .75*np.linspace(.08,.38,5), .04,.55)
-    return dict(version=4, songs=songs, nodes=nodes, targets=np.maximum.accumulate(targets).tolist())
+    return dict(version=5, songs=songs, nodes=nodes, targets=np.maximum.accumulate(targets).tolist())
 
 
 def main():
@@ -113,9 +116,9 @@ def main():
     for key, group in zip(ids, baseline):
         v = group["results"]["human_1"]
         cards[key] = dict(length=v["duration"], difficulty=v["difficulty"], boss=v["boss"])
-    write(SAVE / "levels16.json", cards)
-    write(SAVE / "training16-report.json", report)
-    write(SAVE / "risk16.json", export(fit(baseline, depth), len(ids), baseline))
+    write(SAVE / "levels17.json", cards)
+    write(SAVE / "training17-report.json", report)
+    write(SAVE / "risk17.json", export(fit(baseline, depth), len(ids), baseline))
     print({k:v for k,v in report.items() if k != "songs"})
 
 

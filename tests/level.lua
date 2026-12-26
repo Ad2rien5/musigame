@@ -13,13 +13,14 @@ f:close()
 local c = M.compile(J.decode(raw))
 local plan = c.plan
 assert(plan.finish <= c.duration and plan.start >= 0 and plan.finish - plan.start > 20)
-assert(#plan.events > 6 and plan.profile.version == 16)
+assert(#plan.events > 6 and plan.profile.version == 17)
 local again = M.compile(J.decode(raw)).plan
 for i, q in ipairs(plan.events) do
     assert(q.pattern == again.events[i].pattern and q.impactTime == again.events[i].impactTime)
-    assert(q.warningTime <= q.launchTime - 0.9 and q.launchTime <= q.impactTime)
+    assert(q.warningTime <= q.launchTime - 1.299 and q.launchTime <= q.impactTime)
 end
 local a = M.new(c, plan.start, c.duration)
+assert(a.hp == 6)
 local q = {
     phase = plan.parts[1],
     motion = "Hunter",
@@ -29,6 +30,8 @@ local q = {
     impactTime = 2.9,
     warningTime = 1,
 }
+local rain = B.make(a, q, "crystal", 5, 1, M.value, 170)
+assert(#rain.shots == 18)
 local e = B.make(a, q, "needle", 2, 0.5, M.value, 10)
 assert(I.lock(a, e, q))
 a.player.x = 90
@@ -70,6 +73,11 @@ for _, motion in ipairs({ "Hunter", "Pulse", "Drift", "Split", "Curve", "Boomera
         local fast = M.shape(c, attack, q.launchTime + dt, true)
         for j, pt in ipairs(h.shots) do
             local ray = fast.shots[j]
+            assert(pt.speed <= (motion == "Hunter" and 350 or 250))
+            if motion == "Freeze" and dt < 0.9 then
+                assert(h.waiting and not M.danger(attack.kind, h, pt.x, pt.y, 4))
+                assert(not M.danger(attack.kind, fast, pt.x, pt.y, 4))
+            end
             assert(math.abs(pt.x - ray.x - ray.dx * fast.distance) < 1e-5)
             assert(math.abs(pt.y - ray.y - ray.dy * fast.distance) < 1e-5)
         end

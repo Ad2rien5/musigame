@@ -1,8 +1,10 @@
+local balance = require("music_run.balance")
 -- Simulation uses the audio clock and a 1152 x 576 field in screen coordinates.
 local M = {}
 local Level = require("music_run.level")
 local Impact = require("music_run.impact")
-function M.compile(c, boss)
+function M.compile(c, boss, path)
+    require("music_run.timeline").attach(c, path)
     M.prepare(c)
     Level.install(c, M.value, boss)
     return c
@@ -74,13 +76,22 @@ end
 function M.prepare(c)
     Hunters.prepare(c, M.value)
     c.rest = {}
-    local clock = { 0 }
+    local clock, beat = { 0 }, 1
     for i = 2, #c.features.energy do
-        local speed = 0.75
-            + 0.21 * (c.features.bass[i] or 0)
-            + 0.29 * c.features.pulse[i]
-            + 0.26 * (c.features.tempo[i] - 1)
-        clock[i] = clock[i - 1] + limit(speed, 0.82, 1.1) / c.fps
+        local t = (i - 1) / c.fps
+        local beats = c.beats or {}
+        while beats[beat + 1] and beats[beat + 1] <= t do
+            beat = beat + 1
+        end
+        local pulse = c.features.pulse[i]
+        if beats[beat] and (c.regularity or c.confidence or 0) > 0.18 then
+            local dt = t - beats[beat]
+            pulse = dt >= 0 and limit(1 - dt / 0.21, 0, 1) or 0
+        end
+        local speed = 0.44
+            + 0.27 * (c.features.bass[i] or 0)
+            + 0.56 * math.max(pulse, (c.features.kick or {})[i] or 0)
+        clock[i] = clock[i - 1] + limit(speed, 0.44, 1) / c.fps
     end
     c.features.flowClock = clock
     local first
@@ -100,7 +111,7 @@ function M.prepare(c)
     c.route = { 360 }
     for i = 2, #c.features.energy do
         local t = (i - 1) / c.fps
-        local target = 360 + (0.5 - M.value(c, "pitch", t)) * 368
+        local target = 360 + (0.5 - M.value(c, "pitch", t)) * (300 + 172 * M.value(c, "vocals", t))
         local prev = c.route[i - 1]
         c.route[i] = prev + limit(target - prev, -175 / c.fps, 175 / c.fps)
         -- Smooth motion between accents and a brief, audible drum impulse.
@@ -161,6 +172,9 @@ function M.shape(c, e, t, forecast)
 end
 
 local function danger(kind, h, x, y, pad)
+    if h.waiting then
+        return false
+    end
     if h.shots then
         return Shots.danger(h, x, y, pad)
     end
@@ -267,6 +281,9 @@ local function obstacle(a, item, kind, intensity, level)
         col = math.floor((p.x - 64) / 144),
         shift = phase % 4,
     }
+    if item.phase and (kind == "gate" or kind == "flow") then
+        e.gap = e.gap * balance.gapScale
+    end
     if e.kind == "ring" then
         e.angle = e.angle + sign * 1.12
     end
@@ -374,7 +391,7 @@ local function schedule(a, item)
             local d = a.director
             if
                 (d.style == "camping" or d.style == "edge")
-                and (not a.lastAim or t - a.lastAim > 3.6)
+                and (not a.lastAim or t - a.lastAim > balance.aimCooldown)
                 and item.impactTime - t > 0.85
             then
                 pick = "needle"
@@ -386,7 +403,7 @@ local function schedule(a, item)
         end
         local capacity = B.caps[level]
         if item.phase then
-            capacity = math.min(capacity, B.caps[a.chart.plan.profile.difficulty])
+            capacity = math.min(balance.caps[level], balance.caps[a.chart.plan.profile.difficulty])
             if item.phase.speed > 1.2 then
                 capacity = math.floor(capacity * 0.82)
             end
@@ -403,7 +420,11 @@ local function schedule(a, item)
         end
         if
             groups
-            >= (item.phase and (a.director.recovery and 1 or 2) or a.director.recovery and 2 or 3 + level)
+            >= (
+                item.phase and ((a.director.recovery or not item.phase.peak) and 1 or 2)
+                or a.director.recovery and 2
+                or 3 + level
+            )
         then
             return
         end
@@ -497,7 +518,7 @@ function M.new(c, start, duration, full, memory, model)
         memory = memory,
         player = { x = 640, y = 360, fx = 0, fy = -1 },
         trail = {},
-        hp = 5,
+        hp = c.plan and balance.lives or 5,
         immune = 0,
         index = 1,
         active = {},
@@ -571,9 +592,9 @@ function M.update(a, at, dx, dy)
                     end
                     e.damaged = true
                     Score.hit(a.score)
-                    a.hp, a.immune = a.hp - 1, t + 1.5
+                    a.hp, a.immune = a.hp - 1, t + (c.plan and balance.immunity or 1.5)
                 end
-                if e.shots then
+                if e.shots and not h.waiting then
                     Shots.graze(a, e, h)
                 end
             end

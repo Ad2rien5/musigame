@@ -33,7 +33,11 @@ return function(chart, bot, options)
                     if
                         t >= e.time
                         and t < e.stop
-                        and (not delay or game.time >= e.time - 0.95 + delay + (bot == "human" and 0.18 or 0))
+                        and (
+                            not delay
+                            or game.time
+                                >= (e.warningTime or e.time - 0.95) + delay + (bot == "human" and 0.18 or 0)
+                        )
                     then
                         frame[#frame + 1] = { kind = e.kind, h = M.shape(chart, e, t) }
                     end
@@ -58,7 +62,7 @@ return function(chart, bot, options)
                         local t = game.time + dt
                         if
                             bot == "guided"
-                            and (not delay or game.time >= e.time - 0.95 + delay + (bot == "human" and 0.18 or 0))
+                            and (not delay or game.time >= (e.warningTime or e.time - 0.95) + delay + (bot == "human" and 0.18 or 0))
                             and (e.kind == "gate" or e.kind == "flow")
                             and t <= e.stop
                         then
@@ -94,7 +98,7 @@ return function(chart, bot, options)
             dx, dy = -dy, dx
         end
         M.update(game, game.time + (delay or 0.1), dx, dy)
-        hits = 5 - game.hp
+        hits = (chart.plan and require("music_run.balance").lives or 5) - game.hp
     end
     return hits, game
 end

@@ -1,3 +1,4 @@
+local balance = require("music_run.balance")
 -- Launch, arrival and release use absolute song seconds. The center needle
 -- crosses the locked target at impact even when the player has moved away.
 local I = {}
@@ -21,15 +22,20 @@ function I.lock(a, e, q)
     local travel = q.impactTime - q.time
     local lead = d.style:find("drift") and 0.22 or 0.08
     local x, y = clamp(p.x + lead * d.vx, 74, 1206), clamp(p.y + lead * d.vy, 82, 638)
-    local speed = clamp(165 * q.phase.speed, 75, 247)
+    -- Keep peaks dangerous on long stages without speeding up quiet passages.
+    local peak = q.phase.peak and math.max(0, (q.phase.difficulty or 1) - 2) or 0
+    local speed = clamp((165 + peak * 10) * q.phase.speed, 75, balance.speed)
     e.life = clamp(3.2 / q.phase.speed, 2.1, 4.2)
+    if e.motion == "Pulse" or e.motion == "Drift" then
+        e.life = e.life + peak * 0.22
+    end
     e.stop = e.time + e.life
     e.endTime = e.stop
     local shots = {}
     for i, b in ipairs(e.shots) do
-        b.speed = clamp(speed * (b.speed / 165), 101, 223)
-        if e.motion ~= "Pulse" and e.motion ~= "Drift" then
-            b.speed = clamp(speed * (b.speed / 165), 75, 265)
+        b.speed = clamp(speed * (b.speed / 165), 75, balance.speed)
+        if e.motion == "Curve" then
+            b.speed = math.min(b.speed, 215)
         end
         if e.motion == "Hunter" then
             local dx, dy = x - b.x, y - b.y
@@ -37,7 +43,7 @@ function I.lock(a, e, q)
             if dist < 1 then
                 dx, dy, dist = 0, 1, 1
             end
-            local r = clamp(dist, 165, travel * 420)
+            local r = clamp(dist, 165, travel * balance.aimed)
             local angle = math.floor(i / 2) * (i % 2 == 0 and 1 or -1) * 0.14
             b.x, b.y = x - r * dx / dist, y - r * dy / dist
             b.dx, b.dy =
@@ -67,6 +73,7 @@ function I.shape(c, e, t, v, forecast)
     local mode = e.motion
     local clock = age
     if mode == "Freeze" then
+        h.waiting = t < e.impactTime
         clock = after
     elseif mode == "Boomerang" then
         clock = math.min(age, flight) - after
@@ -75,8 +82,7 @@ function I.shape(c, e, t, v, forecast)
         local function at(u)
             return v(c, "flowClock", math.min(u, last)) + math.max(0, u - last)
         end
-        local f = flight / math.max(0.01, at(e.impactTime) - at(e.time))
-        clock = (at(t) - at(e.time)) * f
+        clock = at(t) - at(e.time)
         if mode == "Drift" then
             clock = (age + clock) * 0.5
         end
@@ -103,7 +109,7 @@ function I.shape(c, e, t, v, forecast)
             x = b.x + (b.dx * flight + dx * after) * b.speed
             y = b.y + (b.dy * flight + dy * after) * b.speed
         elseif mode == "Curve" then
-            local offset = b.bend * 135 * math.sin((age - flight) * 3) * math.min(1, age * 3)
+            local offset = b.bend * 38 * math.sin((age - flight) * 3) * math.min(1, age * 3)
             x, y = x - dy * offset, y + dx * offset
         elseif mode == "Boomerang" and after > 0 then
             dx, dy = -dx, -dy

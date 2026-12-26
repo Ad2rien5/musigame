@@ -1,3 +1,4 @@
+local balance = require("music_run.balance")
 local g = love.graphics
 local menu = require("front.menu")
 local label = menu.label
@@ -78,7 +79,7 @@ local function hazard(a, e)
     end
     if pre and e.emitter then
         local u = e.emitter
-        local radius = 10 + 12 * math.min(1, (e.time - a.time) / 0.95)
+        local radius = 10 + 12 * math.min(1, (e.time - a.time) / balance.warning)
         tint(0.6)
         g.circle("line", u.x, u.y, radius)
         Stage.enemy("sentinel", u.x, u.y, 1, 0, c)
@@ -182,7 +183,7 @@ local function hazard(a, e)
                 if sim.danger("tiles", h, x + 72, y + 72, 0) then
                     bar(x + 1, y + 1, 142, 142)
                     if pre then
-                        local extent = 65 * math.min(1, (e.time - a.time) / 0.95)
+                        local extent = 65 * math.min(1, (e.time - a.time) / balance.warning)
                         g.rectangle("line", x + 72 - extent, y + 72 - extent, 2 * extent, 2 * extent)
                     end
                 end
@@ -257,9 +258,9 @@ return function(s)
     g.setColor(0.024, 0.024, 0.079, 0.94)
     g.rectangle("fill", 0, 0, 1280, 56)
     g.rectangle("fill", 0, 664, 1280, 56)
-    for i = 1, 5 do
+    for i = 1, a.chart.plan and balance.lives or 5 do
         g.setColor(i <= a.hp and mint or dim)
-        g.rectangle(i <= a.hp and "fill" or "line", 44 + i * 26, 36, 20, 9, 3)
+        g.rectangle(i <= a.hp and "fill" or "line", 42 + i * 25, 36, 19, 9, 3)
     end
     local m = a.memory
     local part = m.parts[m.index]
@@ -273,13 +274,15 @@ return function(s)
     end
     if a.chart.plan and not r.guide then
         caption = (part and part.name:upper() or "FINISH") .. "   /   " .. a.chart.plan.profile.boss
-        if part and (part.visit or 0) > 1 then
+        if part and part.restUntil and t < part.restUntil then
+            caption = "BREATHE   /   " .. part.name:upper()
+        elseif part and (part.visit or 0) > 1 then
             caption = caption .. "   /   REPRISE"
         end
     end
     label(16, caption, 390, 21, accent, 500)
     local score = a.score
-    label(16, string.format("%07d   x%.1f", math.floor(score.points), score.mult), 212, 28, mint)
+    label(16, string.format("%07d   x%.1f", math.floor(score.points), score.mult), 228, 28, mint)
 
     if a.chart.plan then
         g.setColor(dim)
@@ -318,7 +321,8 @@ return function(s)
     )
     label(
         14,
-        r.guide and "Enter   Play     R   Rehearse     Esc   Menu" or "Esc    Pause     /     R    Retry",
+        r.guide and "Enter   Play     R   Rehearse     Esc   Menu"
+            or "Esc   Pause    /    R   Retry    /    4   Music",
         740,
         674,
         dim,
@@ -340,7 +344,11 @@ return function(s)
     if r.f2 then
         label(
             14,
-            string.format("%d BPM    %.0f%%", r.chart.bpm or 0, 100 * r.chart.confidence),
+            string.format(
+                "%d BPM    %.0f%%",
+                r.chart.bpm or 0,
+                100 * (r.chart.regularity or r.chart.confidence or 0)
+            ),
             902,
             31,
             violet
@@ -362,7 +370,7 @@ return function(s)
         end
     end
     -- Converging amber markers count down to the next impact, not the spawn.
-    local nextImpact
+    local nextImpact, nextEvent
     for _, event in ipairs(a.active) do
         if
             event.impactTime
@@ -370,16 +378,65 @@ return function(s)
             and (not nextImpact or event.impactTime < nextImpact)
         then
             nextImpact = event.impactTime
+            nextEvent = event
+        end
+    end
+    if r.f4 then
+        local x = p.x < 450 and 856 or 80
+        local y = r.f3 and 242 or 96
+        local c = a.chart
+        local count, shots = 0, 0
+        for _, group in ipairs(a.active) do
+            if group.time <= t then
+                count = count + 1
+                shots = shots + #(group.shots or {})
+            end
+        end
+        local beat = 0
+        for i, time in ipairs(c.beats or {}) do
+            if time > t then
+                break
+            end
+            beat = i
+        end
+        local lines = {
+            (c.beatModel or (c.basic and "Basic" or "Stem grid"))
+                .. "   /   "
+                .. (c.structureModel or "Local phrases"),
+            string.format("Beat %d    %.1f BPM    Pitch %.2f", beat, c.bpm or 0, sim.value(c, "pitch", t)),
+            string.format(
+                "%s    x%.2f    Groups %d   Shots %d",
+                part and part.name or "Practice",
+                part and part.speed or 1,
+                count,
+                shots
+            ),
+            nextEvent and string.format(
+                "%s   /   %s   /   +%.2fs",
+                nextEvent.kind,
+                nextEvent.musicSource or "cue",
+                nextImpact - t
+            ) or "No pending impact",
+            string.format(
+                "Kick %.2f    Bass %.2f    Voice %.2f",
+                sim.value(c, "kick", t),
+                sim.value(c, "bass", t),
+                sim.value(c, "vocals", t)
+            ),
+        }
+        card(x, y, 340, 146)
+        for i, line in ipairs(lines) do
+            label(14, line, x + 14, y + 11 + (i - 1) * 26, i == 4 and gold or mint)
         end
     end
     if nextImpact then
-        local span = math.min(1, (nextImpact - t) / 1.9) * 84
+        local span = math.min(1, (nextImpact - t) / (balance.warning + 0.9)) * 84
         g.setColor(gold)
         g.circle("fill", 640 - span, 680, 4)
         g.circle("fill", 640 + span, 680, 4)
         g.line(640, 672, 640, 688)
     elseif e and t < e.time then
-        local remaining = math.min(1, (e.time - t) / 0.95)
+        local remaining = math.min(1, (e.time - t) / balance.warning)
         g.setColor(gold)
         g.rectangle("fill", 640 - 140 * remaining, 679, 280 * remaining, 3)
     end
@@ -389,7 +446,7 @@ return function(s)
             or t < 12 and "Slip between falling diamonds"
             or t < 15 and "Move ahead of the laser sweep"
             or t < 18 and "Watch both flanks"
-            or t < 21 and "Leave the marked star before it bursts"
+            or t < 21 and "Amber is safe until the beat releases the burst"
             or "Skim on the beat for bonus points"
         card(398, 592, 484, 39)
         label(16, hint, 398, 602, mint, 484)

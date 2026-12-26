@@ -1,6 +1,7 @@
 -- A short rehearsal with audible accents uses the live collision and warning code.
 local Runtime = require("music_run.runtime")
 local Guide = {}
+local balance = require("music_run.balance")
 function Guide.open(s)
     local f = { energy = {}, pitch = {}, bass = {}, kick = {}, snare = {}, timbre = {} }
     for i = 1, 626 do
@@ -35,9 +36,10 @@ function Guide.open(s)
         q.impactTime = q.time
         q.time = q.time - (i == 5 and 0 or i == 7 and 0.75 or i == 1 and 0.45 or 0.9)
         q.launchTime = q.time
-        q.warningTime = q.time - 1
+        q.warningTime = q.time - balance.warning
     end
     c.plan = { profile = { difficulty = 3, boss = "Practice" }, beats = c.beats }
+    a.hp = balance.lives
     a.index = 1
     a.noAI = true
     s.state = "run"

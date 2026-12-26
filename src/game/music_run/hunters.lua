@@ -16,7 +16,7 @@ end
 -- Keep phrase slots intact. Snap to real attacks within the same phrase.
 function H.arrange(c, m, value)
     local beats = c.beats or {}
-    local reliable = (c.confidence or 0) > 0.18 and #beats >= 4
+    local reliable = (c.regularity or c.confidence or 0) > 0.18 and #beats >= 4
     local cursor, part, last = 1, 1, -10
     for _, item in ipairs(m.events) do
         local t = item.time
@@ -69,7 +69,7 @@ function H.prepare(c, value)
         c.bars[at] = true
     end
     local beats = c.beats or {}
-    local reliable = (c.confidence or 0) > 0.18 and #beats >= 4
+    local reliable = (c.regularity or c.confidence or 0) > 0.18 and #beats >= 4
     local j, interval = 0, 0.5
     local pulse, tempo = {}, {}
     for i = 1, #c.features.energy do

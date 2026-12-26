@@ -1,19 +1,11 @@
+local balance = require("music_run.balance")
 -- Profiles contain only observations. Plans are reproducible, player-independent
 -- arrangements; aim and safety are resolved later, at warning time.
-local L = { version = 16 }
+local L = { version = 17 }
 local clamp = function(x, l, h)
     return math.max(l, math.min(h, x))
 end
-local speeds = {
-    Intro = 0.65,
-    Verse = 0.85,
-    Build = 1.05,
-    Chorus = 1.25,
-    Drop = 1.5,
-    Break = 0.55,
-    Finale = 1.4,
-    Outro = 0.65,
-}
+local speeds = balance.pace
 local function mean(c, k, t, u)
     local f = c.features[k] or {}
     local sum, n = 0, 0
@@ -24,7 +16,7 @@ local function mean(c, k, t, u)
     return sum / math.max(1, n)
 end
 local function profile(c)
-    local z = { version = L.version, confidence = c.confidence or 0, blocks = {} }
+    local z = { version = L.version, confidence = c.confidence or 0, regularity = c.regularity, blocks = {} }
     for _, k in ipairs({ "energy", "drums", "onset", "bass", "hat", "vocals", "other", "kick", "tempo" }) do
         z[k] = mean(c, k, 0, c.duration)
     end
@@ -50,7 +42,7 @@ local function profile(c)
             or "Phantom"
     end
     local t, j, id = 0, 1, 0
-    local sections = c.sections or {}
+    local sections = c.songSections or c.sections or {}
     local lo, hi = 1, 0
     while t < c.duration - 0.001 do
         while sections[j] and sections[j].time <= t + 0.001 do
@@ -68,7 +60,12 @@ local function profile(c)
                 break
             end
         end
-        local b = { time = t, stop = stop, id = #sections == 0 and #z.blocks or id }
+        local b = {
+            label = c.songSections and sections[j - 1] and sections[j - 1].label,
+            time = t,
+            stop = stop,
+            id = #sections == 0 and #z.blocks or id,
+        }
         for _, k in ipairs({ "energy", "drums", "bass", "vocals", "onset", "tempo", "other", "hat" }) do
             b[k] = mean(c, k, t, stop)
         end
@@ -78,7 +75,14 @@ local function profile(c)
         t = stop
     end
     for _, b in ipairs(z.blocks) do
-        b.norm = (b.power - lo) / math.max(0.06, hi - lo)
+        -- A quiet intro should not turn every later phrase into a chorus.
+        local rank = 0
+        for _, other in ipairs(z.blocks) do
+            if other.power < b.power then
+                rank = rank + 1
+            end
+        end
+        b.norm = 0.7 * rank / math.max(1, #z.blocks - 1) + 0.3 * (b.power - lo) / math.max(0.06, hi - lo)
     end
     return z
 end
@@ -128,6 +132,7 @@ local function phases(z, first, last, boss)
                 or b.stop >= last - 7 and "Finale"
                 or b.norm < 0.23 and "Break"
                 or slope > 0.4 and b.norm > 0.7 and "Drop"
+                or b.label
                 or b.norm > 0.68 and "Chorus"
                 or slope > 0.17 and "Build"
                 or "Verse"
@@ -142,8 +147,10 @@ local function phases(z, first, last, boss)
                 time = b.time,
                 stop = math.min(last, b.stop),
                 name = name,
+                peak = name == "Chorus" or name == "Drop" or name == "Finale",
                 id = b.id,
                 visit = visits[b.id],
+                difficulty = z.difficulty,
                 norm = b.norm,
                 slope = slope,
                 speed = speed,
@@ -167,7 +174,7 @@ local pools = {
 }
 local function timeline(c, plan, v)
     local beats = c.beats or {}
-    local reliable = #beats >= 4 and (c.confidence or 0) > 0.18
+    local reliable = #beats >= 4 and (c.regularity or c.confidence or 0) > 0.18
     plan.grid = reliable
     if not reliable then
         beats = {}
@@ -189,6 +196,8 @@ local function timeline(c, plan, v)
     end
     plan.beats = beats
     local cues, idx, step, last = {}, 1, 0, -10
+    local down, restUntil, lastRest = 1, -1, plan.start
+    local bars = c.downbeats or {}
     for i, t in ipairs(beats) do
         if t >= plan.start and t < plan.finish - 0.18 then
             while plan.parts[idx + 1] and t >= plan.parts[idx + 1].time do
@@ -196,6 +205,16 @@ local function timeline(c, plan, v)
                 step = 0
             end
             local p = plan.parts[idx]
+            while bars[down] and bars[down] < t - 0.055 do
+                down = down + 1
+            end
+            local bar = bars[down] and math.abs(bars[down] - t) < 0.055
+            local previous = plan.parts[idx - 1]
+            if step == 0 and previous and previous.peak and not p.peak and t - lastRest >= 10 then
+                restUntil = t + balance.recovery
+                lastRest = t
+                p.restUntil = restUntil
+            end
             local function peak(k)
                 return math.max(v(c, k, t - 0.04), v(c, k, t), v(c, k, t + 0.04))
             end
@@ -205,7 +224,8 @@ local function timeline(c, plan, v)
             local gap = p.speed < 0.8 and 1.8 or p.speed < 1.15 and 1.1 or 0.59
             if
                 t - plan.start >= 2.1
-                and step % stride == 0
+                and t >= restUntil
+                and (bar or step % stride == 0)
                 and t - last >= gap
                 and peak("energy") > 0.025
             then
@@ -213,6 +233,7 @@ local function timeline(c, plan, v)
                     phase = p,
                     step = step,
                     beat = i,
+                    downbeat = bar,
                     impactTime = t,
                     musicSource = source,
                     accent = source,
@@ -245,7 +266,7 @@ local function arrange(plan, cues, seed)
             or q.bass > 0.55 and "rings"
             or "spiral"
         local pick = motifs[key]
-            or (p.name == "Drop" and q.step < 2 and "nova")
+            or (p.name == "Drop" and q.step < 2 and "mine")
             or (p.name == "Break" and "flow")
             or (q.step % 4 == 0 and pool[1 + (p.id + seed + math.floor(q.step / 4)) % #pool])
             or (q.voice > 0.65 and "butterfly")
@@ -253,8 +274,17 @@ local function arrange(plan, cues, seed)
         if not p.boss and i % 3 == seed then
             pick = ({ "tiles", "gate", "flow", "ring", "beam" })[1 + (i + seed) % 5]
         end
-        if pick == prev or (uses[pick] or 0) >= math.max(2, i * 0.26) then
-            pick = ({
+        local function crowded(kind)
+            local count = 0
+            for j = math.max(1, #events - 11), #events do
+                if events[j].pattern == kind then
+                    count = count + 1
+                end
+            end
+            return kind == prev or count >= 3
+        end
+        if crowded(pick) then
+            local alternatives = {
                 "mine",
                 "side",
                 "helix",
@@ -267,7 +297,13 @@ local function arrange(plan, cues, seed)
                 "ring",
                 "nova",
                 "gate",
-            })[1 + (i + seed * 3) % 12]
+            }
+            for offset = 0, 11 do
+                pick = alternatives[1 + (i + seed * 3 + offset) % 12]
+                if not crowded(pick) then
+                    break
+                end
+            end
         end
         if q.visit == 1 then
             motifs[key] = pick
@@ -289,7 +325,7 @@ local function arrange(plan, cues, seed)
             e.pattern = pick
             e.time = launch
             e.launchTime = launch
-            e.warningTime = launch - 1
+            e.warningTime = launch - balance.warning
             e.endTime = launch + (area[pick] and 2 or 3.2)
             e.motion = pick == "needle" and "Hunter"
                 or pick == "mine" and "Freeze"

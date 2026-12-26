@@ -10,7 +10,6 @@ local pink = { 1, 0.19, 0.4 }
 local dim = { 0.63, 0.69, 0.83 }
 local colors = { pink, violet, mint, gold }
 local layers = { "drums", "bass", "vocals", "other" }
-local D = require("music_run.director")
 local Stage = require("music_run.stage")
 local BarrageView = require("music_run.barrage_view")
 local MachineView = require("music_run.machine_view")
@@ -282,57 +281,52 @@ return function(s)
     g.setColor(0.024, 0.024, 0.079, 0.94)
     g.rectangle("fill", 0, 0, 1280, 56)
     g.rectangle("fill", 0, 664, 1280, 56)
-    for i = 1, a.chart.plan and balance.lives or 5 do
-        g.setColor(i <= a.hp and mint or dim)
-        g.rectangle(i <= a.hp and "fill" or "line", 42 + i * 25, 36, 19, 9, 3)
-    end
-    local m = a.memory
+    local m, score = a.memory, a.score
     local part = m.parts[m.index]
-    local accent = part and part.id and colors[1 + part.id % 4] or mint
-    local caption = "LV " .. a.level .. "   " .. D.names[a.level]
-    if part and part.id then
-        caption = caption
-            .. "    /    "
-            .. (part.visit and part.visit > 1 and "REPRISE " or "PHRASE ")
-            .. (1 + part.id)
-    end
-    if a.chart.plan and not r.guide then
-        caption = (part and part.name:upper() or "FINISH") .. "   /   STAR " .. a.chart.plan.profile.difficulty
-        if part and part.restUntil and t < part.restUntil then
-            caption = "BREATHE   /   " .. part.name:upper()
-        elseif part and (part.visit or 0) > 1 then
-            caption = caption .. "   /   REPRISE"
+    -- Lives. A lost one flashes, and the last one beats with the song.
+    local pulse = sim.value(a.chart, "pulse", t)
+    for i = 1, a.chart.plan and balance.lives or 5 do
+        local x, full = 40 + (i - 1) * 32, i <= a.hp
+        local shape = { x + 8, 18, x + 28, 18, x + 20, 38, x, 38 }
+        local lost = i == a.hp + 1 and r.hit and math.max(0, 1 - (t - r.hit) / 0.6) or 0
+        if full then
+            g.setColor(a.hp == 1 and pink or mint)
+            g.polygon("fill", shape)
+        else
+            g.setColor(1, 0.3 + 0.2 * lost, 0.45, 0.22 + 0.78 * lost)
+            g.setLineWidth(2)
+            g.polygon(lost > 0 and "fill" or "line", shape)
         end
     end
-    label(16, caption, 390, 21, accent, 500)
-    local score = a.score
-    label(16, string.format("%07d   x%.1f", math.floor(score.points), score.mult), 228, 28, mint)
-
-    if a.chart.plan then
-        g.setColor(dim)
-        g.rectangle("fill", 213, 49, 135, 2)
-        g.setColor(gold)
-        g.rectangle("fill", 213, 49, 135 * (score.bonus > t and (score.bonus - t) / 5 or score.flow / 100), 3)
-        if score.bonus > t then
-            label(14, "FLOW x2", 210, 7, gold, 140)
-        end
+    if a.hp == 1 then
+        g.setColor(pink[1], pink[2], pink[3], 0.7 * pulse)
+        g.setLineWidth(2 + 3 * pulse)
+        g.polygon("line", 45, 14, 73, 14, 63, 42, 35, 42)
     end
-    if m.flash and t - m.flash < 0.85 then
-        label(14, "CLEAN", 800, 23, mint, 90)
-    end
+    -- The song. Each block is one scene, lit up as it is survived.
     local function progress(at)
-        return 500 * (at - r.start) / (a.finish - r.start)
+        return 390 + 500 * (at - r.start) / (a.finish - r.start)
     end
-    g.setColor(dim)
-    g.rectangle("fill", 390, 48, 500, 2)
-    g.setColor(accent)
-    g.rectangle("fill", 390, 47, progress(t), 4)
-    for i = 2, #m.levels do
-        local at = m.levels[i]
-        g.setColor(at <= t and mint or dim)
-        g.circle("fill", 390 + progress(at), 49, 4)
+    local blocks = scenes or m.parts
+    for i, x in ipairs(blocks) do
+        local from, to = progress(x.time) + 2, progress(math.min(a.finish, x.stop or a.finish)) - 2
+        if i == 1 then
+            from = 390
+        end
+        g.setColor(0.2, 0.22, 0.38)
+        g.rectangle("fill", from, 24, math.max(1, to - from), 8, 3)
+        local reached = math.min(to, progress(t))
+        if reached > from then
+            g.setColor(t < (x.stop or a.finish) and gold or mint)
+            g.rectangle("fill", from, 24, reached - from, 8, 3)
+        end
     end
-    label(24, menu.clock(a.finish - t), 997, 23, mint, 217, "right")
+    local boosted = score.bonus > t
+    label(36, string.format("%d", math.floor(score.points)), 930, 10, boosted and gold or { 0.95, 0.97, 1 }, 310, "right")
+    local mult = score.mult * (boosted and 2 or 1)
+    if mult > 1 then
+        label(19, string.format("x%.1f", mult), 906, 19, boosted and gold or mint, 80, "left")
+    end
     local e = not scenes and a.active[#a.active]
     if scenes and r.mode == "play" then
         MachineView.rhythm(a)
@@ -350,6 +344,7 @@ return function(s)
     label(
         14,
         r.guide and "Enter   Play     R   Rehearse     Esc   Menu"
+            or scenes and t - r.start > 6 and ""
             or "Esc   Pause    /    R   Retry    /    4   Music",
         740,
         674,

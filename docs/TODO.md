@@ -57,9 +57,9 @@ Agree on the split with Ad2rien5 first. Issue #14 covers the menu, and the `Adri
 - [ ] Reduce the main menu to Play, Songs, Campaign, Tutorial and Settings. Move AI Lab into Settings.
 - [ ] Put the selected song, its stars and its enemy at the center.
 - [ ] Show the campaign as a path of chapters.
-- [ ] In play, keep only lives, score, song progress and the beat line. Draw Flow around the ship.
-- [ ] Redesign the health bar (issue #15).
-- [ ] Use one openly licensed typeface.
+- [x] In play, keep only lives, score, song progress and the beat line. Draw Flow around the ship.
+- [x] Redesign the health bar (issue #15).
+- [x] Use one openly licensed typeface.
 
 ## 7. Music response
 

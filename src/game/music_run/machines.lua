@@ -258,7 +258,7 @@ function build.drumkit(a, q, v, act)
         local half = 1 + math.floor(star / 2)
         local aim = atan(p.y - y, p.x - x)
         e.aim, e.half, e.step = aim, half, 0.2
-        for k = 0, 1 + math.floor(2 * force) do
+        for k = 0, 1 + math.floor((star > 3 and 2 or 1.2) * force) do
             for i = -half, half do
                 shoot(p, e, x, y, aim + e.step * i, 245 - 24 * k)
             end

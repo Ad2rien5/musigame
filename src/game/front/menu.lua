@@ -9,12 +9,17 @@ local bg={0.043,0.043,0.102}
 local pink={1,0.29,0.49}
 
 function Menu.load()
-    for _,size in ipairs({14,16,19,24,36,52,74}) do fonts[size]=g.newFont(size) end
+    for _,size in ipairs({14,16,19,24,36,52,74}) do
+        -- Rajdhani draws small for its point size. Other scripts fall back to the default face.
+        fonts[size]=g.newFont("assets/font/Rajdhani-SemiBold.ttf",math.floor(size*1.2+0.5))
+        fonts[size]:setFallbacks(g.newFont(size))
+    end
 end
 
 local function label(size,title,x,y,color,width,align)
     g.setFont(fonts[size])
     g.setColor(color or white)
+    y=y-size*0.18
     if width then g.printf(title,x,y,width,align or "center") else g.print(title,x,y) end
 end
 Menu.label=label
@@ -94,8 +99,8 @@ function Menu.draw(s)
         g.line(900+r*math.cos(a),279+r*math.sin(a),900+(r+energy*28)*math.cos(a),279+(r+energy*28)*math.sin(a))
         g.circle("fill",900+r*math.cos(a),279+r*math.sin(a),2.6)
     end
-    label(14,"M U S I G A M E    /    1 6",90,70,mint)
-    label(74,s.state=="menu" and "Musigame" or "Settings",84,94)
+    label(14,"M U S I G A M E    /    1 8",90,70,mint)
+    label(s.state=="menu" and 74 or 52,s.state=="menu" and "Musigame" or "Settings",84,94)
 
     buttons(s)
     label(14,"R U N   T I M E",755,222,dim,290)

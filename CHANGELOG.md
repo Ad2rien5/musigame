@@ -1,5 +1,13 @@
 # Changes
 
+## 17.0 · Beat timing and recovery
+
+- Add optional local Beat This! timing and experimental All-In-One sections with independent fallbacks.
+- Let bass and drum accents drive projectile travel. Reuse chorus motifs and discourage repeated attacks across twelve proposals.
+- Give players six lives, two seconds of protection, wider corridors and pauses after peaks. Amber mines only deal damage after release.
+- Show live timing, source and pressure on 4. Refresh campaign cards and isolate run17 records.
+- Train a version 5 hit-risk tree on 55 inputs. Preserve the previous stem cache.
+
 ## 16.0 · Music-driven levels
 
 - Generate phase-based levels from audio features and choose between three arrangements.

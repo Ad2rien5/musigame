@@ -1,8 +1,8 @@
-# Musigame 16.0 · Music-driven bullet hell
+# Musigame 17.0 · Music-driven bullet hell
 
 Press **Enter** to play Orbit Shift or **H** to choose a local track. Press **B** for the 14-stage Campaign. Each track gets a continuous level of up to five minutes. Steer the white core through the gaps between pink shots. An amber line warns you where the boss will fire. See [controls and macOS setup](docs/MUSIC_RUN.md).
 
-Five difficulty ratings describe the overall challenge. Pressure rises and falls with musical phases. Read the amber warnings, move out of marked targets and skim pink shots to build a combo. The Director learns where you stay and how you escape.
+You have six lives. Amber mines stay harmless until they open on the beat. Five difficulty ratings describe the overall challenge. Pressure rises and falls with musical phases. Read the amber warnings, move out of marked targets and skim pink shots to build a combo. The Director learns where you stay and how you escape.
 
 ## Play
 
@@ -11,7 +11,7 @@ Run with LÖVE 11.5 from the repository root using `love src/game`. On macOS use
 | Input | Action |
 | --- | --- |
 | Enter or N | Play the selected track |
-| 1 / 2 / 3 | Director / rhythm / layers |
+| 1 / 2 / 3 / 4 | Director / rhythm / layers / live timing and pressure |
 | T | Rehearse openings and shots in a 25-second movement tutorial |
 | WASD or arrows | Move |
 | B / H / O | Campaign / My music / open local MP3, WAV or OGG |

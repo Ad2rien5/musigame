@@ -50,30 +50,6 @@ local function marks(bar, space)
     return list
 end
 
---- A second way through every scene that plays a groove. It mirrors the first
--- one and runs closer to the machine: narrower, but it pays more.
-function R.second(scenes, route)
-    local points, j = {}, 1
-    for i, p in ipairs(route.points) do
-        while scenes[j + 1] and scenes[j].stop <= p.time do
-            j = j + 1
-        end
-        local lift = scenes[j].groove and (scenes[j].machine == "drumkit" and 150 or 110)
-        local x, y = p.x, p.y
-        if lift then
-            x, y = 1280 - p.x, p.y - lift
-        end
-        local old = points[i - 1]
-        if old then
-            local dx, dy = x - old.x, y - old.y
-            local k = math.min(1, 1.1 * pace * (p.time - old.time) / math.max(1, math.sqrt(dx * dx + dy * dy)))
-            x, y = old.x + dx * k, old.y + dy * k
-        end
-        points[i] = { time = p.time, x = x, y = y }
-    end
-    return { points = points, width = 0.72 * route.width }
-end
-
 --- Returns eased waypoints. A rising melody always leads the
 -- same way and a returning phrase repeats its moves, so the ear can learn it.
 function R.compose(c, scenes, star, v)

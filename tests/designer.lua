@@ -116,7 +116,7 @@ for star = 1, 5 do
             M.update(a, t, 0, 0)
         end
         for name in pairs(a.damage or {}) do
-            assert(not require("music_run.machines").info[name], "star " .. star .. " hit by " .. name)
+            assert(name ~= "rush" and name ~= "cover" and name ~= "spot", "star " .. star .. " hit by " .. name)
         end
     end
 end

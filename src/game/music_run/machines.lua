@@ -10,11 +10,11 @@ local function clamp(x, l, h)
 end
 
 M.info = {
-    turntable = { name = "TURNTABLE", hint = "Ride the record as it turns" },
-    drumkit = { name = "DRUM KIT", hint = "Kick walks closer, snare cuts, hats rain" },
-    equalizer = { name = "EQUALIZER", hint = "Cross to the open columns" },
-    strings = { name = "STRINGS", hint = "Jump between the plucked strings" },
-    lasers = { name = "LASER SHOW", hint = "Flow with the lights" },
+    turntable = { name = "TURNTABLE", hint = "Kicks open rings, snares spin sickles" },
+    drumkit = { name = "DRUM KIT", hint = "Every drum fires its own shots" },
+    equalizer = { name = "EQUALIZER", hint = "Kicks rise, snares fall" },
+    strings = { name = "STRINGS", hint = "The melody picks the string" },
+    lasers = { name = "LASER SHOW", hint = "Lamps open and swing with the tune" },
     cover = { name = "SPEAKER WALL", hint = "Hide in the shadow of a block" },
     spot = { name = "SPOTLIGHT", hint = "Stay in the light" },
     rush = { name = "THE DROP", hint = "Fly through the gates" },
@@ -151,7 +151,7 @@ function M.finish(c, e, v)
         i = i + 1
     end
     -- The stage is always cleared before the next machine enters.
-    e.stop = math.min(i / c.fps, e.scene.clear)
+    e.stop = math.min(i / c.fps, e.voice and e.scene.leave or e.scene.clear)
     e.motion, e.endTime, e.life = "Pulse", e.stop, e.stop - e.time
     return e
 end

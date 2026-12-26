@@ -6,6 +6,8 @@ return function(chart, bot, options)
         game.trace = {}
     end
     local hits = 0
+    -- Where this player likes to be when nothing threatens them.
+    local homeX, homeY = options and options.homeX or 640, options and options.homeY or 360
     local delay = options and options.delay
     local step = 0
     -- Forecasts of the same event at the same moment repeat from step to step.
@@ -22,6 +24,41 @@ return function(chart, bot, options)
         end
         list[k] = list[k] or M.shape(chart, e, t, true)
         return list[k]
+    end
+    -- A person looks at the whole picture. All shots of one moment share a map,
+    -- so a dense chorus costs about as much as a quiet verse.
+    local maps, floor = {}, math.floor
+    local reach = 13
+    local function map(e, t)
+        local k = floor((t - chart.selectedStart) * 1000 + 0.5)
+        local m = maps[k]
+        if not m then
+            m = { seen = {}, cells = {} }
+            maps[k] = m
+        end
+        if not m.seen[e] then
+            m.seen[e] = true
+            local h, cells = M.shape(chart, e, t, true), m.cells
+            local d, clock, r = h.distance, h.clock, (h.core or 7) + reach
+            for _, b in ipairs(h.shots) do
+                if not b.out or clock < b.out and clock >= (b.from or 0) then
+                    local x, y = b.x + b.dx * d, b.y + b.dy * d
+                    for row = floor((y - r) / 48), floor((y + r) / 48) do
+                        for col = floor((x - r) / 48), floor((x + r) / 48) do
+                            local at = row * 64 + col
+                            local cell = cells[at]
+                            if not cell then
+                                cell = {}
+                                cells[at] = cell
+                            end
+                            local n = #cell
+                            cell[n + 1], cell[n + 2], cell[n + 3] = x, y, r * r
+                        end
+                    end
+                end
+            end
+        end
+        return m.cells
     end
     if delay then
         game.player.x, game.player.y = options.x, options.y
@@ -45,9 +82,14 @@ return function(chart, bot, options)
             local inset = chart.features.walls and M.value(chart, "walls", game.time) or 0
             if (game.cleared or 0) ~= rescues then
                 -- A rescue or a trap removes shots from the world.
-                known, rescues = setmetatable({}, { __mode = "k" }), game.cleared
+                known, rescues, maps = setmetatable({}, { __mode = "k" }), game.cleared, {}
             end
             local frames = {}
+            for k in pairs(maps) do
+                if k < (game.time - chart.selectedStart) * 1000 - 1 then
+                    maps[k] = nil
+                end
+            end
             for j = 1, horizon do
                 local frame = {}
                 local t = game.time + j * 0.025
@@ -61,13 +103,19 @@ return function(chart, bot, options)
                                 >= (e.warningTime or e.time - 0.95) + delay + (bot == "human" and 0.18 or 0)
                         )
                     then
-                        frame[#frame + 1] = { kind = e.kind, h = forecast(e, t) }
+                        if bot == "human" and e.machine and e.shots and not e.homing and not e.swarm then
+                            frame.cells = map(e, t)
+                        else
+                            frame[#frame + 1] = { kind = e.kind, h = forecast(e, t) }
+                        end
                     end
                 end
                 frames[j] = frame
             end
-            for i = -1, 7 do
-                local x, y = math.cos(i * math.pi / 4), math.sin(i * math.pi / 4)
+            for i = -1, bot == "human" and 15 or 7 do
+                -- The second round holds Shift.
+                local slow = i > 7 and 0.5 or 1
+                local x, y = slow * math.cos(i * math.pi / 4), slow * math.sin(i * math.pi / 4)
                 if i == -1 then
                     x, y = 0, 0
                 end
@@ -84,7 +132,7 @@ return function(chart, bot, options)
                     end
                     u = math.max(72 + inset, math.min(1208 - inset, u))
                     v = math.max(80 + inset, math.min(640 - inset, v))
-                    score = score - (math.abs(u - 640) + math.abs(v - 360)) * 0.0001
+                    score = score - (math.abs(u - homeX) + math.abs(v - homeY)) * 0.0001
                     for _, e in ipairs(game.active) do
                         local t = game.time + dt
                         if
@@ -96,6 +144,14 @@ return function(chart, bot, options)
                             local cue = M.shape(chart, e, math.max(e.time, t))
                             -- Follow the visible opening instead of waiting for an imminent hit.
                             score = score - math.abs(v - cue.y) * 0.002 / j
+                        end
+                    end
+                    local cell = frames[j].cells and frames[j].cells[floor(v / 48) * 64 + floor(u / 48)]
+                    for n = 1, cell and #cell or 0, 3 do
+                        local far, down = u - cell[n], v - cell[n + 1]
+                        if far * far + down * down < cell[n + 2] then
+                            score = score - 100 / j
+                            break
                         end
                     end
                     for _, event in ipairs(frames[j]) do
@@ -121,10 +177,13 @@ return function(chart, bot, options)
         end
         -- Repeatable mistakes keep paired policy comparisons on the same inputs.
         step = step + 1
-        if delay and bot ~= "corner" and bot ~= "still" and bot ~= "circle" and step % 19 == 0 then
+        -- A person who slips keeps going the wrong way until they notice.
+        local slip = bot == "human" and math.floor(delay / 0.1 + 0.5) or 1
+        if delay and bot ~= "corner" and bot ~= "still" and bot ~= "circle" and step % 19 < slip then
             dx, dy = -dy, dx
         end
-        M.update(game, game.time + (delay or 0.1), dx, dy)
+        -- Reaction is late, but the hand still corrects itself several times a second.
+        M.update(game, game.time + (bot == "human" and math.min(0.1, delay) or delay or 0.1), dx, dy)
         if options and options.onhit and game.hp < 6 then
             -- A level test goes on to the end and only notes where it hurt.
             options.onhit(game, 6 - game.hp)

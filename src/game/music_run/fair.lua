@@ -1,0 +1,103 @@
+local Shots = require("music_run.shots")
+-- Proof that a level can be survived. A search through space and time keeps
+-- every place a player could have reached without being hit. Patterns are never
+-- cut around a hidden way, so this is what shows that ways exist everywhere.
+local F = {}
+local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
+local size, wide, high = 24, 48, 24
+local tick = 0.05
+-- Share of the room that must stay reachable at every moment.
+F.room = 0.3
+
+--- Play one level without a player. `a` is a fresh run, `sim` the runtime.
+-- Returns the smallest reachable share per bar and the moments without any way.
+function F.measure(a, sim, make)
+    local c, plan = a.chart, a.chart.plan
+    local live, index, events = {}, 1, plan.events
+    local here, count = {}, wide * high
+    for i = 0, count - 1 do
+        here[i] = true
+    end
+    local worst, lost, average, steps = {}, {}, 0, 0
+    local t = plan.start
+    while t < plan.finish do
+        while events[index] and events[index].warningTime <= t do
+            local q = events[index]
+            if q.scene.style and not q.support and q.voice ~= "aim" and q.time > plan.start then
+                for _, e in ipairs(make(a, q, sim.value)) do
+                    if e.kind ~= "disc" then
+                        live[#live + 1] = e
+                    end
+                end
+            end
+            index = index + 1
+        end
+        local scene = require("music_run.orchestra").scene(plan, t)
+        local blocked, calm = {}, sim.value(c, "hush", t) > 0.5
+        for i = #live, 1, -1 do
+            local e = live[i]
+            if t > e.stop then
+                table.remove(live, i)
+            elseif t >= e.time and not calm then
+                local h = sim.shape(c, e, t, true)
+                if e.shots then
+                    local r = (h.core or 7) + 6
+                    for _, b in ipairs(h.shots) do
+                        if Shots.live(h, b) then
+                            local x, y = b.x + b.dx * h.distance - 64, b.y + b.dy * h.distance - 72
+                            for row = max(0, ceil((y - r) / size - 0.5)), min(high - 1, floor((y + r) / size - 0.5)) do
+                                for col = max(0, ceil((x - r) / size - 0.5)), min(wide - 1, floor((x + r) / size - 0.5)) do
+                                    if ((col + 0.5) * size - x) ^ 2 + ((row + 0.5) * size - y) ^ 2 < r * r then
+                                        blocked[row * wide + col] = true
+                                    end
+                                end
+                            end
+                        end
+                    end
+                else
+                    for cell = 0, count - 1 do
+                        local x, y = 64 + (cell % wide + 0.5) * size, 72 + (floor(cell / wide) + 0.5) * size
+                        if not blocked[cell] and sim.danger(e.kind, h, x, y, 6) then
+                            blocked[cell] = true
+                        end
+                    end
+                end
+            end
+        end
+        -- One cell per tick is about the speed of the ship.
+        local after, n = {}, 0
+        for cell = 0, count - 1 do
+            if not blocked[cell] then
+                local col = cell % wide
+                if
+                    here[cell]
+                    or col > 0 and here[cell - 1]
+                    or col < wide - 1 and here[cell + 1]
+                    or here[cell - wide]
+                    or here[cell + wide]
+                then
+                    after[cell], n = true, n + 1
+                end
+            end
+        end
+        if scene and scene.style then
+            local bar = 1
+            for b, x in ipairs(scene.bars) do
+                bar = t >= x.time and b or bar
+            end
+            local key = scene.index * 1000 + bar
+            worst[key] = min(worst[key] or 1, n / count)
+            average, steps = average + n / count, steps + 1
+        end
+        if n == 0 then
+            lost[#lost + 1] = t
+            for i = 0, count - 1 do
+                after[i] = not blocked[i] or nil
+            end
+        end
+        here, t = after, t + tick
+    end
+    return worst, lost, average / max(1, steps)
+end
+
+return F

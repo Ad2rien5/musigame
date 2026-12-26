@@ -2,6 +2,7 @@ local balance = require("music_run.balance")
 local Machines = require("music_run.machines")
 local Route = require("music_run.route")
 local Signature = require("music_run.signature")
+local Voices = require("music_run.voices")
 -- Each attack is one big shape and asks for one move. It is a wall with a
 -- single opening, which lies where the melody leads at that moment.
 local A = {}
@@ -20,23 +21,6 @@ local function shot(e, x, y, angle, fast)
     e.shots[#e.shots + 1] = { x = x, y = y, dx = math.cos(angle), dy = math.sin(angle), speed = fast }
 end
 
---- The ways an attack must leave open. A groove always leaves two.
-local function ways(c, q)
-    return q.scene.groove and c.plan.second and { c.plan.route, c.plan.second } or { c.plan.route }
-end
-
---- Where both ways run while a strike burns.
-local function traces(c, q, hold)
-    local list = {}
-    for i, way in ipairs(ways(c, q)) do
-        list[i] = { width = way.width }
-        for k = 0, 4 do
-            list[i][k + 1] = { Route.at(way, q.time + hold * k / 4) }
-        end
-    end
-    return list
-end
-
 --- Drop every shot that would ever enter the corridor. The hole in the shape is
 -- the only hint. Nothing on screen points at it.
 local function open(c, e, v)
@@ -46,13 +30,11 @@ local function open(c, e, v)
     end
     Machines.finish(c, e, v)
     local origin, frames = v(c, "flowClock", e.time), {}
-    for _, way in ipairs(ways(c, e.item)) do
-        local t = e.time
-        while t <= e.stop do
-            local x, y = Route.at(way, t)
-            frames[#frames + 1] = { clock = v(c, "flowClock", t), x = x, y = y, wide = way.width * way.width }
-            t = t + 1 / 30
-        end
+    local t, way = e.time, c.plan.route
+    while t <= e.stop do
+        local x, y = Route.at(way, t)
+        frames[#frames + 1] = { clock = v(c, "flowClock", t), x = x, y = y, wide = way.width * way.width }
+        t = t + 1 / 30
     end
     for _, b in ipairs(e.shots) do
         local free = true
@@ -145,12 +127,7 @@ local function slash(c, q)
                 local d = p[1] * nx + p[2] * ny
                 near, far = math.min(near, d), math.max(far, d)
             end
-            local other = q.scene.groove and traces(c, q, e.hold)[2] or {}
-            local free = true
-            for _, p in ipairs(other) do
-                free = free and math.abs(p[1] * nx + p[2] * ny - s) > other.width + e.thick
-            end
-            if s > near and s < far and free then
+            if s > near and s < far then
                 e.lines[#e.lines + 1] = { s * nx, s * ny, nx, ny }
             end
         end
@@ -230,20 +207,12 @@ function build.equalizer(c, q, v)
         local x = Route.at(route, q.time + bars.hold * k / 6)
         lo, hi = math.min(lo, x - route.width), math.max(hi, x + route.width)
     end
-    local paths = q.scene.groove and traces(c, q, bars.hold) or {}
-    local function crossed(x)
-        for _, p in ipairs(paths[2] or {}) do
-            if p[1] > x - paths[2].width and p[1] < x + width + paths[2].width then
-                return true
-            end
-        end
-    end
     local caps, fast = Machines.event(q, "caps"), speed(q)
     caps.shots = {}
     local first, last
     for i = 0, n - 1 do
         local x = 64 + i * width
-        if (x + width <= lo or x >= hi) and not crossed(x) then
+        if x + width <= lo or x >= hi then
             local key = Machines.keys[i % #Machines.keys + 1]
             local h = 576 * math.min(0.94, 0.72 + 0.2 * v(c, key, q.time) + 0.04 * math.sin(i * 2 + q.step))
             bars.rects[#bars.rects + 1] = { x + 2, 648 - h, x + width - 2, 648 }
@@ -407,166 +376,6 @@ function build.spot(c, q, v)
     return { e, open(c, rain, v) }
 end
 
--- --------------------------------------------------------------- The groove
-
---- Columns take the voices of the kit. The kick lifts a block from the floor, the
--- snare drops two from the ceiling and the hat flicks a single short one.
-local function columns(c, q, v)
-    local e = Machines.event(q, "bars")
-    local n, width = Machines.columns, 1152 / Machines.columns
-    e.rects, e.rise, e.hold, e.hang = {}, 0.07, 0.17, q.drum == "snare"
-    e.stop = q.time + e.hold
-    local paths = traces(c, q, e.hold)
-    local tall = 576 * (q.drum == "kick" and 0.86 or q.drum == "snare" and 0.7 or 0.45)
-    local function add(i)
-        i = i % n
-        local x = 64 + i * width
-        local top, low = e.hang and 72 or 648 - tall, e.hang and 72 + tall or 648
-        for _, path in ipairs(paths) do
-            for _, p in ipairs(path) do
-                if p[1] > x - path.width and p[1] < x + width + path.width and p[2] > top - path.width and p[2] < low + path.width then
-                    return
-                end
-            end
-        end
-        for _, old in ipairs(e.rects) do
-            if old[1] == x + 2 then
-                return
-            end
-        end
-        e.rects[#e.rects + 1] = { x + 2, top, x + width - 2, low }
-    end
-    -- A loud scene fills more of the room, a quiet one leaves it wide.
-    local want = ({ kick = { 3, 3, 3, 4, 4 }, snare = { 2, 2, 2, 3, 3 }, hat = { 1, 1, 1, 1, 1 } })[q.drum][q.star]
-    want = want + (q.force > 0.55 and q.star > 1 and 1 or q.force < 0.35 and want > 2 and -1 or 0)
-    local first = q.seed * 5 + q.nth * 3
-    for k = 0, n - 1 do
-        if #e.rects < want then
-            -- Kicks stay together, or in two blocks on hard songs. Snares spread out.
-            add(first + (q.drum == "snare" and 3 * k or q.star > 3 and k + 2 * math.floor(k / 2) or k))
-        end
-    end
-    if q.drum == "hat" or q.force < 0.45 or #e.rects == 0 then
-        return { e }
-    end
-    -- Hot columns throw their caps on, across the free half of the room.
-    local caps, fast = Machines.event(q, "caps"), speed(q)
-    caps.shots = {}
-    local many = q.star > 3 and 3 or q.star > 1 and 2 or 1
-    for _, b in ipairs(e.rects) do
-        for k = 1, many do
-            local lean = many > 1 and 0.5 * ((k - 1) / (many - 1) - 0.5) or 0
-            shot(caps, (b[1] + b[3]) / 2, e.hang and b[4] or b[2], (e.hang and 1 or -1) * pi / 2 + lean, fast)
-        end
-    end
-    open(c, caps, v)
-    return #caps.shots > 0 and { e, caps } or { e }
-end
-
---- One zone around the kick drum per kick, one step farther each time. The arcs
--- stop where a way crosses the zone. Easy songs only fill one half of it, loud
--- scenes of harder songs strike a second zone with it.
-local function zone(c, q)
-    local d, e = Machines.drums.kick, Machines.event(q, "kick")
-    e.rise, e.hold, e.arcs = 0.07, 0.18, {}
-    e.stop = q.time + e.hold
-    local side = (q.seed + q.nth) % 2 == 0
-    local paths = traces(c, q, e.hold)
-    local function ring(k, left)
-        local near = d[3] + 118 * k
-        local from, to = -0.25, pi + 0.25
-        if q.star < 4 or q.force < 0.35 then
-            from, to = left and -0.25 or 0.42 * pi, left and 0.58 * pi or pi + 0.25
-        end
-        local holes = {}
-        for _, path in ipairs(paths) do
-            for _, p in ipairs(path) do
-                local dx, dy = p[1] - d[1], p[2] - d[2]
-                local r = math.sqrt(dx * dx + dy * dy)
-                if r > near - path.width and r < near + 118 + path.width then
-                    local room = math.asin(math.min(0.95, 1.25 * path.width / math.max(r, near, 1)))
-                    holes[#holes + 1] = { atan(dy, dx) - room, atan(dy, dx) + room }
-                end
-            end
-        end
-        table.sort(holes, function(a, b)
-            return a[1] < b[1]
-        end)
-        holes[#holes + 1] = { to, to }
-        for _, h in ipairs(holes) do
-            if h[1] - from > 0.12 then
-                e.arcs[#e.arcs + 1] = { d[1], d[2], near, near + 118, from, math.min(to, h[1]) }
-            end
-            from = math.max(from, h[2])
-        end
-    end
-    local k = (q.seed + q.nth) % 4
-    ring(k, side)
-    if q.force > 0.55 and q.star > 1 then
-        ring((k + 2) % 4, not side)
-    end
-    return { e }
-end
-
---- The snare swings its sticks, always at the same places of the pattern.
-local function sticks(c, q)
-    local e = Machines.event(q, "snare")
-    local u = ((q.seed + q.nth) % 2 == 0 and 1 or -1) * (0.5 + 0.3 * q.force) + pi / 2
-    local nx, ny = math.cos(u), math.sin(u)
-    e.lines, e.thick, e.rise, e.hold = {}, 26 + 3 * q.star, 0.07, 0.17
-    e.stop = q.time + e.hold
-    local paths = traces(c, q, e.hold)
-    local near, far = math.huge, -math.huge
-    for _, p in ipairs({ { 64, 72 }, { 1216, 72 }, { 64, 648 }, { 1216, 648 } }) do
-        local s = p[1] * nx + p[2] * ny
-        near, far = math.min(near, s), math.max(far, s)
-    end
-    for k = 0, 11 do
-        local s = near + (far - near) * (0.12 + 0.76 * ((0.37 * q.seed + 0.29 * q.nth + 0.41 * k) % 1))
-        local free = #e.lines < (q.star > 3 and 3 or 2)
-        for _, path in ipairs(paths) do
-            for _, p in ipairs(path) do
-                free = free and math.abs(p[1] * nx + p[2] * ny - s) > path.width + e.thick
-            end
-        end
-        for _, l in ipairs(e.lines) do
-            free = free and math.abs(l[1] * nx + l[2] * ny - s) > 2 * e.thick + 90
-        end
-        if free then
-            e.lines[#e.lines + 1] = { s * nx, s * ny, nx, ny }
-        end
-    end
-    return { e }
-end
-
---- The hi-hat is light: a small spray of shots, turned a little on every hit.
-local function spray(c, q, v)
-    local e, d = Machines.event(q, "hat"), Machines.drums.hat
-    e.shots, e.from = {}, { d[1], d[2], d[3] }
-    local n = 3 + q.star
-    for i = 1, n do
-        local u = pi * (0.2 + 0.66 * ((i - 0.5) / n + 0.13 * (q.nth % 3) - 0.1))
-        shot(e, d[1] + d[3] * math.cos(u), d[2] + d[3] * math.sin(u), u, 0.95 * speed(q))
-    end
-    return { open(c, e, v) }
-end
-
-local function play(c, q, v)
-    if q.machine == "equalizer" then
-        return columns(c, q, v)
-    end
-    if q.drum == "kick" then
-        return zone(c, q)
-    elseif q.drum == "hat" then
-        return spray(c, q, v)
-    end
-    local list = sticks(c, q)
-    if q.star > 2 and q.force > 0.5 then
-        list[2] = spray(c, q, v)[1]
-    end
-    return list
-end
-
 --- During the drop the arena flies. Walls come in from the right and each one
 -- arrives on its beat. Hard hits leave a gate, softer ones only a half wall.
 function build.rush(c, q, v)
@@ -674,9 +483,35 @@ local function signature(c, q, v)
                 x.from, x.px, x.py = origin + b[2] / own, px, py
             end
         end
-        list[k] = open(c, e, v)
+        if q.scene.style then
+            -- The song's name is written in full. The gaps between its arms are the way.
+            e.voice, e.core = "signature", 5
+            if item.twist then
+                Machines.twist(c, e, v, item, k % 2 == 0 and 1 or -1)
+            end
+            list[k] = Machines.finish(c, e, v)
+        else
+            list[k] = open(c, e, v)
+        end
     end
     return list
+end
+
+--- A drum fill still moves the machine itself, but it leaves half the room.
+local function accent(c, q, v)
+    local e, kept = build[q.machine](c, q, v)[1], {}
+    for _, key in ipairs({ "rects", "wedges", "lines", "beams" }) do
+        if e[key] then
+            for i, x in ipairs(e[key]) do
+                if (i + q.step) % 2 == 0 then
+                    kept[#kept + 1] = x
+                end
+            end
+            e[key] = #kept > 0 and kept or e[key]
+            break
+        end
+    end
+    return { e }
 end
 
 --- The body of the turntable and of the kick drum stay hot for the scene.
@@ -692,7 +527,12 @@ local function body(q)
 end
 
 function A.make(a, q, v)
-    local list = (q.layers and signature or q.groove and not q.big and play or build[q.machine])(a.chart, q, v)
+    local list
+    if q.voice then
+        list = { Voices.make(a, q, v) }
+    else
+        list = (q.layers and signature or q.accent and accent or build[q.machine])(a.chart, q, v)
+    end
     if a.hot ~= q.scene then
         a.hot = q.scene
         list[#list + 1] = body(q)

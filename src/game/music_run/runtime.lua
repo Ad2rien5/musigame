@@ -7,6 +7,7 @@ local Machines = require("music_run.machines")
 local Minions = require("music_run.minions")
 local Attacks = require("music_run.attacks")
 local Power = require("music_run.power")
+local Voices = require("music_run.voices")
 function M.compile(c, boss, path)
     require("music_run.timeline").attach(c, path)
     M.prepare(c)
@@ -601,7 +602,8 @@ function M.update(a, at, dx, dy)
         p.x = limit(p.x + dx * step, 72 + inset, 1208 - inset)
         p.y = limit(p.y + dy * step, 80 + inset, 640 - inset)
         if dx ~= 0 or dy ~= 0 then
-            p.fx, p.fy = dx * step / (430 * dt), dy * step / (430 * dt)
+            local k = math.max(1e-6, math.sqrt(dx * dx + dy * dy))
+            p.fx, p.fy = dx / k, dy / k
         end
         -- Which way the player runs, so habits can be told apart from chance.
         a.side = dx < -0.3 and "left" or dx > 0.3 and "right" or dx == 0 and dy == 0 and "still" or nil
@@ -638,6 +640,9 @@ function M.update(a, at, dx, dy)
         end
         for i = #a.active, 1, -1 do
             local e = a.active[i]
+            if e.voice and t >= e.time and (not e.born or e.shots[e.born]) then
+                Voices.guard(a, e, M.value(c, "flowClock", t))
+            end
             if t > e.stop then
                 if not e.held then
                     if not e.damaged then
@@ -659,7 +664,14 @@ function M.update(a, at, dx, dy)
                 table.remove(a.active, i)
             elseif not a.frozen and t >= e.time and t >= a.immune then
                 local h = M.shape(c, e, t, e.machine ~= nil)
-                if danger(e.kind, h, p.x, p.y, c.barrage and 4 or 7) then
+                local quick = e.machine and e.shots and not e.swarm and not h.waiting
+                local touched
+                if quick then
+                    touched = Shots.graze(a, e, h)
+                else
+                    touched = danger(e.kind, h, p.x, p.y, c.barrage and 4 or 7)
+                end
+                if touched then
                     a.damage = a.damage or {}
                     local source = e.support and (e.swarm and "swarm" or e.homing and "hunters" or "aimed shots") or e.machine or e.kind
                     a.damage[source] = (a.damage[source] or 0) + 1
@@ -672,14 +684,14 @@ function M.update(a, at, dx, dy)
                         a.hp, a.immune = a.hp - 1, t + (c.plan and balance.immunity or 1.5)
                     end
                 end
-                if e.item and e.item.groove and e.rise and not e.close and not e.damaged and t >= e.time + e.rise then
+                if e.item and e.item.accent and e.rise and not e.close and not e.damaged and t >= e.time + e.rise then
                     -- Standing right beside a strike is a choice, and it pays.
                     e.close = true
                     if danger(e.kind, h, p.x, p.y, 40) then
                         Score.close(a)
                     end
                 end
-                if (e.shots or e.swarm) and not h.waiting then
+                if not quick and (e.shots or e.swarm) and not h.waiting then
                     Shots.graze(a, e, h)
                 end
             end

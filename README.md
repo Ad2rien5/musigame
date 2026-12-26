@@ -14,6 +14,7 @@ Run with LÖVE 11.5 from the repository root using `love src/game`. On macOS use
 | 1 / 2 / 3 / 4 | Director / rhythm / layers / live timing and pressure |
 | T | Rehearse openings and shots in a 25-second movement tutorial |
 | WASD or arrows | Move |
+| Shift (hold) | Move slowly |
 | B / H / O | Campaign / My music / open local MP3, WAV or OGG |
 | G / F / M | Filter library / favorite / preview |
 | D / S | Cycle demos / settings |

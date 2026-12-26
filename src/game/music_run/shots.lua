@@ -63,7 +63,7 @@ function S.live(h, b)
 end
 function S.danger(h, x, y, pad)
     -- This runs for every shot of every forecast, so its arithmetic is inline.
-    local shots, d, clock, r = h.shots, h.distance, h.clock, 7 + pad
+    local shots, d, clock, r = h.shots, h.distance, h.clock, (h.core or 7) + pad
     local reach = r * r
     -- Build a cell index only for frames queried repeatedly by the planner.
     if #shots >= 12 and pad <= 40 then
@@ -117,35 +117,41 @@ function S.danger(h, x, y, pad)
     end
     return false
 end
+--- One pass over a group: awards near misses and tells whether a shot touched
+-- the ship. Every shot is looked at once per step, however many there are.
 function S.graze(a, e, h)
-    local s, grazed, own = a.score, e.grazed, e.shots
+    local s, grazed, own, list = a.score, e.grazed, e.shots, e.barrage and h.shots or e.shots
     local px, py, d, clock = a.player.x, a.player.y, h.distance, h.clock
-    local core = (e.barrage and 11 or 14) ^ 2
-    for i, b in ipairs(e.barrage and h.shots or own) do
+    local core, touched = ((h.core or 7) + (e.barrage and 4 or 7)) ^ 2, false
+    for i = 1, #list do
         local state = grazed[i]
         -- A shot that touched the player or already paid is finished.
         if state ~= true then
-            local r = math.huge
-            if not b.out or clock < b.out and clock >= (b.from or 0) then
-                local u, v = px - b.x - b.dx * d, py - b.y - b.dy * d
-                r = u * u + v * v
-            end
+            local b = list[i]
+            local u = px - b.x - b.dx * d
+            local v = u < 33 and u > -33 and py - b.y - b.dy * d or 99
+            local r = v < 33 and v > -33 and (not b.out or clock < b.out and clock >= (b.from or 0)) and u * u + v * v or math.huge
             -- Wait for the shot to leave the near zone. Direct hits never award a graze.
-            if r < core or own and own[i].gone then
-                grazed[i] = true
+            if r < core then
+                grazed[i], touched = true, true
             elseif r <= 1024 then
                 grazed[i] = "near"
-            elseif state and a.time >= a.immune then
-                grazed[i] = true
-                s.grazes = s.grazes + 1
-                if a.chart and a.chart.plan then
-                    require("music_run.score").graze(a)
-                else
-                    s.points = s.points + 25 * s.mult
+            elseif state then
+                if own and own[i].gone then
+                    grazed[i] = true
+                elseif a.time >= a.immune then
+                    grazed[i] = true
+                    s.grazes = s.grazes + 1
+                    if a.chart and a.chart.plan then
+                        require("music_run.score").graze(a)
+                    else
+                        s.points = s.points + 25 * s.mult
+                    end
+                    a.spark = a.time
                 end
-                a.spark = a.time
             end
         end
     end
+    return touched
 end
 return S

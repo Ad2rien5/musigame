@@ -131,7 +131,7 @@ function Menu.draw(s)
         label(16,"D    /    Next track",690,585,violet,420)
 
     end
-    label(14,"WASD    /    Move       ·       Graze shots for bonus points",640,621,dim,520)
+    label(14,"WASD    /    Move       ·       Hold Shift    /    Move slowly       ·       Graze shots for points",640,621,dim,520)
     label(14,s.message or "Drop MP3, WAV or OGG here. Press T to learn the controls.",88,680,dim)
 end
 

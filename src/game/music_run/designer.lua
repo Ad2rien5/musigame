@@ -5,7 +5,9 @@ local Habits = require("music_run.habits")
 -- The level designer. It drafts many versions of a level, judges them on paper,
 -- lets simulated players try the best ones and repairs their weakest scenes.
 -- The search is seeded by the song, so a recording always gets the same level.
-local D = { version = 4 }
+-- Paused: dense levels make its trials take 20 to 30 seconds, and it does not know
+-- the instruments of a scene yet. The default level starts at once instead.
+local D = { version = 5, paused = true }
 local function clamp(x, l, h)
     return math.max(l, math.min(h, x))
 end

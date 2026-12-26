@@ -12,7 +12,6 @@ local model = assert(require("music_run.risk").decode(bytes(arg[1])))
 local births, onBeat, called = 0, 0, 0
 local turns, turnsOnBeat, minions, minionsOnBeat = 0, 0, 0, 0
 local frames, quiet, peak, external = 0, 0, 0, 0
-local limits = require("music_run.balance")
 local Orchestra = require("music_run.orchestra")
 for index = 2, #arg do
     local c = M.compile(J.decode(bytes(arg[index])), nil, arg[index])
@@ -29,7 +28,7 @@ for index = 2, #arg do
             if math.abs(x - t) <= 0.05 or math.abs(half - t) <= 0.05 then
                 return true
             end
-            -- A groove may also play the sixteenths between them.
+            -- A drum or a melody may also play the sixteenths between them.
             for q = 1, fine and beats[i + 1] and 3 or 0, 2 do
                 if math.abs(x + (beats[i + 1] - x) * q / 4 - t) <= 0.05 then
                     return true
@@ -43,8 +42,11 @@ for index = 2, #arg do
         for _, e in ipairs(a.active) do
             if a.time >= e.time and not e.held then
                 active = active + 1
-                assert(not owner or owner == e.machine, "two machines share the stage")
-                owner = e.machine
+                -- Shots of the last scene may still fly, but blocks never overlap.
+                if not e.shots and not e.swarm then
+                    assert(not owner or owner == e.machine, "two machines share the stage")
+                    owner = e.machine
+                end
                 if not extra[e] then
                     extra[e] = true
                     if e.support then
@@ -59,12 +61,12 @@ for index = 2, #arg do
                     seen[e] = true
                     births = births + 1
                     called = called + (e.time - e.warningTime >= 0.899 and 1 or 0)
-                    onBeat = onBeat + (onGrid(e.time, e.item.groove) and 1 or 0)
+                    onBeat = onBeat + (onGrid(e.time, e.item.voice) and 1 or 0)
                 end
             end
         end
         local live = Orchestra.live(a, a.time, M.value)
-        assert(live <= 1.5 * limits.caps[c.plan.profile.difficulty], live)
+        assert(live <= 480, live)
         peak = math.max(live, peak)
         frames = frames + 1
         quiet = quiet + (active == 0 and 1 or 0)

@@ -9,6 +9,11 @@ local label = require("front.menu").label
 local V = {}
 local pi = math.pi
 local pink, amber, mint = { 1, 0.24, 0.48 }, { 1, 0.74, 0.26 }, { 0.3, 1, 0.84 }
+-- All shades of danger. Drums are pink, the melody magenta and the bass red.
+local shades = { big = { 1, 0.2, 0.22 } }
+for _, name in ipairs({ "petal", "drop", "bead", "scale", "shard" }) do
+    shades[name] = { 0.9, 0.3, 1 }
+end
 local sprites
 local function tint(c, alpha)
     g.setColor(c[1], c[2], c[3], alpha or 1)
@@ -37,6 +42,9 @@ local outline = {
         g.circle("fill", 3, 0, 7.6 + grow)
         g.polygon("fill", 1, -7.4 - grow, 1, 7.4 + grow, -15 - 1.6 * grow, 0)
     end,
+    dot = function(grow)
+        g.circle("fill", 0, 0, 5.4 + grow)
+    end,
     bead = function(grow)
         g.rectangle("fill", -8 - grow, -8 - grow, 16 + 2 * grow, 16 + 2 * grow, 4)
     end,
@@ -61,7 +69,7 @@ local function load()
         g.scale(3)
         g.setColor(0.13, 0, 0.09, 0.85)
         draw(2.4)
-        tint(pink)
+        tint(shades[name] or pink)
         draw(0)
         g.setColor(1, 0.97, 0.97)
         if name == "needle" then
@@ -71,7 +79,7 @@ local function load()
         elseif name == "big" then
             g.circle("fill", 0, 0, 6)
         else
-            g.circle("fill", 0, 0, 3.8)
+            g.circle("fill", 0, 0, name == "dot" and 2.6 or 3.8)
         end
         g.pop()
         sprites[name] = image
@@ -188,30 +196,20 @@ local function announce(a, e, nearest)
     if alpha <= 0 then
         return
     end
-    if e.item and e.item.groove and not e.item.big and not e.shots then
-        -- Every hit of the pattern counts itself down, so several can be read at
-        -- once. The shape fills up and strikes when it is full.
-        local w = 1 - math.min(1, (e.time - t) / 0.9)
-        tint(amber, 0.12 + 0.3 * w * w)
-        for _, r in ipairs(e.rects or {}) do
-            local far = (r[4] - r[2]) * w
-            g.rectangle("fill", r[1], e.hang and r[2] or r[4] - far, r[3] - r[1], far)
+    if e.kind == "voice" then
+        -- Every source glows before it fires. Many can be read at once.
+        local w = 1 - math.min(1, (e.time - t) / 0.55)
+        if w <= 0 then
+            return
         end
-        if e.arcs then
-            local list = {}
-            for i, b in ipairs(e.arcs) do
-                list[i] = { b[1], b[2], b[3], b[3] + (b[4] - b[3]) * math.max(0.03, w), b[5], b[6] }
+        tint(amber, 0.15 + 0.65 * w * w)
+        for _, b in ipairs(e.shots) do
+            if not b.from then
+                local far = 6 + 12 * w
+                g.setLineWidth(e.voice == "bass" and 5 or 2.5)
+                g.line(b.x, b.y, b.x + b.dx * far, b.y + b.dy * far)
             end
-            V.slab({ arcs = list }, "fill")
-        elseif e.lines then
-            V.slab({ lines = e.lines, thick = e.thick * w }, "fill")
         end
-        tint(amber, 0.15 + 0.7 * w * w)
-        g.setLineWidth(1 + 2 * w)
-        for _, r in ipairs(e.rects or {}) do
-            g.rectangle("line", r[1], r[2], r[3] - r[1], r[4] - r[2], 3)
-        end
-        V.slab(e, "line")
         return
     elseif e.band and not nearest or e.kind == "wind" then
         return
@@ -793,16 +791,15 @@ local function voice(a)
         px, py = qx, qy
     end
     local near = a.riding and t - a.riding < 0.1
-    g.setColor(0.66, 0.9, 1, (near and 0.2 or 0.08) * alpha)
-    g.circle("fill", x, y, Ribbon.near)
-    g.setColor(0.66, 0.9, 1, (near and 0.9 or 0.35) * alpha)
+    g.setColor(0.66, 0.9, 1, (near and 0.5 or 0.1) * alpha)
     g.setLineWidth(2)
     g.circle("line", x, y, Ribbon.near)
     if near then
         g.line(x, y, a.player.x, a.player.y)
     end
-    g.setColor(1, 1, 1, alpha)
-    g.circle("fill", x, y, 6 + 6 * loud)
+    -- Never white: white cores belong to shots and to the ship.
+    g.setColor(0.4, 0.75, 1, 0.8 * alpha)
+    g.circle("fill", x, y, 4 + 4 * loud)
 end
 
 -- Where cracks spread from, and how far they reach.
@@ -1032,7 +1029,7 @@ function V.banner(a)
     local mark, signing = a.chart.plan.signature, false
     for _, q in ipairs(mark and a.memory.events or {}) do
         local since = q.layers and a.time - q.warningTime or -1
-        if since >= 0 and since < 2.4 and (q.debut or q.duet) then
+        if since >= 0 and since < 2.4 and q.debut then
             -- The song signs its name when the pattern first appears and at the peak.
             local alpha = math.min(1, since * 4, (2.4 - since) * 2)
             signing = true

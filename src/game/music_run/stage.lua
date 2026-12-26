@@ -267,8 +267,13 @@ function S.ship(a, effects, hitAt)
     g.setColor(mint)
     g.setLineWidth(2)
     g.polygon("line", 16, 0, -12, -11, -7, 0, -12, 11)
-    g.setColor(0.9, 1, 1)
-    g.circle("fill", 0, 0, 4)
+    if a.focus then
+        -- Only this point can be hit. Holding Shift makes it easy to see.
+        g.setColor(0.02, 0.05, 0.1)
+        g.circle("fill", 0, 0, 8)
+    end
+    g.setColor(1, 1, 1)
+    g.circle("fill", 0, 0, a.focus and 5.5 or 4)
     if a.time < a.immune then
         g.setColor(0.9, 0.76, 1, 0.65 + 0.3 * math.sin(a.time * 24))
         g.circle("line", 0, 0, 21)

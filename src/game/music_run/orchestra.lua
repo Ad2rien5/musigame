@@ -3,6 +3,7 @@ local Route = require("music_run.route")
 local Shots = require("music_run.shots")
 local Signature = require("music_run.signature")
 local Groove = require("music_run.groove")
+local Voices = require("music_run.voices")
 -- Turns a song into scenes. One machine owns the stage at a time. It calls a
 -- rhythm with harmless light, then answers with the same rhythm for real.
 local O = {}
@@ -115,8 +116,6 @@ end
 
 -- Which part of the cast plays a new phrase. 1 is the song's own machine.
 local parts = { { 1, 2 }, { 1, 2 }, { 1, 2, 1, 3 }, { 1, 2, 3 }, { 1, 2, 3 } }
--- Seconds between strikes at full heat. A quiet passage leaves almost three.
-local spaces = { 1.4, 1.3, 1.25, 1.2, 1.1 }
 -- Enemies join one by one after the opening and return for the climax.
 local guests = {
     { "tweeter" },
@@ -128,11 +127,6 @@ local guests = {
 -- Seconds between two blows of the speaker and two flashes in the dark.
 local shelter, glow = { 2.3, 2.1, 1.9, 1.75, 1.65 }, { 2, 1.7, 1.4, 1.2, 1.05 }
 -- Seconds between two gates and how long each one is in flight.
-local bandstand = { equalizer = true, drumkit = true }
--- How many hits of its groove a machine plays per bar, calm and at full heat,
--- and the shortest time between two of them.
-local calm, full = { 1, 1, 1, 1, 2 }, { 4, 5, 7, 8, 10 }
-local tight = { 0.36, 0.3, 0.25, 0.22, 0.2 }
 local gates, flight = { 1.25, 1.05, 0.86, 0.82, 0.76 }, { 1.8, 1.6, 1.4, 1.35, 1.3 }
 local bends = { {}, {}, { "split" }, { "split", "turn" }, { "turn", "split" } }
 
@@ -175,6 +169,9 @@ local function hush(c)
         voice[i] = now
     end
     c.features.hush, c.features.voice = mask, voice
+    -- Quiet recordings play their instruments too: a layer sounds when it is
+    -- loud for itself.
+    c.loud = { vocals = math.max(0.05, loud(c.features.vocals)), other = math.max(0.05, loud(c.features.other)), bass = math.max(0.05, loud(c.features.bass)) }
 end
 
 --- Walls breathe with the bass, close in before the song opens up, then let go.
@@ -300,7 +297,7 @@ end
 --- How well a scene suits a special, or nil when it does not fit at all.
 local function suits(kind, scenes, i, climax)
     local s = scenes[i]
-    if i == 1 or i == #scenes or s == climax or s.medley or #s.bars < 4 then
+    if i == 1 or i == #scenes or s == climax or #s.bars < 4 then
         return nil
     elseif kind == "spot" then
         return s.heat < 0.72 and 1 - s.heat or nil
@@ -334,37 +331,35 @@ local function specials(plan, scenes, climax)
     end
 end
 
---- Five-star songs end their climax with a medley: every machine of the cast
--- plays a few bars in turn, and the song's own machine closes it.
-local function medley(scenes, climax, cast)
-    local n = math.min(3, math.floor(#climax.bars / 2), math.floor((climax.stop - climax.time) / 4.1))
-    if n < 2 then
-        return climax
-    end
-    local list, from, last = {}, 1, nil
-    for k = 1, n do
-        local to = math.floor(#climax.bars * k / n + 0.5)
-        local s = { bars = {}, phase = climax.phase, heat = climax.heat, slot = climax.slot, mirror = climax.mirror }
-        for i = from, to do
-            s.bars[#s.bars + 1] = climax.bars[i]
+--- Before the song opens up everything hangs in the air for one beat and does no
+-- harm. On the first beat of the hot scene it all takes off together.
+local function hang(c, plan, scenes)
+    plan.hangs = {}
+    local still, clock, burst = c.features.hush, c.features.flowClock, {}
+    for i = 2, #scenes do
+        local s, before = scenes[i], scenes[i - 1]
+        if s.style and before.style and s.style.name == "chorus" and before.style.name ~= "chorus" then
+            local beats = before.bars[#before.bars].beats
+            local from = math.max(beats[#beats], s.time - 0.8)
+            if s.time - from > 0.2 then
+                plan.hangs[#plan.hangs + 1] = { from = from, to = s.time }
+                for k = 1 + math.ceil(from * c.fps), math.floor(s.time * c.fps) do
+                    still[k] = 1
+                end
+                for k = 1 + math.floor(s.time * c.fps), math.floor((s.time + 0.6) * c.fps) do
+                    burst[k] = 1.6
+                end
+            end
         end
-        local ending = s.bars[#s.bars]
-        s.time, s.stop = s.bars[1].time, k == n and climax.stop or ending.stop
-        s.rest = k == n and climax.rest or ending.time
-        s.clear = k == n and climax.clear or ending.time + 0.6 * (ending.stop - ending.time)
-        s.medley, s.cast, s.guestless = k, cast[n - k + 1], k < n
-        s.before = k > 1 and climax.bars[from - 1] or nil
-        list[k], from, last = s, to + 1, s
     end
-    local at = climax.index
-    table.remove(scenes, at)
-    for k, s in ipairs(list) do
-        table.insert(scenes, at + k - 1, s)
+    -- The world stops for good here. It never has to catch up.
+    local last, now = clock[1], clock[1]
+    for k = 2, #clock do
+        local gain = clock[k] - last
+        last = clock[k]
+        now = now + (still[k] > 0 and 0 or gain * (burst[k] or 1))
+        clock[k] = now
     end
-    for i, s in ipairs(scenes) do
-        s.index = i
-    end
-    return last
 end
 
 --- The way out is composed first, then attacks are placed around it.
@@ -381,32 +376,6 @@ function O.compose(c, plan, v, design)
     local scenes, events, seen = stage(plan, list), {}, {}
     local cast, new, previous = Machines.cast(plan.profile), 0, nil
     plan.cast = cast
-    local usual = { kick = 1e-6, hat = 1e-6 }
-    for _, t in ipairs(plan.beats) do
-        usual.kick, usual.hat = usual.kick + v(c, "kick", t), usual.hat + v(c, "hat", t)
-    end
-    -- The drum that stands out most in a bar owns that bar.
-    local function drum(bar, last, again)
-        if again >= (last == "hat" and 1 or 3) then
-            return last == "groove" and "hat" or "groove"
-        end
-        local kick, hat = 0, 0
-        for _, t in ipairs(bar.beats) do
-            kick, hat = kick + v(c, "kick", t), hat + v(c, "hat", t)
-        end
-        return 1.3 * kick / usual.kick >= hat / usual.hat and "groove" or "hat"
-    end
-    -- Shots may only split or bend on a beat or halfway between two.
-    local function bend(t, scene)
-        for i, x in ipairs(plan.beats) do
-            local half = plan.beats[i + 1] and (x + plan.beats[i + 1]) / 2 or x
-            for _, at in ipairs({ x, half }) do
-                if at >= t + 0.5 then
-                    return at < math.min(t + 1.1, scene.clear) and at or nil
-                end
-            end
-        end
-    end
     local climax
     for _, scene in ipairs(scenes) do
         local sum, n = 0, 0
@@ -432,9 +401,6 @@ function O.compose(c, plan, v, design)
         scene.mirror = s.gene and s.gene.mirror or nil
     end
     plan.slots = slots
-    if star == 5 and climax.index > 1 then
-        climax = medley(scenes, climax, cast)
-    end
     plan.climax = climax
     plan.signature = Signature.read(c, plan.profile, list, peak, v)
     if not design then
@@ -451,8 +417,6 @@ function O.compose(c, plan, v, design)
         end
         if scene == climax and number > 1 then
             role = { machine = cast[1], visits = 0 }
-        elseif scene.medley then
-            role = { machine = scene.cast, visits = 0 }
         elseif not role or role == previous then
             new = new + 1
             role = { machine = cast[parts[star][1 + (new - 1) % #parts[star]]], visits = 0 }
@@ -464,7 +428,7 @@ function O.compose(c, plan, v, design)
         end
         role.visits = role.visits + 1
         scene.machine, scene.visit, previous = role.machine, role.visits, role
-        if not scene.special and not scene.guestless and number > 1 and number < #scenes and scene.heat > 0.3 then
+        if not scene.special and number > 1 and number < #scenes and scene.heat > 0.3 then
             joined = joined + 1
             scene.guest = scene == climax and guests[star][#guests[star]] or guests[star][1 + (joined - 1) % #guests[star]]
             scene.minions = scene.guest == "tweeter" and star > 3 and 2 or (scene.guest == "tweeter" or scene.guest == "homing") and 1 or 0
@@ -481,22 +445,31 @@ function O.compose(c, plan, v, design)
     end
     plan.scenes = scenes
     for _, scene in ipairs(scenes) do
-        -- These machines play the drums of the song instead of single big blows.
-        scene.groove = bandstand[scene.machine] and Groove.read(c, scene.bars, v) or nil
+        if not scene.special then
+            local sung = 0
+            for _, bar in ipairs(scene.bars) do
+                sung = sung + v(c, "voice", (bar.time + bar.stop) / 2) / #scene.bars
+            end
+            local after = scenes[scene.index + 1]
+            scene.groove, scene.star = Groove.read(c, scene.bars, v), star
+            scene.style = Voices.style(scenes, scene.index, climax, sung)
+            -- Shots outlive their scene. Only a special scene wants an empty room.
+            local clean = not after or after.special
+            scene.open = clean and scene.clear - 0.3 or scene.stop - 0.05
+            scene.leave = clean and scene.clear or after.stop
+        end
     end
+    hang(c, plan, scenes)
     plan.route = Route.compose(c, scenes, star, v)
-    plan.second = Route.second(scenes, plan.route)
-    for _, scene in ipairs(scenes) do
+    for number, scene in ipairs(scenes) do
         local p = scene.phase
-        local step, last, strongest, again, hit = 0, scene.time - 9, nil, 0, nil
+        local step, last = 0, scene.time - 9
         local function support(at, cue)
             cue.machine, cue.scene, cue.phase, cue.star = scene.machine, scene, p, star
             cue.time, cue.launchTime, cue.impactTime, cue.warningTime = at, at, at, at - 0.9
             cue.support, cue.pattern = true, scene.guest
             events[#events + 1] = cue
         end
-        -- Short scenes sign early, so every one of them carries the song's pattern.
-        local sign = #scene.bars < 4 and 0 or #scene.bars < 6 and 1 or 2
         for b = 1, scene.special == "rush" and #scene.bars - 1 or 0 do
             -- Gates arrive with the drums and leave a few steps earlier.
             local bar = scene.bars[b]
@@ -555,12 +528,35 @@ function O.compose(c, plan, v, design)
                 end
             end
         end
-        for b = scene.before and 1 or 2, scene.special and 0 or #scene.bars - (scene.guestless and 0 or 1) do
-            local bar, call = scene.bars[b], scene.bars[b - 1] or scene.before
-            if scene.guest and ((b - 2) % 4 == 3 or #scene.bars < 7 and #scene.bars > 3 and b == #scene.bars - 1) then
-                -- The machine rests for one bar and the enemies answer alone.
+        for b = scene.special and #scene.bars + 1 or number == 1 and 2 or 1, #scene.bars do
+            local bar = scene.bars[b]
+            local after, chorus = scenes[number + 1], scene.style.name == "chorus"
+            local function emit(cue)
+                step = step + 1
+                cue.machine, cue.scene, cue.phase, cue.star, cue.step = scene.machine, scene, p, star, step
+                cue.force, cue.seed, cue.mode = scene.heat, p.id or scene.index, c.mode
+                cue.launchTime, cue.impactTime = cue.time, cue.time
+                cue.warningTime = cue.time - (cue.lead or 0.9)
+                cue.pattern, cue.sprite = scene.machine, Signature.sprite[plan.signature.family]
+                events[#events + 1] = cue
+            end
+            local answer = scene.guest and ((b - 2) % 4 == 3 or #scene.bars < 7 and #scene.bars > 3 and b == #scene.bars - 1)
+            -- The song signs the first bar of every chorus and returns to it later.
+            local sign = chorus and (b - 1) % 8 == 0 and #bar.beats > 1
+            if sign then
+                local layers = { bar.beats[1], star > 1 and bar.beats[3] or nil }
+                signed = signed + 1
+                emit({ time = bar.beats[1], layers = layers, power = 1, lead = 1.2, debut = signed == 1, duet = scene == climax and star > 1, twist = scene.twist })
+            end
+            local fill = scene.groove.fills[b] and b > 2 and not scene.groove.fills[b - 1] and bar.time < scene.open
+            if fill and not sign and not answer and scene.heat > 0.4 and v(c, "hush", bar.time + 0.1) < 0.1 then
+                emit({ time = bar.time, accent = true, big = true, drum = "snare", power = 1, wait = 1, lead = 1.1 })
+            end
+            Voices.bar(c, scene, b, v, emit, sign or answer)
+            if answer and not (after and after.special and b == #scene.bars) then
+                -- The drums rest for one bar and the enemies answer.
                 if scene.guest == "swarm" then
-                    local burst = scene.bars[math.min(b + 2, #scene.bars)].time
+                    local burst = (scene.bars[b + 2] or bar).time
                     if burst - bar.time > 1.8 then
                         support(bar.time, { minion = 1, burst = burst })
                         -- One hunter joins the swarm. Lead it into the crowd.
@@ -573,120 +569,6 @@ function O.compose(c, plan, v, design)
                     support(bar.beats[1], { minion = 1 })
                     if two and two - bar.beats[1] > 0.6 then
                         support(two, { minion = math.max(1, scene.minions), enemy = scene.guest == "homing" and "tweeter" or nil })
-                    end
-                end
-            elseif scene.groove and not (scene.heat > 0.6 and (b - 2) % 8 == sign) then
-                local g, u = scene.groove, clamp((scene.heat - 0.25) / 0.5, 0, 1) ^ 1.3
-                local count = math.floor(calm[star] + (full[star] - calm[star]) * u + 0.5)
-                local fill = g.fills[b] and b > 2 and not g.fills[b - 1]
-                for nth, h in ipairs(Groove.pick(g, bar, count, tight[star])) do
-                    local t = Groove.time(c, g, bar, h, v)
-                    if t and t - last >= 0.8 * tight[star] and t < scene.clear - 0.3 and v(c, "hush", t + 0.1) < 0.1 then
-                        step = step + 1
-                        events[#events + 1] = {
-                            machine = scene.machine,
-                            scene = scene,
-                            phase = p,
-                            star = star,
-                            force = scene.heat,
-                            step = step,
-                            wait = t - last,
-                            time = t,
-                            launchTime = t,
-                            impactTime = t,
-                            warningTime = t - math.max(0.9, math.min(1.3, 0.6 * (bar.stop - bar.time))),
-                            pattern = scene.machine,
-                            power = h.power,
-                            drum = h.voice,
-                            groove = true,
-                            nth = nth,
-                            seed = p.id or scene.index,
-                            -- Only a drum fill may still fill the whole room.
-                            big = fill and nth == 1 or nil,
-                        }
-                        last = t
-                    end
-                end
-            elseif (b - 2) % 4 == sign or scene == climax and (b - 2) % 4 == 0 then
-                -- The song signs its name. Plain at first, layered later and bent
-                -- together with its second pattern when the song peaks.
-                local layers, most = {}, math.min(2 + math.ceil(star / 2), math.floor(2 + 3.4 * bar.heat))
-                for _, t in ipairs(plan.steps or plan.beats) do
-                    local free = #layers == 0 and t - last >= 0.9 * spaces[star]
-                        or #layers > 0 and t - layers[#layers] >= 0.36
-                    if t >= bar.time - 0.01 and t < math.min(bar.stop - 0.05, scene.clear - 0.35) and free and #layers < most and v(c, "hush", t + 0.1) < 0.1 then
-                        layers[#layers + 1] = t
-                    end
-                end
-                if #layers > 0 then
-                    step = step + 1
-                    signed = signed + 1
-                    local at = layers[1]
-                    events[#events + 1] = {
-                        machine = scene.machine,
-                        scene = scene,
-                        phase = p,
-                        star = star,
-                        force = bar.heat,
-                        step = step,
-                        time = at,
-                        launchTime = at,
-                        impactTime = at,
-                        warningTime = at - math.max(0.9, math.min(1.6, bar.time - call.time)),
-                        pattern = scene.machine,
-                        power = 1,
-                        layers = layers,
-                        debut = signed == 1,
-                        duet = scene == climax and star > 1,
-                        twist = scene.twist,
-                    }
-                    last = layers[#layers]
-                end
-            else
-                local h = bar.heat
-                local space = (2.9 + (spaces[star] - 2.9) * math.min(1, 1.15 * h)) * ((scene.machine == "equalizer" or scene.machine == "strings") and 0.8 or 0.95) * (scene.medley and 0.75 or 1)
-                local count = h < 0.3 and 1 or h < 0.55 and 2 or h < 0.8 and 3 or 4
-                local name
-                if scene.machine == "drumkit" then
-                    name = drum(bar, strongest, again)
-                    again = name == strongest and again + 1 or 1
-                    strongest = name
-                end
-                for _, o in ipairs(rhythm(c, bar, star, count, v, space)) do
-                    if o.time - last >= 0.9 * space and o.time < scene.clear - 0.35 and v(c, "hush", o.time + 0.1) < 0.1 then
-                        step = step + 1
-                        local lead = call.beats[math.floor(o.index)] or call.beats[#call.beats]
-                        if o.index % 1 > 0 then
-                            lead = lead + o.time - bar.beats[math.floor(o.index)]
-                        end
-                        local turn = scene.twist and bend(o.time, scene)
-                        -- Kick on the strong beats, snare on the backbeat, like the song.
-                        local voice = name
-                        if name == "groove" then
-                            local even = math.floor(o.index) % 2 == 0
-                            local crack = v(c, "snare", o.time) > 0.7 * v(c, "kick", o.time)
-                            voice = (even or crack and hit == "kick") and "snare" or "kick"
-                            hit = voice
-                        end
-                        events[#events + 1] = {
-                            machine = scene.machine,
-                            scene = scene,
-                            phase = p,
-                            star = star,
-                            force = h,
-                            step = step,
-                            wait = o.time - last,
-                            time = o.time,
-                            launchTime = o.time,
-                            impactTime = o.time,
-                            warningTime = math.min(lead, o.time - 0.9),
-                            pattern = scene.machine,
-                            power = o.power,
-                            drum = voice,
-                            twist = turn and scene.twist or nil,
-                            turn = turn or nil,
-                        }
-                        last = o.time
                     end
                 end
             end

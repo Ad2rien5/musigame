@@ -70,7 +70,7 @@ function I.shape(c, e, t, v, forecast)
     local age = math.max(0, t - e.time)
     local flight = e.impactTime - e.time
     local after = math.max(0, t - e.impactTime)
-    local h = { distance = 0, shots = {} }
+    local h = { distance = 0, shots = {}, core = e.core }
     local mode = e.motion
     local clock = age
     h.clock = v(c, "flowClock", t)

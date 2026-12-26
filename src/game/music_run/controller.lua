@@ -57,7 +57,7 @@ local function adopt(s, any)
     end
 end
 local function design(s, c, bytes)
-    if not bytes or s.director == false or not c.plan.slots or #c.plan.slots < 3 then
+    if require("music_run.designer").paused or not bytes or s.director == false or not c.plan.slots or #c.plan.slots < 3 then
         return false
     end
     local Habits = require("music_run.habits")
@@ -397,6 +397,12 @@ function Run.update(s, dt)
         local down = love.keyboard.isDown
         local x = (down("d", "right") and 1 or 0) - (down("a", "left") and 1 or 0)
         local y = (down("s", "down") and 1 or 0) - (down("w", "up") and 1 or 0)
+        -- Holding Shift moves at half speed, for the narrow gaps.
+        a.focus = down("lshift", "rshift")
+        if a.focus then
+            local k = 0.5 / math.max(1, math.sqrt(x * x + y * y))
+            x, y = x * k, y * k
+        end
         if r.guide then
             local hp = a.hp
             local before = a.time

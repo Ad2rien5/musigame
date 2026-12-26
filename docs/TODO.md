@@ -93,15 +93,23 @@ Playtest of `7147cdf`: cover and spotlight are clear, breaking the machine and t
 
 - [x] Trial with the Equalizer and the Drum Kit: many small strikes play the repeating drum pattern of the scene and only fills bring the big one.
 - [x] Leave two ways open. The second is narrower and closer to the machine, is never marked, and near strikes pay points and Flow.
-- [ ] Playtest: can you predict the next hit with closed eyes? Did you choose your own way? Did the chorus change the game? What looked ugly?
-- [ ] Only if the trial feels right, move the Turntable, Strings, Lasers and Drop to the same rule.
-- [ ] Give verse, build, chorus and bridge their own play style, with at least three times more strikes in the chorus.
-- [ ] Let an instrument join the attack when it enters the song.
-- [ ] Give every song a soft or hard motion character and one big moment of its own. Remove the medley and signature texts.
-- [ ] Add moving risk zones, a reward for moving with the groove and machine phases. Make the machine harder to break.
-- [ ] Teach the designer the new fields.
+- [x] Playtest: the chorus changed the game, but not enough, and the game still chose the way.
 
-## 12. Release
+## 12. The machine plays the song with bullets
+
+Measured cause: shots were erased around a hidden way, so the player only followed the hole. In hot scenes fewer than 10 shots were flying about half of the time.
+
+- [x] Give kick, snare, hi-hat, melody and bass their own shots on every machine, and never cut a pattern again.
+- [x] Verse, build, chorus and bridge play different instruments. Everything hangs in the air for one beat before a chorus.
+- [x] Smaller contact point and half speed while Shift is held.
+- [x] Prove with a space-time search that at least 30% of the room stays reachable at every moment (`fair.lua`).
+- [ ] Playtest: did you find your own way? Did the chorus explode? Which instrument fired what? Was it fair? Did you want another run?
+- [ ] Show the three modes (easy, normal, hell) in the menu and keep records per mode.
+- [ ] Grazed shots turn around and hit the machine on the next beat. The machine changes at one and two thirds of the damage.
+- [ ] Soft or hard motion character and one big moment per song.
+- [ ] Teach the designer which instrument plays which section. Its trials now take 20 to 30 seconds, so it is paused and the default level starts at once.
+
+## 13. Release
 
 - [ ] Rewrite the tutorial, which still shows old attacks.
 - [ ] Ship designed campaign levels and build the missing stem maps.

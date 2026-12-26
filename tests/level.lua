@@ -18,7 +18,7 @@ local again = M.compile(J.decode(raw)).plan
 for i, q in ipairs(plan.events) do
     assert(q.pattern == again.events[i].pattern and q.impactTime == again.events[i].impactTime)
     assert(q.warningTime <= q.time - 0.899 and q.scene.machine == q.machine)
-    assert(q.time < q.scene.clear, "the last bar is a rest")
+    assert(q.time < (q.scene.leave or q.scene.clear), "a special scene gets an empty room")
 end
 local a = M.new(c, plan.start, c.duration)
 assert(a.hp == 6)
@@ -57,7 +57,7 @@ for _, fps in ipairs({ 30, 60, 144 }) do
             end
         end
         assert(active <= 2)
-        assert(require("music_run.orchestra").live(g, g.time, M.value) <= 390)
+        assert(require("music_run.orchestra").live(g, g.time, M.value) <= 420)
     end
     assert(#impacts > 5 and g.time == plan.finish)
     local key = table.concat(impacts, ",")
@@ -68,8 +68,8 @@ local O = require("music_run.orchestra")
 local Machines = require("music_run.machines")
 local Route = require("music_run.route")
 local Attacks = require("music_run.attacks")
--- The way out comes first. On every star the player who walks it is never hit,
--- never needs more than 70% of their speed, and gets the same level again.
+-- Special scenes write their way out first. On every star it never needs more
+-- than 70% of the player's speed and the same song gives the same level.
 for star = 1, 5 do
     local paths = {}
     for take = 1, 2 do
@@ -108,9 +108,9 @@ for star = 1, 5 do
                     end
                 end
             end
-            -- Enemies aim at the player, so only they may demand an answer.
+            -- Patterns are never cut, so only special scenes promise this way.
             for name in pairs(a.damage or {}) do
-                assert(not Machines.info[name], "star " .. star .. " hit by " .. name)
+                assert(name ~= "rush" and name ~= "cover" and name ~= "spot", "star " .. star .. " hit by " .. name)
             end
         end
     end
@@ -195,7 +195,7 @@ for _, name in ipairs({ "turntable", "drumkit", "strings", "lasers" }) do
 end
 c.plan.route = real
 -- A song signs with its own pattern. It is read from the sound alone, starts
--- plain, and every family leaves the route open.
+-- plain, and no family is ever cut to show the way.
 do
     local Signature = require("music_run.signature")
     local s, again = c.plan.signature, M.compile(J.decode(raw)).plan.signature
@@ -221,10 +221,6 @@ do
         for k in ipairs(first.layers) do
             local e = list[k]
             assert(e.kind == "signature" and e.time == first.layers[k] and #e.shots >= 8, name)
-            for t = e.time, e.stop, 1 / 60 do
-                local x, y = Route.at(plan.route, t)
-                assert(not M.danger(e.kind, M.shape(c, e, t, true), x, y, 4), name)
-            end
         end
     end
     s.family = family

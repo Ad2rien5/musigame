@@ -649,10 +649,18 @@ function O.compose(c, plan, v, design)
             end
         end
     end
-    -- The machine can only fall apart on the last beat of its climax.
-    plan.finale, plan.toughness = climax.clear - 0.05, math.max(1, math.ceil(0.7 * (climax.index - 1)))
+    -- The machine can only fall apart on the last beat of the last hot scene, so
+    -- an early climax never empties the rest of the song.
+    local last = climax
+    for i = climax.index + 1, #scenes do
+        if scenes[i].heat >= 0.85 * climax.heat and not scenes[i].special then
+            last = scenes[i]
+        end
+    end
+    plan.last = last
+    plan.finale, plan.toughness = last.clear - 0.05, math.max(1, math.ceil(0.7 * (last.index - 1)))
     for _, t in ipairs(plan.beats) do
-        if t > climax.time and t <= climax.clear then
+        if t > last.time and t <= last.clear then
             plan.finale = t
         end
     end

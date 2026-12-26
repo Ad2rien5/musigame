@@ -840,7 +840,7 @@ local function wreck(a)
     end
     local t = a.broken and a.time - a.broken or 9
     if t < 2.2 then
-        local h, u = heart(a.chart.plan.climax), t / 2.2
+        local h, u = heart(a.chart.plan.last), t / 2.2
         g.setColor(1, 1, 1, 0.5 * math.max(0, 1 - t / 0.25))
         g.rectangle("fill", 64, 72, 1152, 576)
         for k = 0, 2 do
@@ -988,7 +988,7 @@ function V.banner(a)
     local info, age = Machines.info[scene.machine], a.time - scene.time
     label(16, info.name, 64, 666, amber, 300, "left")
     local hint = info.hint
-    if scene == a.chart.plan.climax and not a.broken then
+    if scene == a.chart.plan.last and not a.broken then
         local n, need = Power.cracks(a)
         hint = n >= need and "Cracked through! It breaks on the last beat" or hint
     end

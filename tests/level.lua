@@ -360,7 +360,7 @@ do
     end
     c.plan.scenes = real
     local finale, tough = c.plan.finale, c.plan.toughness
-    assert(finale > c.plan.climax.time and finale <= c.plan.climax.stop and tough >= 1 and tough <= c.plan.climax.index)
+    assert(finale > c.plan.last.time and finale <= c.plan.last.stop and tough >= 1 and tough <= c.plan.last.index)
     for _, clean in ipairs({ true, false }) do
         local g = M.new(c, plan.start, c.duration)
         g.memory.events = {}
@@ -371,7 +371,7 @@ do
             M.update(g, t, 0, 0)
         end
         assert((g.broken ~= nil) == clean and g.hp == 6)
-        assert(Power.cracks(M.new(c, c.plan.climax.time, c.duration, false, g.memory)) == Power.cracks(g))
+        assert(Power.cracks(M.new(c, c.plan.last.time, c.duration, false, g.memory)) == Power.cracks(g))
     end
 end
 -- A rescue takes nearby shots out of the world, including their later parts.

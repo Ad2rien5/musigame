@@ -407,8 +407,8 @@ local function schedule(a, item)
     end
     local level = Director.level(a.memory, t)
     if item.machine then
-        if a.broken and item.step and item.step % 2 == 0 and not item.support then
-            -- A broken machine only manages every other strike.
+        if a.broken and item.step and item.step % 2 == 0 and not item.support and item.scene.index <= a.chart.plan.last.index + 1 then
+            -- The song breathes out for one scene after the machine fell apart.
             return
         end
         if item.support then

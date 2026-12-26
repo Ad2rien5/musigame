@@ -60,7 +60,30 @@ local function selection(_, r)
     label(16, "Starting shortly with available analysis        Esc   Menu", 0, 420, dim, 1280)
 end
 
+-- The orchestra strip shows the rhythm to anyone playing without sound.
+local function orchestra(a)
+    local t = a.time
+    for i, voice in ipairs(require("music_run.orchestra").stems) do
+        local lit = voice == "vocals" and sim.value(a.chart, "vocals", t) or 0
+        for _, e in ipairs(a.active) do
+            if e.stem == voice and t >= e.time then
+                lit = math.max(lit, 1 - (t - e.time) / 0.22)
+            end
+        end
+        local c = BarrageView.colors[voice]
+        local x = 640 + (i - 3.5) * 82
+        g.setColor(c[1], c[2], c[3], 0.12 + 0.6 * lit)
+        g.rectangle("fill", x - 38, 670 - 3 * lit, 76, 24 + 3 * lit, 6)
+        g.setColor(c[1], c[2], c[3], 0.5 + 0.5 * lit)
+        g.rectangle("line", x - 38, 670 - 3 * lit, 76, 24 + 3 * lit, 6)
+        label(14, voice == "vocals" and "VOICE" or voice:upper(), x - 38, 674, lit > 0.4 and { 1, 1, 1 } or c, 76)
+    end
+end
+
 local function hazard(a, e)
+    if e.stem then
+        return BarrageView.voice(a, e)
+    end
     local pre = a.time < e.time
     local h = sim.shape(a.chart, e, e.held or math.max(e.time, a.time))
     local c = e.held and dim or pre and gold or pink
@@ -309,12 +332,22 @@ return function(s)
         g.circle("fill", 390 + progress(at), 49, 4)
     end
     label(24, menu.clock(a.finish - t), 997, 23, mint, 217, "right")
+    local composed = a.chart.plan and a.chart.plan.events
     local e = a.active[#a.active]
+    if composed then
+        orchestra(a)
+        e = nil
+        for _, other in ipairs(a.active) do
+            if not other.stem and other.stop > t then
+                e = other
+            end
+        end
+    end
     label(
         16,
         a.silent and "REST"
             or e and (e.kind:upper() .. "    /    " .. tips[e.kind])
-            or "Move with WASD or arrows",
+            or composed and "" or "Move with WASD or arrows",
         64,
         671,
         gold
@@ -429,7 +462,9 @@ return function(s)
             label(14, line, x + 14, y + 11 + (i - 1) * 26, i == 4 and gold or mint)
         end
     end
-    if nextImpact then
+    if composed then
+        g.setLineWidth(1)
+    elseif nextImpact then
         local span = math.min(1, (nextImpact - t) / (balance.warning + 0.9)) * 84
         g.setColor(gold)
         g.circle("fill", 640 - span, 680, 4)

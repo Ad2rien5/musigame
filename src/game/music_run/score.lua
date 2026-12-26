@@ -58,7 +58,7 @@ function S.copy(s)
 end
 function S.key(track, r)
     return table.concat({
-        "run17",
+        "run18",
         track.audioId,
         r.chart.version or (r.chart.basic and "basic" or "stems"),
         r.full and "full" or r.chart.plan and r.chart.plan.bossStage and "boss" or "level",

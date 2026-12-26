@@ -324,7 +324,7 @@ function Run.update(s, dt)
             FX.play(s, r.mode)
             if r.mode == "won" then
                 local rank, stars = Score.rank(a)
-                local id = "clear17:" .. s.track.audioId
+                local id = "clear18:" .. s.track.audioId
                 local old = s.ranks[id]
                 if type(old) ~= "table" or stars > old.stars or (stars == old.stars and rank == "S") then
                     s.ranks[id] = { rank = rank, stars = stars }

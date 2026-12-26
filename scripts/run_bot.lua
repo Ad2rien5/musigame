@@ -39,7 +39,7 @@ return function(chart, bot, options)
                                 >= (e.warningTime or e.time - 0.95) + delay + (bot == "human" and 0.18 or 0)
                         )
                     then
-                        frame[#frame + 1] = { kind = e.kind, h = M.shape(chart, e, t) }
+                        frame[#frame + 1] = { kind = e.kind, h = M.shape(chart, e, t, true) }
                     end
                 end
                 frames[j] = frame

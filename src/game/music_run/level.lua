@@ -1,7 +1,7 @@
 local balance = require("music_run.balance")
 -- Profiles contain only observations. Plans are reproducible, player-independent
 -- arrangements; aim and safety are resolved later, at warning time.
-local L = { version = 17 }
+local L = { version = 18 }
 local clamp = function(x, l, h)
     return math.max(l, math.min(h, x))
 end
@@ -165,14 +165,7 @@ local function phases(z, first, last, boss)
     end
     return list
 end
-local pools = {
-    Conductor = { "spiral", "flow", "helix", "butterfly", "ring" },
-    Hunter = { "needle", "side", "mine", "rings", "crystal" },
-    Architect = { "gate", "tiles", "beam", "helix", "rings" },
-    Phantom = { "flow", "mine", "butterfly", "gate", "spiral" },
-    Storm = { "crystal", "nova", "side", "spiral", "rings" },
-}
-local function timeline(c, plan, v)
+local function grid(c, plan)
     local beats = c.beats or {}
     local reliable = #beats >= 4 and (c.regularity or c.confidence or 0) > 0.18
     plan.grid = reliable
@@ -195,168 +188,6 @@ local function timeline(c, plan, v)
         end
     end
     plan.beats = beats
-    local cues, idx, step, last = {}, 1, 0, -10
-    local down, restUntil, lastRest = 1, -1, plan.start
-    local bars = c.downbeats or {}
-    for i, t in ipairs(beats) do
-        if t >= plan.start and t < plan.finish - 0.18 then
-            while plan.parts[idx + 1] and t >= plan.parts[idx + 1].time do
-                idx = idx + 1
-                step = 0
-            end
-            local p = plan.parts[idx]
-            while bars[down] and bars[down] < t - 0.055 do
-                down = down + 1
-            end
-            local bar = bars[down] and math.abs(bars[down] - t) < 0.055
-            local previous = plan.parts[idx - 1]
-            if step == 0 and previous and previous.peak and not p.peak and t - lastRest >= 10 then
-                restUntil = t + balance.recovery
-                lastRest = t
-                p.restUntil = restUntil
-            end
-            local function peak(k)
-                return math.max(v(c, k, t - 0.04), v(c, k, t), v(c, k, t + 0.04))
-            end
-            local kick, snare, hat = peak("kick"), peak("snare"), peak("hat")
-            local source = snare > kick and snare >= hat and "snare" or hat > kick and "hat" or "kick"
-            local stride = p.speed < 0.8 and 4 or p.speed < 1.15 and 2 or 1
-            local gap = p.speed < 0.8 and 1.8 or p.speed < 1.15 and 1.1 or 0.59
-            if
-                t - plan.start >= 2.1
-                and t >= restUntil
-                and (bar or step % stride == 0)
-                and t - last >= gap
-                and peak("energy") > 0.025
-            then
-                cues[#cues + 1] = {
-                    phase = p,
-                    step = step,
-                    beat = i,
-                    downbeat = bar,
-                    impactTime = t,
-                    musicSource = source,
-                    accent = source,
-                    phrase = p.id,
-                    visit = p.visit,
-                    voice = peak("vocals"),
-                    bass = peak("bass"),
-                    power = math.max(kick, snare, hat),
-                }
-                last = t
-            end
-            step = step + 1
-        end
-    end
-    return cues
-end
-local area = { gate = true, tiles = true, flow = true, ring = true, beam = true }
--- Simulate occupancy and repetition for three candidate scores before play.
-local function arrange(plan, cues, seed)
-    local events, uses, active = {}, {}, {}
-    local score, prev, last = 0, nil, -10
-    local pool = pools[plan.profile.boss]
-    local motifs = {}
-    for i, q in ipairs(cues) do
-        local p = q.phase
-        local t = q.impactTime
-        local key = p.id * 1000 + q.step
-        local accent = q.musicSource == "hat" and "crystal"
-            or q.musicSource == "snare" and "needle"
-            or q.bass > 0.55 and "rings"
-            or "spiral"
-        local pick = motifs[key]
-            or (p.name == "Drop" and q.step < 2 and "mine")
-            or (p.name == "Break" and "flow")
-            or (q.step % 4 == 0 and pool[1 + (p.id + seed + math.floor(q.step / 4)) % #pool])
-            or (q.voice > 0.65 and "butterfly")
-            or accent
-        if not p.boss and i % 3 == seed then
-            pick = ({ "tiles", "gate", "flow", "ring", "beam" })[1 + (i + seed) % 5]
-        end
-        local function crowded(kind)
-            local count = 0
-            for j = math.max(1, #events - 11), #events do
-                if events[j].pattern == kind then
-                    count = count + 1
-                end
-            end
-            return kind == prev or count >= 3
-        end
-        if crowded(pick) then
-            local alternatives = {
-                "mine",
-                "side",
-                "helix",
-                "rings",
-                "beam",
-                "spiral",
-                "needle",
-                "butterfly",
-                "crystal",
-                "ring",
-                "nova",
-                "gate",
-            }
-            for offset = 0, 11 do
-                pick = alternatives[1 + (i + seed * 3 + offset) % 12]
-                if not crowded(pick) then
-                    break
-                end
-            end
-        end
-        if q.visit == 1 then
-            motifs[key] = pick
-        elseif motifs[key] and motifs[key] ~= prev then
-            pick = motifs[key]
-        end
-        local launch = t
-            - (
-                (pick == "gate" or pick == "ring") and 0.9
-                or area[pick] and 0
-                or pick == "mine" and 0.75
-                or 0.9
-            )
-        if launch > last + 0.27 then
-            local e = {}
-            for k, x in pairs(q) do
-                e[k] = x
-            end
-            e.pattern = pick
-            e.time = launch
-            e.launchTime = launch
-            e.warningTime = launch - balance.warning
-            e.endTime = launch + (area[pick] and 2 or 3.2)
-            e.motion = pick == "needle" and "Hunter"
-                or pick == "mine" and "Freeze"
-                or pick == "helix" and "Split"
-                or pick == "side" and "Boomerang"
-                or pick == "butterfly" and "Curve"
-                or pick == "rings" and "Drift"
-                or "Pulse"
-            e.repetition = (uses[pick] or 0) / i
-            local overlap = 0
-            for k = #active, 1, -1 do
-                if active[k].endTime <= launch then
-                    table.remove(active, k)
-                else
-                    overlap = overlap + 1
-                end
-            end
-            score = score
-                + (pick == accent and 0.5 or 0)
-                + (not uses[pick] and 2 or 0)
-                - (pick == prev and 2 or 0)
-                - e.repetition
-                - (overlap > 1 and 0.45 or 0)
-            uses[pick] = (uses[pick] or 0) + 1
-            active[#active + 1] = e
-            events[#events + 1] = e
-            prev = pick
-            last = launch
-        end
-    end
-    return events, score
 end
 function L.install(c, v, boss)
     local z = profile(c)
@@ -368,13 +199,8 @@ function L.install(c, v, boss)
         parts = phases(z, start, finish, boss),
         bossStage = boss,
     }
-    local cues = timeline(c, plan, v)
-    for seed = 0, 2 do
-        local events, score = arrange(plan, cues, seed)
-        if not plan.score or score > plan.score then
-            plan.events, plan.score = events, score
-        end
-    end
+    grid(c, plan)
+    plan.events = require("music_run.orchestra").compose(c, plan, v)
     c.plan = plan
     c.barrage = true
     c.selectedStart = start

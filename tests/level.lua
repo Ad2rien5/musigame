@@ -13,11 +13,12 @@ f:close()
 local c = M.compile(J.decode(raw))
 local plan = c.plan
 assert(plan.finish <= c.duration and plan.start >= 0 and plan.finish - plan.start > 20)
-assert(#plan.events > 6 and plan.profile.version == 17)
+assert(#plan.events > 6 and plan.profile.version == 18)
 local again = M.compile(J.decode(raw)).plan
 for i, q in ipairs(plan.events) do
     assert(q.pattern == again.events[i].pattern and q.impactTime == again.events[i].impactTime)
-    assert(q.warningTime <= q.launchTime - 1.299 and q.launchTime <= q.impactTime)
+    assert(q.warningTime <= q.launchTime - (q.stem == "solo" and 1.299 or 0.549))
+    assert(q.launchTime <= q.impactTime and (q.stem == "solo" or q.launchTime == q.impactTime))
 end
 local a = M.new(c, plan.start, c.duration)
 assert(a.hp == 6)
@@ -46,7 +47,7 @@ for _, fps in ipairs({ 30, 60, 144 }) do
         M.update(g, plan.start + frame / fps, 0, 0)
         local active = 0
         for _, event in ipairs(g.active) do
-            if g.time >= event.time then
+            if g.time >= event.time and not event.stem then
                 active = active + 1
             end
             if g.time >= event.impactTime and not seen[event] then
@@ -56,13 +57,46 @@ for _, fps in ipairs({ 30, 60, 144 }) do
             end
         end
         assert(active <= 2)
+        assert(require("music_run.orchestra").live(g, g.time, M.value) <= 230)
     end
     assert(#impacts > 5 and g.time == plan.finish)
     local key = table.concat(impacts, ",")
     assert(not expected or expected == key)
     expected = key
 end
-print("PASS: deterministic phase score, impact lock and bounded overlap")
+local O = require("music_run.orchestra")
+for _, voice in ipairs({ "kick", "snare", "hat" }) do
+    local muted = M.compile(J.decode(raw))
+    for i in ipairs(muted.features[voice]) do
+        muted.features[voice][i] = 0
+    end
+    for _, item in ipairs(O.compose(muted, muted.plan, M.value)) do
+        assert(item.stem ~= voice or item.pattern == "nova", "a silent stem must not fire")
+    end
+end
+-- No surviving shot may enter the planned lane.
+do
+    local g = M.new(c, plan.start, c.duration)
+    g.immune = 1000
+    M.update(g, plan.start + 9, 0, 0)
+    assert(g.lane and #g.lane > 20)
+    local item
+    for _, x in ipairs(plan.events) do
+        if x.stem == "kick" and x.time > g.time then
+            item = x
+            break
+        end
+    end
+    local volley = O.volley(g, item, M.value)
+    O.carve(g, volley, M.value, 100)
+    for k = 1, #g.lane do
+        local t = g.lane.time + (k - 1) / 8
+        if t >= volley.time and t < volley.stop then
+            assert(not M.danger(volley.kind, M.shape(c, volley, t), g.lane[k].x, g.lane[k].y, 12))
+        end
+    end
+end
+print("PASS: deterministic orchestra, silent stems, carved lane and impact lock")
 -- Forecast rays and rendered bodies must agree, including after a turn.
 for _, motion in ipairs({ "Hunter", "Pulse", "Drift", "Split", "Curve", "Boomerang", "Freeze" }) do
     q.motion = motion

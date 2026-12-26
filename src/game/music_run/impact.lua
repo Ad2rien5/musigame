@@ -2,6 +2,7 @@ local balance = require("music_run.balance")
 -- Launch, arrival and release use absolute song seconds. The center needle
 -- crosses the locked target at impact even when the player has moved away.
 local I = {}
+local atan = math.atan2 or math.atan
 local clamp = function(x, l, h)
     return math.max(l, math.min(h, x))
 end
@@ -93,7 +94,7 @@ function I.shape(c, e, t, v, forecast)
         if e.projectedFrom ~= e.shots then
             local rays = {}
             for i, b in ipairs(e.shots) do
-                rays[i] = { x = b.x, y = b.y, dx = b.dx * b.speed, dy = b.dy * b.speed }
+                rays[i] = { x = b.x, y = b.y, dx = b.dx * b.speed, dy = b.dy * b.speed, out = b.out, angle = atan(b.dy, b.dx) }
             end
             e.projectedFrom, e.rays = e.shots, rays
         end

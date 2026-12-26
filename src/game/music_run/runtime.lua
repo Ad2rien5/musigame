@@ -3,6 +3,7 @@ local balance = require("music_run.balance")
 local M = {}
 local Level = require("music_run.level")
 local Impact = require("music_run.impact")
+local Orchestra = require("music_run.orchestra")
 function M.compile(c, boss, path)
     require("music_run.timeline").attach(c, path)
     M.prepare(c)
@@ -381,10 +382,36 @@ end
 local function schedule(a, item)
     local t = item.time
     local intensity = M.value(a.chart, "energy", t)
-    if t >= a.finish or t - a.time < 0.75 or intensity < 0.025 then
+    if t >= a.finish or t - a.time < (item.stem and 0.3 or 0.75) or intensity < 0.025 then
         return
     end
     local level = Director.level(a.memory, t)
+    if item.stem and item.stem ~= "solo" then
+        local d = a.director
+        local still = d.style == "camping" or d.style == "edge"
+        if still and item.stem ~= "hat" and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
+            a.lastAim = t
+            local cue = setmetatable({
+                motion = "Hunter",
+                pattern = "needle",
+                impactTime = t + 0.9,
+            }, { __index = item })
+            local aimed = B.make(a, cue, "needle", level, intensity, M.value, 5)
+            if aimed and Impact.lock(a, aimed, cue) then
+                a.active[#a.active + 1] = aimed
+            end
+        end
+        local e = Orchestra.volley(a, item, M.value)
+        local room = balance.caps[item.phase.difficulty] - Orchestra.live(a, t, M.value)
+        if a.lane and Orchestra.carve(a, e, M.value, room) then
+            a.active[#a.active + 1] = e
+            a.stats.kinds[e.kind] = (a.stats.kinds[e.kind] or 0) + 1
+            a.decision = item.stem .. " / " .. e.kind
+        else
+            a.stats.skipped = a.stats.skipped + 1
+        end
+        return
+    end
     if a.chart.barrage then
         local pick = item.pattern or B.choose(a, item, level, intensity)
         if item.phase then
@@ -410,7 +437,7 @@ local function schedule(a, item)
         end
         local groups = 0
         for _, other in ipairs(a.active) do
-            if other.stop >= t then
+            if other.stop >= t and not (other.stem and item.stem) then
                 groups = groups + 1
                 capacity = capacity - #(other.shots or {})
                 if (pick == "gate" or pick == "beam") and not other.shots then
@@ -448,7 +475,13 @@ local function schedule(a, item)
                     return
                 end
             end
-            if accept(a, item, e) and pick == "needle" then
+            if item.stem then
+                -- The running lane search sees this wall before it launches.
+                e.solo = true
+                a.active[#a.active + 1] = e
+                a.stats.kinds[e.kind] = (a.stats.kinds[e.kind] or 0) + 1
+                a.decision = item.musicSource .. " / " .. e.kind
+            elseif accept(a, item, e) and pick == "needle" then
                 a.lastAim = t
             end
         end
@@ -559,6 +592,9 @@ function M.update(a, at, dx, dy)
         end
         a.silent = c.rest[1 + math.floor(t * c.fps)]
         Director.observe(a)
+        if c.plan and c.plan.events then
+            Orchestra.plan(a, M, M.value)
+        end
         local item = a.memory.events[a.index]
         if not c.barrage then
             Hunters.track(a, item, dt, M.value)
@@ -575,7 +611,9 @@ function M.update(a, at, dx, dy)
                     if not e.damaged then
                         a.dodged = (a.dodged or 0) + 1
                     end
-                    Score.complete(a.score, e)
+                    if not e.stem or e.scored then
+                        Score.complete(a.score, e)
+                    end
                 end
                 table.remove(a.active, i)
             elseif a.silent and t >= e.time then
@@ -583,12 +621,13 @@ function M.update(a, at, dx, dy)
             elseif e.held then
                 table.remove(a.active, i)
             elseif t >= e.time and t >= a.immune then
-                local h = M.shape(c, e, t)
+                local h = M.shape(c, e, t, e.stem ~= nil)
                 if danger(e.kind, h, p.x, p.y, c.barrage and 4 or 7) then
                     a.damage = a.damage or {}
-                    a.damage[e.kind] = (a.damage[e.kind] or 0) + 1
-                    if a.damage[e.kind] > (a.damage[a.worst] or 0) then
-                        a.worst = e.kind
+                    local source = e.stem or e.kind
+                    a.damage[source] = (a.damage[source] or 0) + 1
+                    if a.damage[source] > (a.damage[a.worst] or 0) then
+                        a.worst = source
                     end
                     e.damaged = true
                     Score.hit(a.score)

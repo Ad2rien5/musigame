@@ -1,23 +1,46 @@
+local Risk = require("music_run.risk")
 local D = {
     caps = { 12, 20, 30, 42, 56 },
     speed = { 0.85, 1, 1.1, 1.2, 1.3 },
     names = { "Warm Up", "Groove", "Pressure", "Overdrive", "Finale" },
 }
 
+-- A rising phrase with a clear drum entrance can outrank a nearer quiet cut.
+local function transitionScore(c, t, distance, width)
+    local n = math.floor(t * c.fps) + 1
+    local rise = 0
+    for _, k in ipairs({ "energy", "drums", "bass", "vocals" }) do
+        local v = c.features[k] or {}
+        for j = 0, c.fps - 1 do
+            rise = rise + ((v[n + j] or 0) - (v[n - j - 1] or 0)) / c.fps
+        end
+    end
+    return rise - distance / width
+end
+
 -- Snap within half a level so two transitions cannot collapse onto one boundary.
-function D.levels(c, start, finish)
+function D.levels(c, start, finish, trained)
     local times = { start }
     local width = (finish - start) / 5
     for i = 1, 4 do
         local target = start + width * i
         local best, delta = target, width / 2
+        local bestScore = -math.huge
         for _, section in ipairs(type(c.sections) == "table" and c.sections or {}) do
             if
                 type(section) == "table"
                 and type(section.time) == "number"
                 and math.abs(section.time - target) < delta
             then
-                best, delta = section.time, math.abs(section.time - target)
+                local distance = math.abs(section.time - target)
+                if trained then
+                    local score = transitionScore(c, section.time, distance, width)
+                    if score > bestScore then
+                        best, bestScore = section.time, score
+                    end
+                else
+                    best, delta = section.time, distance
+                end
             end
         end
         times[i + 1] = best
@@ -109,6 +132,11 @@ function D.choose(a, item, level, intensity, value)
     local best, score
     for _, pair in ipairs(choices) do
         local n = pair[2] - (pair[1] == d.last and 0.55 or 0)
+        if a.model and not a.noAI then
+            local risk = Risk.predict(a.model, Risk.vector(a, t, pair[1], level, value))
+            local target = d.recovery and 0.04 or d.style == "camping" and 0.85 or a.model.targets[level]
+            n = n - 1.2 * math.abs(target - risk)
+        end
         if not score or n > score then
             best, score = pair[1], n
         end
@@ -124,6 +152,27 @@ function D.choose(a, item, level, intensity, value)
         kind, bullets, best = pattern.kind, pattern.bullets, pattern.best
     elseif item.slot then
         item.slot.pattern = { kind = kind, bullets = bullets, best = best }
+    end
+    if a.model and not a.noAI then
+        local risk = Risk.predict(a.model, Risk.vector(a, t, best, level, value))
+        local obstacle = Risk.predict(a.model, Risk.vector(a, t, kind, level, value))
+        local rise = intensity - value(a.chart, "energy", t - 1.5)
+        local percussion = math.max(feature("kick"), feature("snare"), feature("hat"))
+        local peak = intensity > 0.7 and (rise > 0.08 or percussion > 0.35)
+        strong = strong
+            and peak
+            and (d.style == "camping" or risk + obstacle < a.model.targets[level] * 2 + 0.22)
+        -- A sparse vocal interlude leaves space for a single moving corridor.
+        if
+            not (item.slot and item.visit and item.visit > 1)
+            and feature("vocals") > 0.5
+            and feature("drums") < 0.16
+        then
+            kind, bullets, strong = "flow", false, false
+            if item.slot then
+                item.slot.pattern.kind, item.slot.pattern.bullets = kind, false
+            end
+        end
     end
     return kind, best, bullets, strong
 end

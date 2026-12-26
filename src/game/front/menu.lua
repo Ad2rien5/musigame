@@ -47,7 +47,7 @@ local function rows(s)
     elseif s.state=="won" or s.state=="lost" then
         return {{"retry","Retry","R"},{"back","Main menu","ESC"}}
     end
-    return {{"run","Play","ENTER"},{"guide","Learn to dodge","T"},{"library","Song library","B"},{"popular","Popular tracks","H"},
+    return {{"run","Play","ENTER"},{"guide","Learn to dodge","T"},{"library","Song library","B"},{"popular","My music","H"},
         {"choose","Open local audio","O"},{"demo","Next track","D"},{"lab","Music & AI Lab","P"},
         {"settings","Settings","S"},{"credits","Credits","C"}}
 end
@@ -153,7 +153,11 @@ end
 function Menu.library(s)
     g.setColor(bg)
     g.rectangle("fill",0,0,1280,720)
-    label(36,s.popular and "Popular tracks" or "Song library",66,26)
+    label(36,s.popular and "My music" or "Song library",66,26)
+    if #s.catalog==0 then
+        label(24,"O   Open local music     /     Drop audio here     /     Esc   Back",0,330,mint,1280)
+        return
+    end
     label(16,"G   "..s.filterName.."      F   Favorite      "..s.cursor.." / "..#s.catalog,66,79,violet)
     label(16,(s.popular and "LOCAL FILES" or s.preview and "PREVIEW   15s" or "PREVIEW OFF"),710,54,mint,500,"right")
     local offset=math.floor((s.cursor-1)/8)*8
@@ -168,7 +172,7 @@ function Menu.library(s)
         label(19,(s.favorites[entry.id] and "* " or "")..entry.name,x+20,y+13,white)
         if entry.localFile then
             label(16,entry.artist.."   /   "..entry.genre,x+20,y+48,dim)
-            label(14,entry.path and "LOCAL AUDIO   /   Enter to load" or "ADD YOUR FILE   /   Enter or drop audio",x+20,y+80,color)
+            label(14,entry.status.."   /   Enter to load",x+20,y+80,color)
         else
         label(14,Menu.clock(entry.duration),x+430,y+16,color,112,"right")
         label(14,entry.genre.."   /   "..entry.tempo.." BPM   /   "..entry.level,x+20,y+44,dim)
@@ -181,7 +185,7 @@ function Menu.library(s)
         end
         end
     end
-    label(16,s.popular and "Arrows   Browse      /      Enter   Link or load      /      O   Replace file      /      Esc   Back" or "Arrows   Browse      /      M   Preview      /      Enter or click selected card   Choose      /      Esc   Back",0,656,dim,1280)
+    label(16,s.popular and "Arrows   Browse      /      Enter   Link or load      /      O   Add file      /      Esc   Back" or "Arrows   Browse      /      M   Preview      /      Enter or click selected card   Choose      /      Esc   Back",0,656,dim,1280)
 end
 
 function Menu.overlay(s)

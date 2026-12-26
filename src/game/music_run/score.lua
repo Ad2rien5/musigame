@@ -22,9 +22,9 @@ function S.copy(s)
 end
 function S.key(track, r)
     return table.concat({
-        "run12",
+        "run13",
         track.audioId,
-        r.chart.basic and "basic" or "stems",
+        r.chart.version or (r.chart.basic and "basic" or "stems"),
         r.full and "full" or "quick",
         math.floor(r.start * 1000 + 0.5),
     }, "|")

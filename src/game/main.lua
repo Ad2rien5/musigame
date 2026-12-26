@@ -126,6 +126,10 @@ local function poll()
             s.links[job.entry.id]=job.path
             Library.remember(s,job.entry.id)
         end
+        if not job.demo and not job.entry and job.path then
+            s.links[s.track.name]=job.path
+            Profile.save(s)
+        end
         s.job,s.state=nil,"menu"
         s.message=not job.demo and "Audio ready. Enter to select a passage." or nil
         Profile.refresh(s)
@@ -138,7 +142,7 @@ end
 
 function love.filedropped(file)
     if s.state=="menu" or (s.state=="library" and s.popular) then
-        attempt(function() selectFile(file:getFilename(),s.state=="library" and s.catalog[s.cursor] or nil) end)
+        attempt(function() selectFile(file:getFilename()) end)
     end
 end
 
@@ -181,7 +185,7 @@ local function action(name)
         Library.refresh(s,1)
         if not s.popular then s.cursor=math.max(1,Tracks.index(s.track.id)) end
         s.state="library"
-        attempt(function() preview(s.catalog[s.cursor]) end)
+        if s.catalog[s.cursor] then attempt(function() preview(s.catalog[s.cursor]) end) end
     elseif name=="credits" then s.state="credits"
     elseif name=="tutorial" or (name=="play" and s.tutorialVersion<9) then
         attempt(function() Lesson.open(s,name=="play") end)
@@ -271,9 +275,14 @@ function love.keypressed(key,_,repeated)
         p.from=math.max(0,math.min(p.from,s.track.duration-p.length))
     elseif s.state=="library" then
         local entry=s.catalog[s.cursor]
+        if not entry then
+            if key=="escape" then back()
+            elseif key=="o" or key=="return" then action("choose") end
+            return
+        end
         if key=="g" then stopPreview();Library.refresh(s,1);return end
         if key=="f" then s.favorites[entry.id]=not s.favorites[entry.id];Profile.save(s);return end
-        if key=="o" and s.popular then attempt(function() selectFile(Tracks.choose(),entry) end);return end
+        if key=="o" and s.popular then attempt(function() selectFile(Tracks.choose()) end);return end
         local move=({left=-1,right=1,up=-2,down=2})[key]
         if move then
             s.cursor=(s.cursor-1+move)%#s.catalog+1

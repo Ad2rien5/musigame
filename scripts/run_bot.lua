@@ -1,6 +1,9 @@
 local M = require("music_run.runtime")
-return function(chart, bot)
-    local game = M.new(chart, chart.selectedStart, chart.duration)
+return function(chart, bot, options)
+    local game = M.new(chart, chart.selectedStart, chart.duration, false, nil, options and options.model)
+    if options then
+        game.trace = {}
+    end
     local hits = 0
     while game.time < game.finish and game.hp > 0 do
         local dx, dy = 0, 0
@@ -8,16 +11,30 @@ return function(chart, bot)
             dx, dy = -1, -1
         elseif bot == "right" then
             dx = 1
-        elseif bot then
+        elseif bot == "circle" then
+            dx, dy = math.cos(game.time * 1.7), math.sin(game.time * 1.7)
+        elseif bot and bot ~= "still" then
             local p = game.player
             local best = -math.huge
+            local horizon = bot == "aggressive" and 13 or 36
+            local frames = {}
+            for j = 1, horizon do
+                local frame = {}
+                local t = game.time + j * 0.025
+                for _, e in ipairs(game.active) do
+                    if t >= e.time and t < e.stop then
+                        frame[#frame + 1] = { kind = e.kind, h = M.shape(chart, e, t) }
+                    end
+                end
+                frames[j] = frame
+            end
             for i = -1, 7 do
                 local x, y = math.cos(i * math.pi / 4), math.sin(i * math.pi / 4)
                 if i == -1 then
                     x, y = 0, 0
                 end
                 local score = 0
-                for j = 1, 36 do
+                for j = 1, horizon do
                     local dt = j * 0.025
                     local u, v = p.x + x * 430 * dt, p.y + y * 430 * dt
                     if u < 72 or u > 1208 or v < 80 or v > 640 then
@@ -32,12 +49,13 @@ return function(chart, bot)
                             -- Follow the visible opening instead of waiting for an imminent hit.
                             score = score - math.abs(v - cue.y) * 0.002 / j
                         end
-                        if
-                            t >= e.time
-                            and t < e.stop
-                            and M.danger(e.kind, M.shape(chart, e, t), u, v, 24)
-                        then
+                    end
+                    for _, event in ipairs(frames[j]) do
+                        local pad = bot == "aggressive" and 9 or bot == "cautious" and 32 or 24
+                        if M.danger(event.kind, event.h, u, v, pad) then
                             score = score - 100 / j
+                        elseif bot == "aggressive" and M.danger(event.kind, event.h, u, v, 28) then
+                            score = score + 1 / j
                         end
                     end
                 end

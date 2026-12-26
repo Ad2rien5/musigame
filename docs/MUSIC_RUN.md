@@ -56,7 +56,7 @@ Quiet gaps of at least 250 ms freeze active hazards and clear them on release. T
 
 ## Adaptive play
 
-Both durations use the same runtime. Levels advance near 20%, 40%, 60% and 80% of the selected interval. Each boundary snaps to the closest phrase within half a level, with elapsed time as a fallback. Checkpoints retain the original schedule.
+Both durations use the same runtime. Levels advance near 20%, 40%, 60% and 80% of the selected interval. The trained director ranks nearby phrase starts by changes in drums, vocals, bass and energy, penalizing distance from the target. Without a model it picks the nearest phrase. Both fall back to elapsed time. Checkpoints retain the original schedule.
 
 | Level | Projectile speed scale | Projectile ceiling |
 | --- | --- | --- |
@@ -72,6 +72,18 @@ The director samples up to 15 seconds of positions at about 10 Hz. It scores Fan
 
 Each completed group is worth 100 points. Passing within 18 units of a projectile's hit boundary then leaving safely earns 25 once. Each five clean groups add 0.5 to the multiplier up to 5×. Damage resets the streak and multiplier. Checkpoints restore score, streak and grazes. Completed runs save a local best by recording digest, analysis mode, duration mode and passage start.
 
+## Local training
+
+H shows readable indexed files and existing links. O adds another recording. FOUR STEMS means the local Demucs chart exists. SPECTRAL uses a separate provisional chart derived from frequency bands and harmonic changes, with no isolated vocal estimate. Reopen Play after separation to load the new map. A running attempt retains its chart and model through retries.
+
+From the repo root on macOS, install the analyzer as above and Lua 5.4 or newer. Put recordings in ~/Music/Musigame. Run `scripts/refresh-training.sh` to index the collection, fit the initial tree, separate uncached recordings sequentially and refit. Rerunning reuses existing maps. The analyzer can take hours on CPU. Keep the machine awake and avoid concurrent refreshes. To train against already indexed maps, run `"$HOME/Library/Application Support/MusigameAnalyzer/venv/bin/python" analysis/train.py`. The optional --follow flag waits for a separate active batch.
+
+The trainer orders unique recordings by SHA-256, reserving 18.75% each for validation and testing (rounded, minimum one). With 32 recordings the split is 20/6/6. Six policies run on each recommended passage. Stationary, corner and circular policies probe easy exploits. Aggressive, cautious and guided policies use projected geometry and are more informed than a human player. Examples use features available at warning time and a label indicating whether the hazard caused damage. Incomplete and cancelled harmless events are excluded.
+
+The tree depth is selected from 3–6 by validation Brier score, the mean squared error of hit probabilities. A constant training-set hit rate is the reference. The report compares the original rules and the trained director on the same passages before refitting on all recordings. Only the test subset estimates generalization. A lower Brier score does not establish improved playability.
+
+The local save folder contains collection.json, training-report.json, risk13.json and training13/ with cached simulations. Remove cached simulations before retraining if the baseline rules or bots change. The local tree overrides the bundled fallback. Neither tree uses file names, digests or artist metadata as inputs. Director panel 1 shows a bot-derived estimate for the last accepted attack. The same route checks apply to every proposal. Sparse vocal passages can favor a single moving corridor. Combined attacks require a musical peak and a risk check, with extra pressure for camping. Scores use separate keys by chart version.
+
 ## Batch lab
 
 Install Lua 5.4 or newer and the macOS analyzer above. Run these commands from the repository root.
@@ -82,7 +94,7 @@ python3 scripts/music_lab.py --linked
 python3 scripts/music_lab.py src/game/assets/orbit.ogg src/game/assets/demo.ogg
 ```
 
-The first command scans ~/Music/Musigame. The second reads linked recordings from Popular tracks. Explicit paths can be files or folders. Each run replaces ~/Library/Application Support/LOVE/musigame/music-lab.json. Audio stays local. The script reuses cached and bundled maps, separates new tracks sequentially and reports failures per file.
+The first command scans ~/Music/Musigame. The second reads previously linked recordings from saved preferences. Explicit paths can be files or folders. Each run replaces ~/Library/Application Support/LOVE/musigame/music-lab.json. Audio stays local. The script reuses cached and bundled maps, separates new tracks sequentially and reports failures per file.
 
 Full-song attack counts and rejected route attempts use a stationary invulnerable traversal. Quick Run compares stationary, corner, rightward and guided bots with normal health. The guided bot evaluates candidate directions every 100 ms using 25 ms forecast samples. These measurements help compare revisions and do not measure human enjoyment.
 

@@ -256,7 +256,24 @@ local function accept(a, item, e)
                     item.slot.geometry = item.slot.geometry or e
                 end
             end
+            if a.trace then
+                local x = require("music_run.risk").vector(
+                    a,
+                    e.time,
+                    e.kind,
+                    Director.level(a.memory, e.time),
+                    M.value
+                )
+                a.trace[#a.trace + 1] = { x = x, event = e }
+            end
             a.active[#a.active + 1] = e
+            if a.model and not a.noAI then
+                local risk = require("music_run.risk")
+                a.risk = risk.predict(
+                    a.model,
+                    risk.vector(a, e.time, e.kind, Director.level(a.memory, e.time), M.value)
+                )
+            end
             stats.kinds[e.kind] = (stats.kinds[e.kind] or 0) + 1
             a.lastFamily = e.shots and "bullet" or "obstacle"
             if e.shots then
@@ -335,12 +352,13 @@ local function schedule(a, item)
     end
 end
 
-function M.new(c, start, duration, full, memory)
+function M.new(c, start, duration, full, memory, model)
     local finish = full and duration or math.min(duration, start + 60)
     memory = memory or Memory.new(c, start, finish, full)
-    memory.levels = memory.levels or Director.levels(c, start, finish)
+    memory.levels = memory.levels or Director.levels(c, start, finish, model)
     memory.snapshots = memory.snapshots or {}
     local a = {
+        model = model,
         level = Director.level(memory, start),
         score = Score.copy(memory.snapshots[start] or Score.reset()),
         director = { samples = {}, vx = 0, vy = 0, style = "listening" },

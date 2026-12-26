@@ -1,5 +1,11 @@
 # Changes
 
+## 13.0 · Trained director
+
+- Added a local six-policy simulation pipeline, song-disjoint evaluation and a portable risk tree.
+- Ranked level transitions by musical changes and gated paired attacks using estimated risk.
+- Replaced empty music slots with a local index and separate spectral and four-stem charts.
+
 ## 12.0 · Adaptive Rhythm Survival
 
 - One movement-only game for both durations, with five levels, four projectile patterns and adaptive routing.

@@ -31,13 +31,38 @@ function Library.refresh(s,step)
     if not s.popular then
         for _,e in ipairs(Tracks.catalog()) do entries[#entries+1]=e end
     end
-    do
-        for _,v in ipairs(songs) do
-            local id=v[2].." / "..v[1]
-            if s.popular or s.links[id] then
-                table.insert(entries,{localFile=true,id=id,name=v[1],artist=v[2],genre=v[3],path=s.links[id]})
+    local seen={}
+    local function add(id,name,artist,genre,path,digest)
+        if type(path)~="string" or seen[path] then return end
+        local f=io.open(path,"rb")
+        if not f then return end
+        f:close()
+        seen[path]=true
+        local status="LOCAL AUDIO"
+        if type(digest)=="string" and digest:match("^%x+$") then
+            if love.filesystem.getInfo("mr-"..digest.."-htdemucs-1.json") then status="FOUR STEMS"
+            elseif love.filesystem.getInfo("spectral-"..digest..".json") then status="SPECTRAL" end
+        end
+        entries[#entries+1]={localFile=true,id=id,name=name,artist=artist,genre=genre,path=path,status=status}
+    end
+    local ok,rows=pcall(require("vendor.json").decode,love.filesystem.read("collection.json") or "[]")
+    if ok and type(rows)=="table" then
+        for _,row in ipairs(rows) do
+            if type(row)=="table" and type(row.artist)=="string" and type(row.name)=="string" then
+                add(row.artist.." / "..row.name,row.name,row.artist,row.genre,row.path,row.audioId)
             end
         end
+    end
+    for _,v in ipairs(songs) do
+        local id=v[2].." / "..v[1]
+        add(id,v[1],v[2],v[3],s.links[id])
+    end
+    for id,path in pairs(s.links) do
+        if type(id)=="string" then add(id,id,"Local","Auto",path) end
+    end
+    if #entries==0 then
+        s.catalog,s.cursor,s.filterName={},1,"My music"
+        return
     end
     repeat
         s.filter=((s.filter or 0)+step-1)%#filters+1

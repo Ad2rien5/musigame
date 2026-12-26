@@ -102,7 +102,9 @@ local function selection(s, r)
     label(24, "ENTER    /    START RUN", 0, 625, mint, 1280)
     label(
         14,
-        c.basic and "B    /    Return to stem analysis" or "B    /    Compare basic analysis",
+        c.version == "spectral-1" and "B    /    Check for finished stem analysis"
+            or c.basic and "B    /    Return to stem analysis"
+            or "B    /    Compare basic analysis",
         0,
         673,
         dim,
@@ -330,7 +332,16 @@ return function(s)
         "right"
     )
     if r.f1 then
-        label(14, a.decision .. "   ·   " .. a.director.style, 70, 5, dim)
+        label(
+            14,
+            a.decision
+                .. "   ·   "
+                .. a.director.style
+                .. (a.risk and string.format("   Risk %.0f%%", 100 * a.risk) or ""),
+            70,
+            5,
+            dim
+        )
     end
     if r.f2 then
         label(

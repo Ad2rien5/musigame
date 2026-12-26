@@ -55,14 +55,14 @@ local function valid(c)
     end
     return true
 end
-local function accept(s, bytes)
+local function accept(s, bytes, spectral)
     local ok, c = pcall(json.decode, bytes)
     if
         not ok
         or type(c) ~= "table"
         or c.schemaVersion ~= 1
         or c.audioId ~= s.track.audioId
-        or c.version ~= "htdemucs-1"
+        or c.version ~= (spectral and "spectral-1" or "htdemucs-1")
         or type(c.features) ~= "table"
         or type(c.gameplayEvents) ~= "table"
         or #c.gameplayEvents == 0
@@ -88,6 +88,14 @@ function Run.open(s, full)
             return
         end
         love.filesystem.remove(cache)
+        s.run.mode = "loading"
+    end
+    local provisional = love.filesystem.read("spectral-" .. id .. ".json")
+    if provisional then
+        accept(s, provisional, true)
+        if s.run.chart then
+            return
+        end
         s.run.mode = "loading"
     end
     local root = (os.getenv("HOME") or "") .. "/Library/Application Support/MusigameAnalyzer/"
@@ -128,7 +136,10 @@ local function begin(s, retry)
     stop(s)
     local memory = retry and r.arena.memory
     local start = retry and Memory.retry(memory, r.arena.time) or r.start
-    r.arena = Runtime.new(r.chart, start, s.track.duration, r.full, memory)
+    if not retry then
+        r.model = s.director ~= false and require("music_run.risk").load() or nil
+    end
+    r.arena = Runtime.new(r.chart, start, s.track.duration, r.full, memory, r.model)
     r.arena.noAI = s.director == false
     r.arena.noAssist = s.adaptive == false
     r.key = Score.key(s.track, r)

@@ -229,6 +229,52 @@ function build.equalizer(c, q, v)
     return #caps.shots > 0 and { bars, caps } or { bars }
 end
 
+--- During the drop the arena flies. Walls come in from the right and each one
+-- arrives on its beat. Hard hits leave a gate, softer ones only a half wall.
+function build.rush(c, q, v)
+    local e, route = Machines.event(q, "wall"), c.plan.route
+    local launch, land = v(c, "flowClock", q.time), v(c, "flowClock", q.arrive)
+    local goal = Route.at(route, q.arrive)
+    local d = { goal = goal, clock = land, half = 20, speed = (1250 - goal) / math.max(0.2, land - launch) }
+    local lo, hi, t = math.huge, -math.huge, q.time
+    while true do
+        local x, y = Route.at(route, t)
+        local wall = goal + d.speed * (land - v(c, "flowClock", t))
+        if math.abs(wall - x) < d.half + 40 then
+            lo, hi = math.min(lo, y), math.max(hi, y)
+        end
+        if wall < 30 or t > q.arrive + 2 then
+            break
+        end
+        t = t + 1 / 60
+    end
+    d.top, d.low = lo - 1.15 * route.width, hi + 1.15 * route.width
+    if q.soft then
+        -- Leave the nearer side open, so half walls still ask for a move.
+        if d.top - 72 < 648 - d.low then
+            d.top = 72
+        else
+            d.low = 648
+        end
+    end
+    e.gate, e.stop, e.impactTime = d, math.min(t, q.scene.clear), q.arrive
+    e.rects = Machines.shape(e, q.time, launch).rects
+    if q.star < 3 or q.step % 2 == 1 then
+        return { e }
+    end
+    -- The song's own shots stream by between the gates. Their front is the melody.
+    local wind, s = Machines.event(q, "wind"), c.plan.signature
+    wind.shots = {}
+    local fast = Machines.arrive(c, v, q.time, 0.9 * balance.speed, function(at)
+        return 1214 - Route.at(route, at)
+    end)
+    for _, b in ipairs(Signature.curtain(s, 2 * spacing[q.star], q.step)) do
+        shot(wind, 1214 + b[2], 80 + 560 * (b[1] - 64) / 1152, pi, fast)
+        wind.shots[#wind.shots].kind = Signature.sprite[s.family]
+    end
+    return { e, open(c, wind, v) }
+end
+
 --- The song's own pattern unfolds one layer per step. Every layer is cut around
 -- the route like any other attack. At the climax alternate layers bend.
 local function signature(c, q, v)

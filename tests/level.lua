@@ -229,6 +229,28 @@ do
     end
     s.family = family
 end
+-- In the drop the room flies. Every wall reaches the player's line on its beat
+-- and leaves a gate the route fits through.
+do
+    local flown, g = 0, M.new(c, plan.start, c.duration)
+    for _, scene in ipairs(plan.scenes) do
+        assert(not scene.rush or scene ~= plan.climax and scene.index > 1 and scene.index < #plan.scenes and not scene.guest)
+    end
+    for _, cue in ipairs(plan.events) do
+        if cue.arrive then
+            local e, near = Attacks.make(g, cue, M.value)[1], math.huge
+            local x, y = Route.at(plan.route, cue.arrive)
+            assert(math.abs(M.shape(c, e, cue.arrive).x - x) < 1 and cue.arrive < cue.scene.clear)
+            assert(e.gate.top < y - 60 and e.gate.low > y + 60 and cue.arrive - cue.time >= 1.3)
+            for _, t in ipairs(plan.steps) do
+                near = math.min(near, math.abs(t - cue.arrive))
+            end
+            assert(near < 0.05)
+            flown = flown + 1
+        end
+    end
+    assert(flown >= 3, flown)
+end
 -- Living enemies: limited turns, one path at a time and the same run at any frame rate.
 do
     local Minions = require("music_run.minions")

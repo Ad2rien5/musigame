@@ -12,6 +12,7 @@ M.info = {
     turntable = { name = "TURNTABLE", hint = "Ride the record as it turns" },
     drumkit = { name = "DRUM KIT", hint = "Kick walks closer, snare cuts, hats rain" },
     equalizer = { name = "EQUALIZER", hint = "Cross to the open columns" },
+    rush = { name = "THE DROP", hint = "Fly through the gates" },
 }
 --- The balance of the mix casts the machines, so a song always keeps its own.
 -- Centre and spread come from 32 varied recordings and only level the scales.
@@ -160,7 +161,16 @@ function M.shoot(p, e, x, y, angle, speed)
     end
 end
 
-function M.shape(e, t)
+function M.shape(e, t, clock)
+    if e.gate then
+        -- A wall that flies on the song's clock and lunges with every beat.
+        local d, rects = e.gate, {}
+        local x = d.goal + d.speed * (d.clock - clock)
+        for i, y in ipairs({ { 72, d.top }, { d.low, 648 } }) do
+            rects[i] = { x - d.half, y[1], x + d.half, y[2] }
+        end
+        return { rects = rects, x = x }
+    end
     if e.disc then
         return { disc = e.disc }
     end

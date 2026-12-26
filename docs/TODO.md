@@ -38,10 +38,13 @@ Playtest of `a403b4f`: stepped shots do not tire the eyes, but the drums still f
 - [x] Draw the sung melody as a light that pays Flow to those who stay near it. It is not a sign for the safe way.
 - [ ] Playtest: can the player tell which element follows which part of the song?
 
-## 4. The drop escape
+## 4. Song signature and drop escape
 
-- [ ] Scroll the arena for 8 to 12 seconds at the climax, with gates that open on beats. Nothing chases the player.
+- [x] Give every song its own bullet pattern: the melody draws the outline, the drums choose the arms and the mix picks the family.
+- [x] Introduce it plainly, add layers as the song heats up and combine it with a second pattern at the climax.
+- [x] Scroll the arena for one scene, twice in long songs, with gates that arrive on beats. Nothing chases the player.
 - [ ] End 5-star songs with a scene that combines the machines.
+- [ ] Playtest: do two songs feel like two different levels? Is the signature recognised when it returns?
 
 ## 5. AI level designer
 

@@ -24,6 +24,9 @@ end
 function rooms.drumkit(u, side)
     return u, 490 + 60 * side
 end
+function rooms.rush(u, side)
+    return 380 + 30 * side, u
+end
 
 local function marks(bar, space)
     local list = { bar.beats[1] }
@@ -43,7 +46,9 @@ function R.compose(c, scenes, star, v)
     points[1] = { time = last, x = x, y = y }
     for _, scene in ipairs(scenes) do
         local round = scene.machine == "turntable"
-        local u = round and atan((y - 360) / 212, (x - 640) / 345) or clamp(x, 170, 1110)
+        local flying = scene.machine == "rush"
+        local low, high = flying and 175 or 170, flying and 545 or 1110
+        local u = round and atan((y - 360) / 212, (x - 640) / 345) or clamp(flying and y or x, low, high)
         local moves = seen[scene.phase.id]
         local n, heading = 0, scene.index % 2 == 0 and 1 or -1
         if not moves then
@@ -64,10 +69,10 @@ function R.compose(c, scenes, star, v)
                     if round then
                         u = u + dir * step / 290
                     else
-                        if u + dir * step < 170 or u + dir * step > 1110 then
+                        if u + dir * step < low or u + dir * step > high then
                             dir = -dir
                         end
-                        u = clamp(u + dir * step, 170, 1110)
+                        u = clamp(u + dir * step, low, high)
                     end
                     heading = dir
                     local tx, ty = rooms[scene.machine](u, b % 2 == 0 and 1 or -1)
@@ -76,7 +81,7 @@ function R.compose(c, scenes, star, v)
                     local k = math.min(1, pace * gap / math.max(1, far))
                     x, y, last = x + dx * k, y + dy * k, t
                     if k < 1 then
-                        u = round and atan((y - 360) / 212, (x - 640) / 345) or x
+                        u = round and atan((y - 360) / 212, (x - 640) / 345) or flying and y or x
                     end
                     points[#points + 1] = { time = t, x = x, y = y }
                 end

@@ -124,6 +124,8 @@ local guests = {
     { "tweeter", "homing", "swarm" },
     { "homing", "tweeter", "swarm" },
 }
+-- Seconds between two gates and how long each one is in flight.
+local gates, flight = { 1.35, 1.2, 1.05, 0.92, 0.82 }, { 1.9, 1.75, 1.6, 1.5, 1.4 }
 local bends = { {}, {}, { "split" }, { "split", "turn" }, { "turn", "split" } }
 
 --- Short gaps in the music, compared with the seconds around them.
@@ -181,7 +183,8 @@ local function walls(c, scenes)
         if t >= s.time and t < s.stop then
             local rise = after and after.heat - s.heat > 0.12
             local u = (t - s.time) / (s.stop - s.time)
-            want = 22 * clamp(bass, 0, 1) + (rise and 40 * u or s.index > 1 and 10 or 0)
+            -- In flight there are no walls at all.
+            want = s.rush and 0 or 22 * clamp(bass, 0, 1) + (rise and 40 * u or s.index > 1 and 10 or 0)
         end
         now = now + clamp(want - now, -500 / c.fps, 70 / c.fps)
         list[k] = clamp(now, 0, 60)
@@ -266,6 +269,31 @@ local function warm(c, plan)
     c.features.flowClock, plan.steps = stepped, steps
 end
 
+--- The arena takes off where the song opens up the most. The climax keeps the
+-- song's own machine, so the flight always leads up to or away from it.
+local function flights(scenes, climax)
+    local list = {}
+    for i = 2, #scenes - 1 do
+        local s = scenes[i]
+        if s ~= climax and #s.bars >= 4 and s.heat > 0.3 then
+            list[#list + 1] = { scene = s, score = s.heat + math.max(0, s.heat - scenes[i - 1].heat) }
+        end
+    end
+    table.sort(list, function(a, b)
+        return a.score > b.score or a.score == b.score and a.scene.index < b.scene.index
+    end)
+    local first = list[1] and list[1].scene
+    if first then
+        first.rush = true
+    end
+    for _, x in ipairs(#scenes >= 9 and list or {}) do
+        if math.abs(x.scene.index - first.index) >= 4 then
+            x.scene.rush = true
+            break
+        end
+    end
+end
+
 --- The way out is composed first, then attacks are placed around it.
 function O.compose(c, plan, v)
     local list = bars(c, plan)
@@ -316,12 +344,16 @@ function O.compose(c, plan, v)
     end
     plan.climax = climax
     plan.signature = Signature.read(c, plan.profile, list, climax.bars, v)
+    flights(scenes, climax)
     walls(c, scenes)
     local joined, bent, signed = 0, 0, 0
     for number, scene in ipairs(scenes) do
         local p = scene.phase
         -- A returning phrase brings its machine and its path back.
         local role = seen[p.id]
+        if scene.rush then
+            role = { machine = "rush", visits = 0 }
+        end
         if scene == climax and number > 1 then
             role = { machine = cast[1], visits = 0 }
         elseif not role or role == previous then
@@ -331,12 +363,12 @@ function O.compose(c, plan, v)
         end
         role.visits = role.visits + 1
         scene.machine, scene.visit, previous = role.machine, role.visits, role
-        if number > 1 and number < #scenes and scene.heat > 0.3 then
+        if not scene.rush and number > 1 and number < #scenes and scene.heat > 0.3 then
             joined = joined + 1
             scene.guest = scene == climax and guests[star][#guests[star]] or guests[star][1 + (joined - 1) % #guests[star]]
             scene.minions = scene.guest == "tweeter" and (star > 3 and 2 or 1) or 0
         end
-        if #bends[star] > 0 and scene.machine ~= "equalizer" and (scene == climax or star > 3 and scene.heat > 0.75) then
+        if #bends[star] > 0 and scene.machine ~= "equalizer" and not scene.rush and (scene == climax or star > 3 and scene.heat > 0.75) then
             bent = bent + 1
             scene.twist = bends[star][1 + (bent - 1) % #bends[star]]
         end
@@ -354,7 +386,37 @@ function O.compose(c, plan, v)
         end
         -- Short scenes sign early, so every one of them carries the song's pattern.
         local sign = #scene.bars < 4 and 0 or #scene.bars < 6 and 1 or 2
-        for b = 2, #scene.bars - 1 do
+        for b = 1, scene.rush and #scene.bars - 1 or 0 do
+            -- Gates arrive with the drums and leave a few steps earlier.
+            local bar = scene.bars[b]
+            local space = gates[star] + 0.5 * (1 - bar.heat)
+            for _, o in ipairs(rhythm(c, bar, star, 4, v, space)) do
+                local from
+                for _, t in ipairs(plan.steps or plan.beats) do
+                    from = t >= scene.time - 0.01 and t <= o.time - flight[star] and t or from
+                end
+                if from and o.time - from < flight[star] + 1 and o.time - last >= 0.9 * space and o.time < scene.clear - 0.2 then
+                    step, last = step + 1, o.time
+                    events[#events + 1] = {
+                        machine = "rush",
+                        scene = scene,
+                        phase = p,
+                        star = star,
+                        force = bar.heat,
+                        step = step,
+                        time = from,
+                        launchTime = from,
+                        impactTime = o.time,
+                        arrive = o.time,
+                        warningTime = from - 0.9,
+                        pattern = "rush",
+                        power = o.power,
+                        soft = step % 2 == 0 and o.power < 0.75 or star == 1 and step % 3 == 0,
+                    }
+                end
+            end
+        end
+        for b = 2, scene.rush and 0 or #scene.bars - 1 do
             local bar, call = scene.bars[b], scene.bars[b - 1]
             if scene.guest and ((b - 2) % 4 == 3 or #scene.bars < 7 and #scene.bars > 3 and b == #scene.bars - 1) then
                 -- The machine rests for one bar and the enemies answer alone.

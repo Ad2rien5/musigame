@@ -143,7 +143,7 @@ function M.shape(c, e, t, forecast)
         return Minions.shape(e, t)
     end
     if e.machine and not e.shots then
-        return Machines.shape(e, t)
+        return Machines.shape(e, t, e.gate and M.value(c, "flowClock", t))
     end
     if e.motion and e.shots then
         return Impact.shape(c, e, t, M.value, forecast)
@@ -408,7 +408,7 @@ local function schedule(a, item)
         -- Whoever stops reading the music gets a personal visit.
         local d = a.director
         local still = d.style == "camping" or d.style == "edge" or d.anchor and t - d.anchor.time > 5
-        if still and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
+        if still and item.machine ~= "rush" and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
             a.lastAim = t
             a.active[#a.active + 1] = Minions.fire(a, setmetatable({ visitor = true }, { __index = item }), M.value)
             a.notice = {

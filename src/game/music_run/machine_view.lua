@@ -158,7 +158,7 @@ local function announce(a, e, nearest)
     if alpha <= 0 then
         return
     end
-    if e.band and not nearest then
+    if e.band and not nearest or e.kind == "wind" then
         return
     elseif e.kind == "disc" then
         tint(amber, 0.4 + 0.5 * u)
@@ -195,6 +195,12 @@ local function announce(a, e, nearest)
             tint(amber, 0.8 * alpha)
             g.setLineWidth(2)
             V.slab(e, "line")
+        end
+    elseif e.gate then
+        -- The gate opens in the right wall before it takes off.
+        tint(amber, 0.25 + 0.7 * u)
+        for _, r in ipairs(e.rects) do
+            g.rectangle("fill", 1206 - 14 * u, r[2], 10, r[4] - r[2])
         end
     elseif e.rects then
         -- Two overlapping outlines are unreadable. Later strikes only mark their exit.
@@ -246,6 +252,23 @@ local function strike(a, e)
         end
         for _, l in ipairs(h.lines or {}) do
             g.line(l[1] - l[4] * 1500, l[2] + l[3] * 1500, l[1] + l[4] * 1500, l[2] - l[3] * 1500)
+        end
+        return
+    end
+    if e.gate then
+        -- The wall trails light behind it and burns at the edge of its gate.
+        for i, r in ipairs(h.rects) do
+            for k = 1, r[4] - r[2] > 4 and 5 or 0 do
+                tint(pink, 0.13 - 0.02 * k)
+                g.rectangle("fill", r[3] + 16 * (k - 1), r[2], 16, r[4] - r[2])
+            end
+            if r[4] - r[2] > 4 then
+                tint(pink, 0.8)
+                g.rectangle("fill", r[1], r[2], r[3] - r[1], r[4] - r[2])
+                g.setColor(1, 0.92, 0.95)
+                g.rectangle("fill", r[1], r[2], 4, r[4] - r[2])
+                g.rectangle("fill", r[1] - 5, i == 1 and r[4] - 6 or r[2], r[3] - r[1] + 10, 6)
+            end
         end
         return
     end
@@ -364,6 +387,29 @@ function body.equalizer(a, scene, size, pulse)
         end
         g.setColor(0.62, 0.5, 1, 0.12)
         g.line(x, 72, x, 648)
+    end
+end
+
+--- The room flies to the right: light streams by, faster with every beat.
+function body.rush(a, scene, size, pulse)
+    local far = 540 * sim.value(a.chart, "flowClock", a.time)
+    for i = 1, 70 do
+        local depth = 0.35 + 0.65 * ((i * 37) % 100) / 100
+        local x = 1216 - (far * depth * 1.5 + i * 211) % 1152
+        local y = 84 + (i * i * 53) % 552
+        local long = (40 + 110 * depth) * (0.6 + 0.8 * pulse) * size
+        g.setColor(0.62, 0.55, 1, 0.1 + 0.24 * depth * size)
+        g.setLineWidth(1 + 1.6 * depth)
+        g.line(x, y, math.min(1216, x + long), y)
+    end
+    for k = 0, 8 do
+        -- Pylons on the floor and ceiling give the speed a scale.
+        local x = 1216 - (far + 144 * k) % 1296
+        if x > 64 then
+            g.setColor(0.62, 0.5, 1, 0.5 * size)
+            g.rectangle("fill", x, 72, 8, 16 + 10 * pulse)
+            g.rectangle("fill", x, 632 - 10 * pulse, 8, 16 + 10 * pulse)
+        end
     end
 end
 
@@ -523,14 +569,15 @@ function V.scene(a)
         if e.swarm then
             -- Drawn with the living enemies.
         elseif e.machine and t < e.time then
-            announce(a, e, e.time == nearest[e.machine])
+            announce(a, e, e.gate or e.time == nearest[e.machine])
         elseif e.machine and not e.shots then
             strike(a, e)
         end
     end
     local nextScene = a.chart.plan.scenes[scene.index + 1]
     local rise = nextScene and nextScene.heat - scene.heat or 0
-    if rise > 0.18 and t > scene.clear then
+    local off = nextScene and nextScene.rush
+    if (rise > 0.18 or off) and t > scene.clear then
         -- Hold your breath: the light goes out before the song opens up.
         g.setColor(0, 0, 0.02, 0.75 * (t - scene.clear) / math.max(0.2, scene.stop - scene.clear))
         g.rectangle("fill", 64, 72, 1152, 576)
@@ -539,6 +586,16 @@ function V.scene(a)
     if before and scene.heat - before.heat > 0.18 and t - scene.time < 0.35 then
         g.setColor(0.75, 0.6, 1, 0.45 * (1 - (t - scene.time) / 0.35))
         g.rectangle("fill", 64, 72, 1152, 576)
+    end
+    if off and t > scene.clear then
+        -- Before take-off the current shows where the wind will come from.
+        local u = (t - scene.clear) / math.max(0.2, scene.stop - scene.clear)
+        g.setLineWidth(6)
+        for k = 0, 4 do
+            local x = 1120 - 150 * k - 90 * (3 * u % 1)
+            g.setColor(0.72, 0.62, 1, u * (0.7 - 0.12 * k))
+            g.line(x + 34, 300, x, 360, x + 34, 420)
+        end
     end
     room(a)
     voice(a)
@@ -570,8 +627,8 @@ function V.rhythm(a)
     g.setColor(1, 1, 1, 0.9)
     g.line(x, 670, x, 694)
     for _, q in ipairs(a.memory.events) do
-        if q.machine and not q.support and q.warningTime < t + 2.4 and q.time > t - 0.2 then
-            local call, hit = q.warningTime - t, q.time - t
+        if q.machine and not q.support and q.warningTime < t + 2.4 and (q.arrive or q.time) > t - 0.2 then
+            local call, hit = q.warningTime - t, (q.arrive or q.time) - t
             if call > -0.2 and call < 2.4 then
                 tint(amber, call < 0 and 1 + call / 0.2 or 0.75)
                 g.circle("line", x + math.max(0, call) * 95, 682, call < 0 and 12 or 6)

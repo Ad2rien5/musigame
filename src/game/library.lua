@@ -43,7 +43,7 @@ function Library.refresh(s,step)
             if love.filesystem.getInfo("mr-"..digest.."-htdemucs-1.json") then status="FOUR STEMS"
             elseif love.filesystem.getInfo("spectral-"..digest..".json") then status="SPECTRAL" end
         end
-        entries[#entries+1]={localFile=true,id=id,name=name,artist=artist,genre=genre,path=path,status=status}
+        entries[#entries+1]={localFile=true,id=id,name=name,artist=artist,genre=genre,path=path,status=status,audioId=digest}
     end
     local ok,rows=pcall(require("vendor.json").decode,love.filesystem.read("collection.json") or "[]")
     if ok and type(rows)=="table" then
@@ -60,6 +60,7 @@ function Library.refresh(s,step)
     for id,path in pairs(s.links) do
         if type(id)=="string" then add(id,id,"Local","Auto",path) end
     end
+    require("music_run.campaign").order(s,entries)
     if #entries==0 then
         s.catalog,s.cursor,s.filterName={},1,"My music"
         return

@@ -4,8 +4,16 @@ local L = { version = 16 }
 local clamp = function(x, l, h)
     return math.max(l, math.min(h, x))
 end
-local speeds =
-    { Intro = 0.65, Verse = 0.85, Build = 1.05, Chorus = 1.25, Drop = 1.5, Break = 0.55, Finale = 1.4, Outro = 0.65 }
+local speeds = {
+    Intro = 0.65,
+    Verse = 0.85,
+    Build = 1.05,
+    Chorus = 1.25,
+    Drop = 1.5,
+    Break = 0.55,
+    Finale = 1.4,
+    Outro = 0.65,
+}
 local function mean(c, k, t, u)
     local f = c.features[k] or {}
     local sum, n = 0, 0
@@ -32,6 +40,15 @@ local function profile(c)
             best = w
         end
     end
+    -- Basic analysis reuses low-band energy for both kick and bass.
+    -- Do not count it twice or every bundled fallback becomes a Hunter.
+    if c.basic then
+        z.boss = z.complexity > 0.75 and "Storm"
+            or z.hat > z.bass and "Architect"
+            or rhythm > 0.42 and "Hunter"
+            or z.other > z.bass and "Conductor"
+            or "Phantom"
+    end
     local t, j, id = 0, 1, 0
     local sections = c.sections or {}
     local lo, hi = 1, 0
@@ -51,7 +68,7 @@ local function profile(c)
                 break
             end
         end
-        local b = { time = t, stop = stop, id = id }
+        local b = { time = t, stop = stop, id = #sections == 0 and #z.blocks or id }
         for _, k in ipairs({ "energy", "drums", "bass", "vocals", "onset", "tempo", "other", "hat" }) do
             b[k] = mean(c, k, t, stop)
         end
@@ -308,8 +325,13 @@ end
 function L.install(c, v, boss)
     local z = profile(c)
     local start, finish = window(c, z)
-    local plan =
-        { profile = z, start = start, finish = finish, parts = phases(z, start, finish, boss), bossStage = boss }
+    local plan = {
+        profile = z,
+        start = start,
+        finish = finish,
+        parts = phases(z, start, finish, boss),
+        bossStage = boss,
+    }
     local cues = timeline(c, plan, v)
     for seed = 0, 2 do
         local events, score = arrange(plan, cues, seed)

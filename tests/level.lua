@@ -60,3 +60,56 @@ for _, fps in ipairs({ 30, 60, 144 }) do
     expected = key
 end
 print("PASS: deterministic phase score, impact lock and bounded overlap")
+-- Forecast rays and rendered bodies must agree, including after a turn.
+for _, motion in ipairs({ "Hunter", "Pulse", "Drift", "Split", "Curve", "Boomerang", "Freeze" }) do
+    q.motion = motion
+    local attack = B.make(a, q, "helix", 3, 0.8, M.value, 12)
+    assert(I.lock(a, attack, q))
+    for _, dt in ipairs({ 0.1, 0.9, 1.3, 1.8 }) do
+        local h = M.shape(c, attack, q.launchTime + dt)
+        local fast = M.shape(c, attack, q.launchTime + dt, true)
+        for j, pt in ipairs(h.shots) do
+            local ray = fast.shots[j]
+            assert(math.abs(pt.x - ray.x - ray.dx * fast.distance) < 1e-5)
+            assert(math.abs(pt.y - ray.y - ray.dy * fast.distance) < 1e-5)
+        end
+    end
+end
+local score = require("music_run.score")
+a.time = plan.beats[2]
+score.graze(a)
+assert(a.score.rhythm == 1 and a.score.points == 60)
+local vsync = 1
+local now = 0
+love = {
+    window = {
+        getVSync = function()
+            return vsync
+        end,
+        setVSync = function(v)
+            vsync = v
+        end,
+    },
+    system = {
+        getOS = function()
+            return "OS X"
+        end,
+    },
+    timer = {
+        getTime = function()
+            return now
+        end,
+        sleep = function(d)
+            now = now + d
+        end,
+    },
+}
+local pacing = require("music_run.pacing")
+for _ = 1, 30 do
+    now = now + 1 / 30
+    pacing.frame(true)
+end
+assert(vsync == 0)
+pacing.frame(false)
+assert(vsync == 1)
+print("PASS: seven trajectories, rhythm bonus and macOS frame pacing")

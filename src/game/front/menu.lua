@@ -47,7 +47,7 @@ local function rows(s)
     elseif s.state=="won" or s.state=="lost" then
         return {{"retry","Retry","R"},{"back","Main menu","ESC"}}
     end
-    return {{"run","Play","ENTER"},{"popular","My music","H"},{"library","Demo tracks","B"},
+    return {{"run","Play","ENTER"},{"popular","My music","H"},{"library","Campaign","B"},
         {"guide","Tutorial","T"},{"settings","Settings","S"},{"lab","AI Lab","P"}}
 end
 
@@ -94,13 +94,14 @@ function Menu.draw(s)
         g.line(900+r*math.cos(a),279+r*math.sin(a),900+(r+energy*28)*math.cos(a),279+(r+energy*28)*math.sin(a))
         g.circle("fill",900+r*math.cos(a),279+r*math.sin(a),2.6)
     end
-    label(14,"R H Y T H M    /    B A R R A G E",90,70,mint)
+    label(14,"M U S I G A M E    /    1 6",90,70,mint)
     label(74,s.state=="menu" and "Musigame" or "Settings",84,94)
 
     buttons(s)
     label(14,"R U N   T I M E",755,222,dim,290)
-    label(52,Menu.clock(math.min(60,track.duration)),755,245,mint,290)
-    label(16,"5 LEVELS   /   5 LIVES",755,318,white,290)
+    local card=require("music_run.campaign").card(s,track)
+    label(52,Menu.clock(card and card.length or track.duration),755,245,mint,290)
+    label(16,card and (card.boss.."   /   "..card.difficulty.." of 5") or "5 LIVES",755,318,white,290)
     g.setColor(0.33,0.96,0.85,0.15+power*0.4)
     g.circle("line",900,279,107+power*14)
     if s.state=="menu" then
@@ -152,7 +153,7 @@ end
 function Menu.library(s)
     g.setColor(bg)
     g.rectangle("fill",0,0,1280,720)
-    label(36,s.popular and "My music" or "Demo tracks",66,26)
+    label(36,s.popular and "My music" or "Campaign",66,26)
     if #s.catalog==0 then
         label(24,"O   Open local music     /     Drop audio here     /     Esc   Back",0,330,mint,1280)
         return
@@ -169,12 +170,16 @@ function Menu.library(s)
         g.rectangle("fill",x,y,564,114,12)
         if selected then g.setColor(mint);g.rectangle("line",x,y,564,114,12) end
         label(19,(s.favorites[entry.id] and "* " or "")..entry.name,x+20,y+13,white)
+        local card=entry.card
+        local clear=entry.clear
+        local stats=card and (card.boss.."   /   "..card.difficulty.." of 5") or ""
+        if clear then stats=stats.."    "..clear.rank.."  "..string.rep("*",clear.stars) end
         if entry.localFile then
             label(16,entry.artist.."   /   "..entry.genre,x+20,y+48,dim)
-            label(14,entry.status.."   /   Enter to play",x+20,y+80,color)
+            label(14,entry.status.."   /   "..(card and Menu.clock(card.length).."   /   "..stats or "Enter to analyze"),x+20,y+80,color)
         else
-        label(14,Menu.clock(entry.duration),x+430,y+16,color,112,"right")
-        label(14,entry.genre.."   /   "..entry.tempo.." BPM   /   "..entry.level,x+20,y+44,dim)
+        label(14,Menu.clock(card and card.length or entry.duration),x+430,y+16,color,112,"right")
+        label(14,"CH "..entry.chapter.."    "..(entry.bossStage and "BOSS" or "LEVEL "..entry.number).."    /    "..stats,x+20,y+44,dim)
 
         local pos=selected and s.preview and s.preview:tell("seconds")/entry.duration or -1
         for j,v in ipairs(entry.wave) do

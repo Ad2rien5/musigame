@@ -1,10 +1,11 @@
 local S = {}
 function S.reset()
-    return { points = 0, streak = 0, maximum = 0, mult = 1, grazes = 0 }
+    return { points = 0, streak = 0, maximum = 0, mult = 1, grazes = 0, rhythm = 0, flow = 0, bonus = 0 }
 end
 function S.complete(s, e)
-    s.points = s.points + 100 * s.mult
+    s.points = s.points + 100 * s.mult * (s.bonus > (e.stop or 0) and 2 or 1)
     if not e.damaged then
+        s.flow = math.min(100, s.flow + 5)
         s.streak = s.streak + 1
         s.maximum = math.max(s.maximum, s.streak)
         s.mult = math.min(5, 1 + 0.5 * math.floor(s.streak / 5))
@@ -12,6 +13,40 @@ function S.complete(s, e)
 end
 function S.hit(s)
     s.mult, s.streak = 1, 0
+    s.flow, s.bonus = 0, 0
+end
+function S.graze(a)
+    local s = a.score
+    local beats = a.chart.plan and a.chart.plan.beats or {}
+    local j = a.grazeBeat or 1
+    while beats[j] and beats[j] < a.time - 0.1 do
+        j = j + 1
+    end
+    a.grazeBeat = j
+    local perfect = beats[j] and math.abs(beats[j] - a.time) <= 0.1
+    if perfect then
+        s.rhythm = s.rhythm + 1
+        a.perfect = a.time
+    end
+    s.flow = math.min(100, s.flow + (perfect and 18 or 8))
+    s.points = s.points + (perfect and 60 or 25) * s.mult * (s.bonus > a.time and 2 or 1)
+end
+function S.rank(a)
+    local m = a.memory
+    local quality = 0.55 * m.clean / math.max(1, #m.parts)
+        + 0.35 * math.max(0, 1 - m.hits / 5)
+        + 0.1 * math.min(1, a.score.rhythm / 8)
+        - 0.1 * m.retries
+    if quality >= 0.9 then
+        return "S", 3
+    end
+    if quality >= 0.72 then
+        return "A", 3
+    end
+    if quality >= 0.46 then
+        return "B", 2
+    end
+    return "C", 1
 end
 function S.copy(s)
     local copy = {}
@@ -22,10 +57,10 @@ function S.copy(s)
 end
 function S.key(track, r)
     return table.concat({
-        "run15",
+        "run16",
         track.audioId,
         r.chart.version or (r.chart.basic and "basic" or "stems"),
-        r.full and "full" or "quick",
+        r.full and "full" or r.chart.plan and r.chart.plan.bossStage and "boss" or "level",
         math.floor(r.start * 1000 + 0.5),
     }, "|")
 end

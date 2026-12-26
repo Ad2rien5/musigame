@@ -121,9 +121,9 @@ function M.prepare(c)
 end
 
 -- One geometry definition for previews, the route filter and contact tests.
-function M.shape(c, e, t)
+function M.shape(c, e, t, forecast)
     if e.motion and e.shots then
-        return Impact.shape(c, e, t, M.value)
+        return Impact.shape(c, e, t, M.value, forecast)
     end
     if e.barrage then
         return B.shape(c, e, t, M.value)
@@ -200,7 +200,7 @@ local function safe(a, candidate)
         local frame = {}
         for _, e in ipairs(list) do
             if t >= e.time and t <= e.stop then
-                frame[#frame + 1] = { kind = e.kind, h = M.shape(a.chart, e, t) }
+                frame[#frame + 1] = { kind = e.kind, h = M.shape(a.chart, e, t, true) }
             end
         end
         frames[k] = frame
@@ -577,6 +577,10 @@ function M.update(a, at, dx, dy)
                     Shots.graze(a, e, h)
                 end
             end
+        end
+        if c.plan and a.score.flow >= 100 then
+            a.score.flow = 0
+            a.score.bonus = t + 5
         end
         local clean = m.clean
         Memory.advance(a.memory, t, a.hp < hp)

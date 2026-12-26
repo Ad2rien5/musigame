@@ -119,6 +119,7 @@ local function poll()
         s.track.path=job.path
         if job.demo then
             local e=job.demo
+            s.track.bossStage=e.bossStage
             s.track.id,s.track.name,s.track.tempo=e.id,e.name,e.tempo
             s.track.preview=s.track.preview or e.preview
             if not job.initial then Library.remember(s,e.id) end
@@ -184,7 +185,7 @@ local function action(name)
     elseif name=="library" or name=="popular" then
         s.popular,s.filter=name=="popular",0
         Library.refresh(s,1)
-        if not s.popular then s.cursor=math.max(1,Tracks.index(s.track.id)) end
+        if not s.popular then for i,e in ipairs(s.catalog) do if e.id==s.track.id then s.cursor=i end end end
         s.state="library"
         if s.catalog[s.cursor] then attempt(function() preview(s.catalog[s.cursor]) end) end
     elseif name=="credits" then s.state="credits"
@@ -410,4 +411,7 @@ local function render()
         love.graphics.rectangle("fill",0,0,1280,720)
     end
 end
-function love.draw() Screen.draw(render) end
+function love.draw()
+    require("music_run.pacing").frame(s.state=="run" and s.run.mode=="play")
+    Screen.draw(render)
+end

@@ -251,7 +251,7 @@ return function(s)
                 )
             end
         end
-        label(14, "GRAZE", p.x - 45, p.y - 38, mint, 90)
+        label(14, a.perfect == a.spark and "ON BEAT" or "GRAZE", p.x - 45, p.y - 38, mint, 90)
     end
     g.pop()
     g.setColor(0.024, 0.024, 0.079, 0.94)
@@ -271,10 +271,25 @@ return function(s)
             .. (part.visit and part.visit > 1 and "REPRISE " or "PHRASE ")
             .. (1 + part.id)
     end
+    if a.chart.plan and not r.guide then
+        caption = (part and part.name:upper() or "FINISH") .. "   /   " .. a.chart.plan.profile.boss
+        if part and (part.visit or 0) > 1 then
+            caption = caption .. "   /   REPRISE"
+        end
+    end
     label(16, caption, 390, 21, accent, 500)
     local score = a.score
     label(16, string.format("%07d   x%.1f", math.floor(score.points), score.mult), 212, 28, mint)
 
+    if a.chart.plan then
+        g.setColor(dim)
+        g.rectangle("fill", 213, 49, 135, 2)
+        g.setColor(gold)
+        g.rectangle("fill", 213, 49, 135 * (score.bonus > t and (score.bonus - t) / 5 or score.flow / 100), 3)
+        if score.bonus > t then
+            label(14, "FLOW x2", 210, 7, gold, 140)
+        end
+    end
     if m.flash and t - m.flash < 0.85 then
         label(14, "CLEAN", 800, 23, mint, 90)
     end
@@ -346,19 +361,36 @@ return function(s)
             g.rectangle("fill", 174 + shift, 86 + i * 28, 130 * sim.value(r.chart, k, t), 6)
         end
     end
-    if e and t < e.time then
+    -- Converging amber markers count down to the next impact, not the spawn.
+    local nextImpact
+    for _, event in ipairs(a.active) do
+        if
+            event.impactTime
+            and event.impactTime > t
+            and (not nextImpact or event.impactTime < nextImpact)
+        then
+            nextImpact = event.impactTime
+        end
+    end
+    if nextImpact then
+        local span = math.min(1, (nextImpact - t) / 1.9) * 84
+        g.setColor(gold)
+        g.circle("fill", 640 - span, 680, 4)
+        g.circle("fill", 640 + span, 680, 4)
+        g.line(640, 672, 640, 688)
+    elseif e and t < e.time then
         local remaining = math.min(1, (e.time - t) / 0.95)
         g.setColor(gold)
         g.rectangle("fill", 640 - 140 * remaining, 679, 280 * remaining, 3)
     end
     if r.guide and r.mode == "play" then
         local hint = t < 6 and "WASD    /    Guide the white core through gaps"
-            or t < 9 and "Step off the amber aim line"
+            or t < 9 and "Leave the amber target before the beat"
             or t < 12 and "Slip between falling diamonds"
             or t < 15 and "Move ahead of the laser sweep"
             or t < 18 and "Watch both flanks"
             or t < 21 and "Leave the marked star before it bursts"
-            or "Skim shots for bonus points"
+            or "Skim on the beat for bonus points"
         card(398, 592, 484, 39)
         label(16, hint, 398, 602, mint, 484)
     end
@@ -392,9 +424,19 @@ return function(s)
                 gold,
                 620
             )
+            local rank, stars = require("music_run.score").rank(a)
             label(
                 16,
-                "Level " .. a.level .. "     /     Most hits   " .. (a.worst or "clean run"):upper(),
+                (
+                    r.mode == "won" and ("Rank " .. rank .. " " .. string.rep("*", stars))
+                    or ("Hits from " .. (a.worst or "none"))
+                )
+                    .. "   /   Perfect "
+                    .. m.clean
+                    .. "   /   Rhythm "
+                    .. score.rhythm
+                    .. "   /   Retries "
+                    .. m.retries,
                 356,
                 386,
                 pink,
@@ -407,7 +449,7 @@ return function(s)
                 16,
                 string.format(
                     "Time   %s       Dodged   %d       Hits   %d",
-                    menu.clock(a.time - a.from),
+                    menu.clock(a.time - r.start),
                     a.dodged or 0,
                     m.hits
                 ),
@@ -420,6 +462,7 @@ return function(s)
         label(
             16,
             r.guide and r.mode == "won" and "Enter   Play      R   Rehearse      Esc   Menu"
+                or r.mode == "lost" and #m.checkpoints > 1 and "Enter   Checkpoint      R   Restart      Esc   Menu"
                 or title and "R   Retry      Esc   Menu"
                 or "Enter   Resume      Esc   Menu",
             356,

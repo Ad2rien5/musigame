@@ -11,9 +11,19 @@ local function stop(s)
 end
 local function ready(s, c)
     local r = s.run
-    c.barrage = true
-    r.chart = Runtime.prepare(c)
-    r.start = math.min(math.max(0, c.selectedStart), math.max(0, s.track.duration - 60))
+    c.duration = math.min(s.track.duration, c.duration)
+    r.chart = Runtime.compile(c, s.track.bossStage)
+    r.start = c.plan.start
+    local z = c.plan.profile
+    s.track.card = { difficulty = z.difficulty, boss = z.boss, length = c.plan.finish - r.start }
+    if not s.track.id then
+        s.ranks = s.ranks or {}
+        s.ranks["card16:" .. s.track.audioId] = s.track.card
+        if s.track.path then
+            s.ranks["file16:" .. s.track.path] = s.track.audioId
+        end
+        require("profile").save(s)
+    end
     begin(s)
 end
 
@@ -47,6 +57,20 @@ local function valid(c)
                 return false
             end
             prev = v
+        end
+    end
+    if c.sections ~= nil and type(c.sections) ~= "table" then
+        return false
+    end
+    for _, section in ipairs(c.sections or {}) do
+        if
+            type(section) ~= "table"
+            or type(section.time) ~= "number"
+            or section.time < 0
+            or section.time > c.duration + 0.04
+            or type(section.phrase) ~= "number"
+        then
+            return false
         end
     end
     local last = 0
@@ -100,6 +124,10 @@ function Run.open(s)
         love.filesystem.remove(cache)
         s.run.mode = "loading"
     end
+    if s.track.id then
+        ready(s, Runtime.basic(s.track))
+        return
+    end
     local provisional = love.filesystem.read("spectral-" .. id .. ".json")
     if provisional then
         accept(s, provisional, true)
@@ -141,12 +169,27 @@ function Run.open(s)
     end
 end
 
-begin = function(s)
+begin = function(s, retry)
     local r = s.run
     stop(s)
     local start = r.start
-    r.model = s.director ~= false and require("music_run.risk").load() or nil
-    r.arena = Runtime.new(r.chart, start, s.track.duration, false, nil, r.model)
+    local memory
+    if retry then
+        memory = r.arena.memory
+        start = require("music_run.memory").retry(memory, r.arena.time)
+        for _, p in ipairs(memory.parts) do
+            if p.time >= start then
+                if p.cleared and not p.damaged then
+                    memory.clean = memory.clean - 1
+                end
+                p.cleared, p.damaged = nil, nil
+            end
+        end
+    end
+    if not retry then
+        r.model = s.director ~= false and require("music_run.risk").load() or nil
+    end
+    r.arena = Runtime.new(r.chart, start, s.track.duration, false, memory, r.model)
     r.arena.noAI = s.director == false
     r.arena.noAssist = s.adaptive == false
     r.key = Score.key(s.track, r)
@@ -184,6 +227,8 @@ function Run.key(s, key)
         end
     elseif key == "f1" or key == "f2" or key == "f3" then
         r[key] = not r[key]
+    elseif r.mode == "lost" and key == "return" and #r.arena.memory.checkpoints > 1 then
+        begin(s, true)
     elseif key == "r" and r.chart then
         begin(s)
     elseif r.mode == "paused" and key == "return" then
@@ -241,7 +286,14 @@ function Run.update(s, dt)
         local y = (down("s", "down") and 1 or 0) - (down("w", "up") and 1 or 0)
         if r.guide then
             local hp = a.hp
+            local before = a.time
             Runtime.update(a, a.time + dt, x, y)
+            for _, beat in ipairs(a.chart.beats) do
+                if before < beat and a.time >= beat then
+                    FX.play(s, "pulse")
+                    break
+                end
+            end
             if a.hp < hp then
                 r.hit = a.time
             end
@@ -269,6 +321,15 @@ function Run.update(s, dt)
             stop(s)
             r.mode = a.hp <= 0 and "lost" or "won"
             FX.play(s, r.mode)
+            if r.mode == "won" then
+                local rank, stars = Score.rank(a)
+                local id = "clear16:" .. s.track.audioId
+                local old = s.ranks[id]
+                if type(old) ~= "table" or stars > old.stars or (stars == old.stars and rank == "S") then
+                    s.ranks[id] = { rank = rank, stars = stars }
+                end
+                require("profile").save(s)
+            end
             if r.mode == "won" and a.score.points > r.best then
                 r.best = a.score.points
                 s.records[r.key] = r.best

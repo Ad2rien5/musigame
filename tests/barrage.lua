@@ -12,7 +12,7 @@ for _, item in ipairs(a.memory.events) do
     local k = B.choose(a, item, 4, 0.9)
     if k ~= "beam" then
         local e = B.make(a, item, k, 4, 0.9, M.value, 100)
-        assert(e.time == a.chart.beats[item.beat])
+        assert(e.time == item.launchTime and item.impactTime == a.chart.beats[item.beat])
         local h = M.shape(a.chart, e, e.time + 1)
         for _, b in ipairs(h.shots) do
             assert(Shots.danger(h, b.x, b.y, 4))
@@ -42,6 +42,7 @@ end
 assert(h.grid)
 local c = a.chart
 c.lesson = false
+c.plan = nil
 c.beats = {}
 for i = 1, 50 do
     c.beats[i] = i * 0.5

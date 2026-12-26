@@ -13,13 +13,22 @@ function S.background(a, effects)
     local pulse = effects and v(c, "pulse", t) or 0
     local warmth = effects and v(c, "energy", t) or 0.3
     local motion = effects and v(c, "motion", t) or 0
-    local hue = 0.26 + 0.5 * warmth
+    local part = a.memory.parts[a.memory.index]
+    local profile = c.plan and c.plan.profile
+    local tone = profile
+        and ({ Hunter = 0.88, Architect = 0.35, Phantom = 0.54, Storm = 0.75, Conductor = 0.16 })[profile.boss]
+    local hue = tone or 0.26 + 0.5 * warmth
+    local focus = part and part.norm or 0
     g.setColor(0.021, 0.022, 0.074)
     g.rectangle("fill", 0, 0, 1280, 720)
     -- A low contrast horizon, with all decorative light behind the hit layer.
     for i = 1, 48 do
         local u = i / 48
-        g.setColor(0.025 + 0.12 * hue * u * u, 0.028 + 0.018 * u, 0.085 + 0.15 * u * u)
+        g.setColor(
+            0.025 + 0.15 * hue * u * u,
+            0.028 + (0.018 + 0.09 * (1 - hue)) * u,
+            0.085 + (0.09 + 0.08 * focus) * u * u
+        )
         g.rectangle("fill", 0, (i - 1) * 9, 1280, 9)
     end
     if effects then
@@ -32,6 +41,13 @@ function S.background(a, effects)
             local foot = x + 210 * math.sin(i * 1.7 + motion * 0.37)
             g.setColor(i % 2 == 0 and hue or 0.2, 0.28, 1, 0.045 + 0.06 * v(c, "vocals", t))
             g.polygon("fill", x - 3, 60, x + 3, 60, foot + 125, 432, foot - 125, 432)
+        end
+    end
+    if effects and part and part.stop - t < 0.55 then
+        local nextPart = a.memory.parts[a.memory.index + 1]
+        if nextPart and nextPart.name == "Drop" then
+            g.setColor(0.01, 0.01, 0.04, 0.55 * (1 - (part.stop - t) / 0.55))
+            g.rectangle("fill", 64, 72, 1152, 576)
         end
     end
     local radius = 98 + 7 * bass

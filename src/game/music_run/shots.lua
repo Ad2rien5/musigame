@@ -106,7 +106,11 @@ function S.graze(a, e, h)
         elseif r > 32 ^ 2 and e.grazed[i] == "near" and a.time >= a.immune then
             e.grazed[i] = true
             s.grazes = s.grazes + 1
-            s.points = s.points + 25 * s.mult
+            if a.chart and a.chart.plan then
+                require("music_run.score").graze(a)
+            else
+                s.points = s.points + 25 * s.mult
+            end
             a.spark = a.time
         end
     end

@@ -1,4 +1,4 @@
--- A short silent rehearsal uses the live collision and warning code.
+-- A short rehearsal with audible accents uses the live collision and warning code.
 local Runtime = require("music_run.runtime")
 local Guide = {}
 function Guide.open(s)
@@ -25,6 +25,20 @@ function Guide.open(s)
         },
     })
     local a = Runtime.new(c, 0, 25)
+    -- Teach the same delayed turns, locks and split points as a scored run.
+    local patterns = { "rings", "helix", "needle", "crystal", "beam", "side", "mine", "nova" }
+    local motions = { "Drift", "Split", "Hunter", "Pulse", nil, "Boomerang", "Freeze", "Pulse" }
+    for i, q in ipairs(a.memory.events) do
+        q.phase = { name = "Practice", speed = 0.92, norm = 0.5, boss = true }
+        q.pattern = patterns[i]
+        q.motion = motions[i]
+        q.impactTime = q.time
+        q.time = q.time - (i == 5 and 0 or i == 7 and 0.75 or i == 1 and 0.45 or 0.9)
+        q.launchTime = q.time
+        q.warningTime = q.time - 1
+    end
+    c.plan = { profile = { difficulty = 3, boss = "Practice" }, beats = c.beats }
+    a.index = 1
     a.noAI = true
     s.state = "run"
     s.run = { mode = "play", chart = c, arena = a, start = 0, guide = true, best = 0 }

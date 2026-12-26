@@ -41,7 +41,34 @@ function V.boss(a)
     local t = a.time
     local pulse = sim.value(a.chart, "pulse", t)
     local x, y = B.boss(a.chart, t, sim.value)
-    crown(x, y, t, a.level, pulse, 1)
+    local part = a.memory.parts[a.memory.index]
+    if not a.chart.plan or part and part.boss then
+        local profile = a.chart.plan and a.chart.plan.profile.boss
+        g.push("all")
+        g.translate(x, y)
+        g.setColor(0.64, 0.45, 1, 0.65)
+        g.setLineWidth(2)
+        if profile == "Architect" then
+            g.rotate(t * 0.32)
+            g.rectangle("line", -33, -33, 66, 66, 6)
+        elseif profile == "Storm" then
+            g.rotate(t * 1.6)
+            for _ = 1, 10 do
+                g.rotate(math.pi / 5)
+                g.line(0, 32, 8, 42 + 11 * pulse)
+            end
+        elseif profile == "Hunter" then
+            g.line(-22, 25, 0, 38 + 6 * pulse, 22, 25)
+        elseif profile == "Phantom" then
+            g.ellipse("line", 0, 0, 44 + 10 * pulse, 29)
+        elseif profile == "Conductor" then
+            for i = -4, 4 do
+                g.line(i * 9, 28, i * 9, 32 + 10 * math.abs(math.sin(i + t * 3)))
+            end
+        end
+        g.pop()
+        crown(x, y, t, a.level, pulse, 1)
+    end
     for _, e in ipairs(a.active) do
         local dt = t - e.time
         if dt >= 0 and dt < 0.19 and not e.held and e.barrage then
@@ -69,6 +96,17 @@ end
 function V.draw(a, e, h, pre, color)
     local k = e.kind
     local delay = e.time - a.time
+    if e.impactTime and not e.held then
+        local dt = e.impactTime - a.time
+        if e.target and dt > 0 then
+            g.setColor(1, 0.76, 0.25, 0.9)
+            g.circle("line", e.target.x, e.target.y, 7 + dt * 23)
+        end
+        if dt <= 0 and dt > -0.14 then
+            g.setColor(1, 0.65, 0.85, 1 + dt / 0.14)
+            g.circle("line", h.shots[1].x, h.shots[1].y, 8 - 105 * dt)
+        end
+    end
     if pre then
         g.setColor(1, 0.72, 0.24, 0.38)
         g.setLineWidth(1)

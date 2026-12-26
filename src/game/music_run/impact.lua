@@ -59,7 +59,7 @@ function I.lock(a, e, q)
     e.shots = shots
     return #shots > 0
 end
-function I.shape(c, e, t, v)
+function I.shape(c, e, t, v, forecast)
     local age = math.max(0, t - e.time)
     local flight = e.impactTime - e.time
     local after = math.max(0, t - e.impactTime)
@@ -80,6 +80,19 @@ function I.shape(c, e, t, v)
         if mode == "Drift" then
             clock = (age + clock) * 0.5
         end
+    end
+    -- Linear groups share the same travel clock. Forecast frames only need
+    -- their fixed velocity vectors, not thousands of temporary point tables.
+    if forecast and mode ~= "Split" and mode ~= "Curve" then
+        if e.projectedFrom ~= e.shots then
+            local rays = {}
+            for i, b in ipairs(e.shots) do
+                rays[i] = { x = b.x, y = b.y, dx = b.dx * b.speed, dy = b.dy * b.speed }
+            end
+            e.projectedFrom, e.rays = e.shots, rays
+        end
+        h.distance, h.shots = clock, e.rays
+        return h
     end
     for i, b in ipairs(e.shots) do
         local dx, dy = b.dx, b.dy

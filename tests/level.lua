@@ -122,6 +122,31 @@ do
     M.update(g, math.min(plan.finish, plan.start + 40), 0, 0)
     assert(g.memory.hits > 1 and g.notice and g.lastAim)
 end
+-- The danger has to reach the player on a step of the song, not just leave on one.
+do
+    local reached, onStep = 0, 0
+    local g = M.new(c, plan.start, c.duration)
+    for _, cue in ipairs(plan.events) do
+        for _, e in ipairs(not cue.support and Attacks.make(g, cue, M.value) or {}) do
+            local d, b = e.from, e.shots and e.shots[1]
+            if d and b then
+                local origin = M.value(c, "flowClock", e.time)
+                for t = e.time, e.stop, 0.01 do
+                    local x, y = Route.at(plan.route, t)
+                    if d[3] + b.speed * (M.value(c, "flowClock", t) - origin) >= math.sqrt((x - d[1]) ^ 2 + (y - d[2]) ^ 2) then
+                        local near = math.huge
+                        for _, s in ipairs(plan.steps) do
+                            near = math.min(near, math.abs(t - s - 0.05))
+                        end
+                        reached, onStep = reached + 1, onStep + (near <= 0.08 and 1 or 0)
+                        break
+                    end
+                end
+            end
+        end
+    end
+    assert(reached == 0 or onStep / reached >= 0.9, onStep .. "/" .. reached)
+end
 -- A split or bend starts exactly where its parent ends, and only one part hurts.
 local real = c.plan.route
 c.plan.route = { points = { { time = 0, x = -900, y = -900 } }, width = 1 }
@@ -131,9 +156,13 @@ for _, name in ipairs({ "turntable", "drumkit" }) do
         local scene = { index = 1, clear = plan.start + 20, stop = plan.start + 21, machine = name }
         local at = plan.start + 5
         local cue = { machine = name, scene = scene, phase = plan.parts[1], star = 4, force = 0.8, unit = 0, step = 1 }
+        cue.step = 2
         cue.wait, cue.drum, cue.time, cue.warningTime = 0.6, "kick", at, at - 1
         cue.twist, cue.turn = kind, at + 0.6
-        local e = Attacks.make(g, cue, M.value)[1]
+        local e
+        for _, x in ipairs(Attacks.make(g, cue, M.value)) do
+            e = x.shots and x or e
+        end
         for _, x in ipairs(e.shots) do
             x.out = nil
         end

@@ -5,6 +5,7 @@ local Route = require("music_run.route")
 -- single opening, which lies where the melody leads at that moment.
 local A = {}
 local pi = math.pi
+local atan = math.atan2 or math.atan
 
 local spacing = { 92, 74, 58, 50, 44 }
 -- Thicker walls look and feel heavier without adding a second direction.
@@ -63,7 +64,10 @@ local function ring(c, q, v, kind, ox, oy, radius)
     local x, y = Route.at(c.plan.route, q.time + 1)
     local far = math.max(170, math.sqrt((x - ox) ^ 2 + (y - oy) ^ 2))
     local n = math.floor(2 * pi * far / spacing[q.star])
-    local fast = speed(q)
+    local fast = Machines.arrive(c, v, q.time, speed(q), function(t)
+        local px, py = Route.at(c.plan.route, t)
+        return math.sqrt((px - ox) ^ 2 + (py - oy) ^ 2) - radius
+    end)
     for row = 0, rows(q) - 1 do
         local r = radius - 27 * row
         for i = 0, n - 1 do
@@ -75,17 +79,82 @@ local function ring(c, q, v, kind, ox, oy, radius)
 end
 
 local build = {}
+--- The arena is the record. Slices burst from the label to the wall, except
+-- where the route is riding. The mix sets how far each one reaches.
 function build.turntable(c, q, v)
-    return { ring(c, q, v, "groove", 640, 360, Machines.disc) }
+    local e, route = Machines.event(q, "slices"), c.plan.route
+    e.wedges, e.rise = {}, 0.09
+    e.hold = math.max(0.16, math.min(0.34, 0.5 * q.wait))
+    e.stop = q.time + e.hold
+    local half = pi / Machines.slices
+    for i = 0, Machines.slices - 1 do
+        local u, free = 2 * half * (i + 0.5), true
+        for k = 0, 6 do
+            local x, y = Route.at(route, q.time + e.hold * k / 6)
+            local dx, dy = x - 640, y - 360
+            local off = math.abs((atan(dy, dx) - u + pi) % (2 * pi) - pi) - half
+            local r = math.sqrt(dx * dx + dy * dy)
+            free = free and off > 0 and (off >= pi / 2 or r * math.sin(off) >= 1.35 * route.width)
+        end
+        if free then
+            local edge = math.min(576 / math.abs(math.cos(u)), 288 / math.abs(math.sin(u)))
+            e.wedges[#e.wedges + 1] = { u, edge * (0.86 + 0.18 * v(c, i % 2 == 0 and "vocals" or "other", q.time)) }
+        end
+    end
+    -- When the song is hot, every other strike also throws a ring.
+    if q.force > 0.55 and q.step % 2 == 0 then
+        return { e, ring(c, q, v, "groove", 640, 360, Machines.disc) }
+    end
+    return { e }
 end
 
---- One bar, one drum. The kick bursts a ring, the hats lower a curtain.
+--- The snare cuts the whole room at once. Its sticks cross on every hit and
+-- leave gaps between them, one of them on the route.
+local function slash(c, q)
+    local e, route = Machines.event(q, "snare"), c.plan.route
+    local u = (q.step % 2 == 0 and 1 or -1) * (0.62 + 0.25 * q.force) + pi / 2
+    local nx, ny = math.cos(u), math.sin(u)
+    e.lines, e.thick, e.rise = {}, 30 + 4 * q.star, 0.07
+    e.hold = 0.2
+    e.stop = q.time + e.hold
+    local lo, hi = math.huge, -math.huge
+    for k = 0, 6 do
+        local x, y = Route.at(route, q.time + e.hold * k / 6)
+        local s = x * nx + y * ny
+        lo, hi = math.min(lo, s), math.max(hi, s)
+    end
+    local pitch = 2 * e.thick + ({ 150, 125, 105, 92, 80 })[q.star]
+    for side = -1, 1, 2 do
+        for k = 0, 9 do
+            local s = (side < 0 and lo or hi) + side * (route.width + e.thick + k * pitch)
+            -- Keep only sticks that cross the arena.
+            local near, far = math.huge, -math.huge
+            for _, p in ipairs({ { 64, 72 }, { 1216, 72 }, { 64, 648 }, { 1216, 648 } }) do
+                local d = p[1] * nx + p[2] * ny
+                near, far = math.min(near, d), math.max(far, d)
+            end
+            if s > near and s < far then
+                e.lines[#e.lines + 1] = { s * nx, s * ny, nx, ny }
+            end
+        end
+    end
+    return { e }
+end
+
+--- The kick wave jumps outward on every beat, the snare cuts, the hats rain.
 function build.drumkit(c, q, v)
     if q.drum == "kick" then
         local d = Machines.drums.kick
         return { ring(c, q, v, "kick", d[1], d[2], d[3]) }
     end
-    local e, fast = Machines.event(q, "hat"), speed(q)
+    if q.drum == "snare" then
+        return slash(c, q)
+    end
+    local e = Machines.event(q, "hat")
+    local fast = Machines.arrive(c, v, q.time, speed(q), function(t)
+        local _, y = Route.at(c.plan.route, t)
+        return y - 74
+    end)
     e.shots = {}
     local n = math.floor(1152 / spacing[q.star])
     for row = 0, rows(q) - 1 do

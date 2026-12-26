@@ -114,7 +114,7 @@ end
 -- Which part of the cast plays a new phrase. 1 is the song's own machine.
 local parts = { { 1, 2 }, { 1, 2 }, { 1, 2, 1, 3 }, { 1, 2, 3 }, { 1, 2, 3 } }
 -- Seconds between strikes at full heat. A quiet passage leaves almost three.
-local spaces = { 1.3, 1.15, 1, 0.85, 0.75 }
+local spaces = { 1.4, 1.3, 1.25, 1.2, 1.1 }
 -- Enemies join one by one after the opening and return for the climax.
 local guests = {
     { "tweeter" },
@@ -147,14 +147,53 @@ local function warm(c, plan)
         heat[k] = clamp(now, 0, 1)
     end
     c.features.heat = heat
-    if flow then
-        local clock = { 0 }
-        for k = 2, #flow do
-            local speed = 0.46 + 0.46 * heat[k] + 0.5 * (flow[k] - 0.66)
-            clock[k] = clock[k - 1] + clamp(speed, 0.36, 1) / c.fps
-        end
-        c.features.flowClock = clock
+    if not flow then
+        return
     end
+    local clock, steps = { 0 }, {}
+    for k = 2, #flow do
+        local speed = 0.46 + 0.46 * heat[k] + 0.5 * (flow[k] - 0.66)
+        clock[k] = clock[k - 1] + clamp(speed, 0.36, 1) / c.fps
+    end
+    c.features.flowClock, plan.steps = clock, nil
+    if not plan.grid then
+        return
+    end
+    -- With a trusted grid the world lunges on every beat and hangs in between.
+    -- Slow songs also step on the half beat. The distance per beat is unchanged.
+    for j, t in ipairs(plan.beats) do
+        steps[#steps + 1] = t
+        local after = plan.beats[j + 1]
+        if after and after - t > 0.62 then
+            steps[#steps + 1] = (t + after) / 2
+        end
+    end
+    local stepped, j = {}, 1
+    local function at(t)
+        local n = clamp(t * c.fps, 0, #clock - 1)
+        local k = math.floor(n)
+        return clock[k + 1] + ((clock[k + 2] or clock[k + 1]) - clock[k + 1]) * (n - k)
+    end
+    local function kick(t)
+        return (c.features.kick or {})[1 + math.floor(t * c.fps + 0.5)] or 0
+    end
+    for k = 1, #clock do
+        local t = (k - 1) / c.fps
+        while steps[j + 1] and steps[j + 1] <= t do
+            j = j + 1
+        end
+        local from, to = steps[j], steps[j + 1]
+        if from and to and t >= from and to - from < 1.2 then
+            local hard = 0.5 + 0.2 * clamp(kick(from), 0, 1)
+            local u = (t - from) / (to - from)
+            local jump = 1 - (1 - math.min(1, u / 0.5)) ^ 2
+            stepped[k] = at(from) + (at(to) - at(from)) * ((1 - hard) * u + hard * jump)
+            stepped[k] = math.max(stepped[k], stepped[k - 1] or 0)
+        else
+            stepped[k] = math.max(at(t), stepped[k - 1] or 0)
+        end
+    end
+    c.features.flowClock, plan.steps = stepped, steps
 end
 
 --- The way out is composed first, then attacks are placed around it.
@@ -175,14 +214,14 @@ function O.compose(c, plan, v)
     end
     -- The drum that stands out most in a bar owns that bar.
     local function drum(bar, last, again)
-        if again >= 2 then
-            return last == "kick" and "hat" or "kick"
+        if again >= (last == "hat" and 1 or 3) then
+            return last == "groove" and "hat" or "groove"
         end
         local kick, hat = 0, 0
         for _, t in ipairs(bar.beats) do
             kick, hat = kick + v(c, "kick", t), hat + v(c, "hat", t)
         end
-        return kick / usual.kick >= hat / usual.hat and "kick" or "hat"
+        return 1.3 * kick / usual.kick >= hat / usual.hat and "groove" or "hat"
     end
     -- Shots may only split or bend on a beat or halfway between two.
     local function bend(t, scene)
@@ -234,7 +273,7 @@ function O.compose(c, plan, v)
     plan.route = Route.compose(c, scenes, star, v)
     for _, scene in ipairs(scenes) do
         local p = scene.phase
-        local step, last, strongest, again = 0, scene.time - 9, nil, 0
+        local step, last, strongest, again, hit = 0, scene.time - 9, nil, 0, nil
         local function support(at, cue)
             cue.machine, cue.scene, cue.phase, cue.star = scene.machine, scene, p, star
             cue.time, cue.launchTime, cue.impactTime, cue.warningTime = at, at, at, at - 0.9
@@ -259,7 +298,7 @@ function O.compose(c, plan, v)
                 end
             else
                 local h = bar.heat
-                local space = (2.9 + (spaces[star] - 2.9) * math.min(1, 1.15 * h)) * (scene.machine == "equalizer" and 0.8 or 1)
+                local space = (2.9 + (spaces[star] - 2.9) * math.min(1, 1.15 * h)) * (scene.machine == "equalizer" and 0.8 or 0.95)
                 local count = h < 0.3 and 1 or h < 0.55 and 2 or h < 0.8 and 3 or 4
                 local name
                 if scene.machine == "drumkit" then
@@ -275,6 +314,14 @@ function O.compose(c, plan, v)
                             lead = lead + o.time - bar.beats[math.floor(o.index)]
                         end
                         local turn = scene.twist and bend(o.time, scene)
+                        -- Kick on the strong beats, snare on the backbeat, like the song.
+                        local voice = name
+                        if name == "groove" then
+                            local even = math.floor(o.index) % 2 == 0
+                            local crack = v(c, "snare", o.time) > 0.7 * v(c, "kick", o.time)
+                            voice = (even or crack and hit == "kick") and "snare" or "kick"
+                            hit = voice
+                        end
                         events[#events + 1] = {
                             machine = scene.machine,
                             scene = scene,
@@ -289,7 +336,7 @@ function O.compose(c, plan, v)
                             warningTime = math.min(lead, o.time - 0.9),
                             pattern = scene.machine,
                             power = o.power,
-                            drum = name,
+                            drum = voice,
                             twist = turn and scene.twist or nil,
                             turn = turn or nil,
                         }

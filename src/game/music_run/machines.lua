@@ -9,8 +9,8 @@ local function clamp(x, l, h)
 end
 
 M.info = {
-    turntable = { name = "TURNTABLE", hint = "Circle the record with the gap" },
-    drumkit = { name = "DRUM KIT", hint = "Kick: slip out.  Hats: find the lane" },
+    turntable = { name = "TURNTABLE", hint = "Ride the record as it turns" },
+    drumkit = { name = "DRUM KIT", hint = "Kick jumps, snare cuts, hats rain" },
     equalizer = { name = "EQUALIZER", hint = "Cross to the open columns" },
 }
 --- The balance of the mix casts the machines, so a song always keeps its own.
@@ -29,6 +29,7 @@ function M.cast(z)
 end
 M.disc = 72
 M.columns = 8
+M.slices = 12
 M.keys = { "bass", "kick", "bass", "snare", "vocals", "other", "snare", "hat" }
 M.drums = { kick = { 640, 150, 58 }, snare = { 390, 122, 38 }, hat = { 890, 122, 40 } }
 
@@ -133,6 +134,24 @@ function M.finish(c, e, v)
     return e
 end
 
+--- Pick the speed that brings a shot to its target exactly on a step of the
+-- song. `far(t)` is the distance it has to cover by then.
+function M.arrive(c, v, from, want, far)
+    local origin, best, speed = v(c, "flowClock", from), math.huge, want
+    for _, t in ipairs(c.plan and c.plan.steps or {}) do
+        if t > from + 4.5 then
+            break
+        elseif t > from + 0.3 then
+            local flown = v(c, "flowClock", t + 0.05) - origin
+            local need = flown > 0 and far(t + 0.05) / flown or 0
+            if need >= 90 and need <= balance.speed and math.abs(need - want) < best then
+                best, speed = math.abs(need - want), need
+            end
+        end
+    end
+    return speed
+end
+
 function M.shoot(p, e, x, y, angle, speed)
     if (x - p.x) ^ 2 + (y - p.y) ^ 2 > 150 ^ 2 then
         e.shots[#e.shots + 1] =
@@ -144,7 +163,17 @@ function M.shape(e, t)
     if e.disc then
         return { disc = e.disc }
     end
-    if e.rise and t < e.time + e.rise then
+    local u = e.rise and clamp((t - e.time) / e.rise, 0, 1) or 1
+    if u < 1 and e.wedges then
+        local wedges = {}
+        for i, w in ipairs(e.wedges) do
+            wedges[i] = { w[1], M.disc + (w[2] - M.disc) * u }
+        end
+        return { wedges = wedges }
+    elseif u < 1 and e.lines then
+        return { lines = e.lines, thick = e.thick * u }
+    end
+    if u < 1 and e.rects then
         local rects = {}
         for i, r in ipairs(e.rects) do
             rects[i] = { r[1], r[4] - (r[4] - r[2]) * math.max(0, t - e.time) / e.rise, r[3], r[4] }
@@ -157,6 +186,25 @@ end
 function M.danger(h, x, y, pad)
     if h.disc then
         return (x - h.disc[1]) ^ 2 + (y - h.disc[2]) ^ 2 < (h.disc[3] + pad) ^ 2
+    end
+    if h.wedges then
+        local dx, dy = x - 640, y - 360
+        local r = math.sqrt(dx * dx + dy * dy)
+        local u = atan(dy, dx)
+        for _, w in ipairs(h.wedges) do
+            local off = math.abs((u - w[1] + pi) % (2 * pi) - pi) - pi / M.slices
+            if r < w[2] + pad and (off <= 0 or off < pi / 2 and r * sin(off) < pad) then
+                return true
+            end
+        end
+        return false
+    elseif h.lines then
+        for _, l in ipairs(h.lines) do
+            if math.abs((x - l[1]) * l[3] + (y - l[2]) * l[4]) < h.thick + pad then
+                return true
+            end
+        end
+        return false
     end
     for _, r in ipairs(h.rects) do
         if x > r[1] - pad and x < r[3] + pad and y > r[2] - pad and y < r[4] + pad then

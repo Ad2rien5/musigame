@@ -1,6 +1,7 @@
 local g = love.graphics
 local sim = require("music_run.runtime")
 local Machines = require("music_run.machines")
+local Route = require("music_run.route")
 local label = require("front.menu").label
 -- Pink hurts, amber warns, mint is safe. Nothing else may use those colors.
 local V = {}
@@ -100,6 +101,20 @@ local function shots(a, e, faint)
     end
 end
 
+-- Slices of the record and drum sticks. Both fill the room like the columns do.
+function V.slab(h, mode, grow)
+    grow = grow or 0
+    for _, w in ipairs(h.wedges or {}) do
+        local half = pi / Machines.slices - 0.012
+        g.arc(mode, 640, 360, w[2] + grow, w[1] - half, w[1] + half, 10)
+    end
+    for _, l in ipairs(h.lines or {}) do
+        local x, y, k = l[4] * 1500, -l[3] * 1500, (h.thick or 0) + grow
+        local ox, oy = l[3] * k, l[4] * k
+        g.polygon(mode, l[1] - x + ox, l[2] - y + oy, l[1] + x + ox, l[2] + y + oy, l[1] + x - ox, l[2] + y - oy, l[1] - x - ox, l[2] - y - oy)
+    end
+end
+
 -- The next strike glows steadily. Later ones only blink at their call.
 local function announce(a, e, nearest)
     local t = a.time
@@ -124,6 +139,14 @@ local function announce(a, e, nearest)
         g.setLineWidth(3)
         for _, b in ipairs(e.shots) do
             g.line(b.x, 76, b.x, 92 + 16 * u)
+        end
+    elseif e.wedges or e.lines then
+        if nearest then
+            tint(amber, 0.16 * alpha)
+            V.slab(e, "fill")
+            tint(amber, 0.8 * alpha)
+            g.setLineWidth(2)
+            V.slab(e, "line")
         end
     elseif e.rects then
         -- Two overlapping outlines are unreadable. Later strikes only mark their exit.
@@ -158,6 +181,22 @@ local function strike(a, e)
     end
     local h = sim.shape(a.chart, e, a.time)
     local u = math.max(0, 1 - (a.time - e.time) / math.max(0.01, e.stop - e.time))
+    if h.wedges or h.lines then
+        tint(pink, 0.32 + 0.4 * u)
+        V.slab(h, "fill")
+        tint(pink)
+        g.setLineWidth(3)
+        V.slab(h, "line")
+        g.setColor(1, 0.9, 0.94, 0.9)
+        g.setLineWidth(5)
+        for _, w in ipairs(h.wedges or {}) do
+            g.arc("line", "open", 640, 360, w[2] - 3, w[1] - pi / Machines.slices, w[1] + pi / Machines.slices, 10)
+        end
+        for _, l in ipairs(h.lines or {}) do
+            g.line(l[1] - l[4] * 1500, l[2] + l[3] * 1500, l[1] + l[4] * 1500, l[2] - l[3] * 1500)
+        end
+        return
+    end
     for _, r in ipairs(h.rects) do
         tint(pink, 0.32 + 0.4 * u)
         g.rectangle("fill", r[1], r[2], r[3] - r[1], r[4] - r[2])
@@ -175,6 +214,20 @@ local body = {}
 function body.turntable(a, scene, size, pulse)
     local t = a.time
     local r = Machines.disc * size
+    -- The whole room is the record. Its slices play the mix between strikes,
+    -- and it turns the way the melody is about to lead.
+    for i = 0, Machines.slices - 1 do
+        local u = 2 * pi * (i + 0.5) / Machines.slices
+        local h = sim.value(a.chart, i % 2 == 0 and "vocals" or "other", t)
+        g.setColor(0.62, 0.5, 1, 0.1 + 0.16 * h)
+        g.arc("fill", 640, 360, (Machines.disc + 14 + 120 * h) * size, u - pi / 12 + 0.03, u + pi / 12 - 0.03, 8)
+    end
+    g.setLineWidth(1)
+    for i = 1, 9 do
+        g.setColor(0.62, 0.5, 1, 0.07 + 0.08 * pulse)
+        g.circle("line", 640, 360, (Machines.disc + 58 * i) * size)
+    end
+    local rx, ry = Route.at(a.chart.plan.route, t + 0.35)
     g.setColor(0.03, 0.02, 0.07, 0.96)
     g.circle("fill", 640, 360, r + 5)
     local hot = false
@@ -191,7 +244,7 @@ function body.turntable(a, scene, size, pulse)
     g.circle("line", 640, 360, r + 2 + 5 * pulse)
     g.push()
     g.translate(640, 360)
-    g.rotate(t * 3.5)
+    g.rotate(3 * math.atan2(ry - 360, rx - 640))
     for i = 0, 1 do
         g.setColor(1, 1, 1, 0.12)
         g.arc("fill", 0, 0, r * 0.95, i * pi, i * pi + 0.35)

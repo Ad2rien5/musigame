@@ -186,7 +186,7 @@ local function danger(kind, h, x, y, pad)
     if h.waiting then
         return false
     end
-    if h.disc or h.rects then
+    if h.disc or h.rects or h.wedges or h.lines then
         return Machines.danger(h, x, y, pad)
     end
     if h.shots then

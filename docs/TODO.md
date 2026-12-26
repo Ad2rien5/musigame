@@ -18,23 +18,34 @@ Playtest of `6a31cd3`: no marker should show the way out and nothing should chas
 - [x] Choose a stretch of song that opens low, peaks late and comes down.
 - [x] Drive shot speed, strike rate, density, route size and stage light from one heat curve.
 - [x] Bring enemies in one by one after the opening, in bars where the machine rests.
-- [ ] Playtest one 3-star song. Can the player feel the way out and the change of tempo?
+Playtest of `d85c84a`: the Equalizer is good, the other machines are not there yet and the game should react to the music much more. Measured cause: columns hit the player on the beat, but rings and curtains arrived at random moments.
 
-## 2. AI level designer
+## 2. The danger lands on the beat
 
-- [ ] Propose several routes and attacks for each section and grow the best drafts with beam search.
-- [ ] Test drafts with delayed, cautious and corner bots.
+- [x] Move every shot in steps, so the world lunges on each beat.
+- [x] Pick shot speeds that reach the opening exactly on a step.
+- [x] Turn the arena into a record whose slices burst on the beat.
+- [x] Give each drum its own attack: a jumping kick wave, crossing snare cuts and hi-hat rain.
+- [ ] Playtest Believer and Thunderstruck. Do the record and drums feel as good as the Equalizer?
+
+## 3. A living stage
+
+- [ ] Let the walls breathe with the bass and open on the drop.
+- [ ] Freeze everything in short silences and release it together.
+- [ ] Draw the sung melody as a ribbon that pays Flow to those who stay near it.
+
+## 4. The drop escape
+
+- [ ] Scroll the arena for 8 to 12 seconds at the climax, with gates that open on beats. Nothing chases the player.
+- [ ] End 5-star songs with a scene that combines the machines.
+
+## 5. AI level designer
+
+- [ ] Propose machines, routes and elements per section, test them with bots and keep the best level per recording.
 - [ ] Score music fit, target difficulty, variety, returning phrases and visual simplicity.
-- [ ] Reject drafts that cannot be solved or can be camped. Cache the winner per recording.
-- [ ] Show the number of drafts and the reason for the choice on the preparing screen. Aim for 20 seconds.
+- [ ] Show the number of drafts and the reason for the choice on the preparing screen.
 
-## 3. Chases and the remaining attacks
-
-- [ ] Scroll the arena for 8 to 12 seconds at the drop and strongest chorus, at most twice per song.
-- [ ] Add spiral arms, staircase columns and a snare stream.
-- [ ] End 5-star songs with a boss scene that combines what the song has shown.
-
-## 4. Release
+## 6. Release
 
 - [ ] Rewrite the tutorial, which still shows old attacks.
 - [ ] Ship designed campaign levels and build the missing stem maps.

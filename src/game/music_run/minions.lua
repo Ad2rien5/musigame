@@ -294,10 +294,13 @@ function N.fire(a, q, v)
             b.kind, e.heads[i] = "homer", b
         end
     else
+        local fast = Machines.arrive(a.chart, v, q.time, balance.speed, function()
+            return math.sqrt((p.x - x) ^ 2 + (p.y - y) ^ 2)
+        end)
         for row = 0, q.star > 3 and 1 or 0 do
             for i = -1, 1 do
                 local u = aim + 0.17 * i
-                Machines.shoot(p, e, x - 34 * row * cos(u), y - 34 * row * sin(u), u, balance.speed)
+                Machines.shoot(p, e, x - 34 * row * cos(u), y - 34 * row * sin(u), u, fast)
             end
         end
         for _, b in ipairs(e.shots) do

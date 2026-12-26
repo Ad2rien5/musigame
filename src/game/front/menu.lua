@@ -53,7 +53,7 @@ local function rows(s)
     elseif s.state=="won" or s.state=="lost" then
         return {{"retry","Retry","R"},{"back","Main menu","ESC"}}
     end
-    return {{"run","Play","ENTER"},{"popular","My music","H"},{"library","Campaign","B"},
+    return {{"run","Play","ENTER"},{"mode","Mode   /   "..require("music_run.balance").modes[s.mode].name,"L"},{"popular","My music","H"},{"library","Campaign","B"},
         {"guide","Tutorial","T"},{"settings","Settings","S"},{"lab","AI Lab","P"}}
 end
 
@@ -67,7 +67,7 @@ end
 function Menu.hit(s,mx,my)
     local x,y,w=layout(s)
     for i,b in ipairs(rows(s)) do
-        local top=y+(i-1)*((s.state=="settings" or s.state=="menu") and (s.state=="menu" and 62 or 52) or 58)
+        local top=y+(i-1)*((s.state=="settings" or s.state=="menu") and (s.state=="menu" and 60 or 52) or 58)
         if mx>=x and mx<=x+w and my>=top and my<=top+48 then return b[1] end
     end
     if s.state=="menu" and mx>=780 and mx<=1020 and my>=345 and my<=390 then return "preview" end
@@ -78,7 +78,7 @@ end
 
 local function buttons(s)
     local x,y,w=layout(s)
-    for i,b in ipairs(rows(s)) do button(b,x,y+(i-1)*((s.state=="settings" or s.state=="menu") and (s.state=="menu" and 62 or 52) or 58),w,48,i==1) end
+    for i,b in ipairs(rows(s)) do button(b,x,y+(i-1)*((s.state=="settings" or s.state=="menu") and (s.state=="menu" and 60 or 52) or 58),w,48,i==1) end
 end
 
 function Menu.draw(s)
@@ -131,7 +131,7 @@ function Menu.draw(s)
         label(16,"D    /    Next track",690,585,violet,420)
 
     end
-    label(14,"WASD    /    Move       ·       Hold Shift    /    Move slowly       ·       Graze shots for points",640,621,dim,520)
+    label(14,"WASD    /    Move       ·       Hold Shift    /    Move slowly       ·       Graze shots for points",560,621,dim,680)
     label(14,s.message or "Drop MP3, WAV or OGG here. Press T to learn the controls.",88,680,dim)
 end
 

@@ -167,7 +167,7 @@ end
 local function action(name)
     if not name then return end
     FX.play(s,"menu")
-    if s.preview and name~="difficulty" then
+    if s.preview and name~="difficulty" and name~="mode" then
         stopPreview()
         if name=="preview" then return end
     end
@@ -214,6 +214,9 @@ local function action(name)
     elseif name=="difficulty" then
         s.level=({Normal="Hard",Hard=(s.badges.Normal or s.badges.Hard) and "Expert" or "Easy",Expert="Easy",Easy="Normal"})[s.level]
         Profile.refresh(s)
+        Profile.save(s)
+    elseif name=="mode" then
+        s.mode=({easy="normal",normal="hell",hell="easy"})[s.mode]
         Profile.save(s)
     elseif name=="settings" then s.state="settings"
     elseif name=="adaptive" or name=="effects" or name=="shake" or name=="director" then
@@ -271,7 +274,7 @@ function love.keypressed(key,_,repeated)
             local old=({v="play",l="difficulty"})[key]
             if old then action(old);return end
         end
-        action(({["return"]="run",n="run",p="lab",b="library",h="popular",t="guide",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings"})[key])
+        action(({["return"]="run",n="run",p="lab",b="library",h="popular",t="guide",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="mode"})[key])
     elseif s.state=="practice" then
         local p=s.practice
         if key=="escape" then back()

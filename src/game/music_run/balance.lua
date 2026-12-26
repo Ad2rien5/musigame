@@ -7,12 +7,12 @@ return {
     warning = 1.3,
     gapScale = 1.25,
     caps = { 80, 130, 190, 260, 350 },
-    -- The same choreography for everyone. Only the room, the speed and
-    -- the number of shots change.
+    -- The same choreography for everyone. `live` is how many shots a chorus keeps
+    -- in the air per star, so a busy drummer never decides the difficulty.
     modes = {
-        easy = { gap = 1.15, speed = 0.88, arms = 0, chain = 1 },
-        normal = { gap = 0.7, speed = 1, arms = 1, chain = 2 },
-        hell = { gap = 0.52, speed = 1.16, arms = 3, chain = 3 },
+        easy = { name = "Relaxed", live = { 30, 40, 50, 65, 80 }, speed = 0.86, hunters = 1, fan = 3 },
+        normal = { name = "Normal", live = { 45, 60, 80, 105, 130 }, speed = 1, hunters = 2, fan = 3 },
+        hell = { name = "Hell", live = { 80, 105, 135, 170, 210 }, speed = 1.14, hunters = 3, fan = 5 },
     },
     recovery = 3,
     aimCooldown = 3,

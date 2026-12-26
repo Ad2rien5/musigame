@@ -23,7 +23,7 @@ function F.measure(a, sim, make)
     while t < plan.finish do
         while events[index] and events[index].warningTime <= t do
             local q = events[index]
-            if q.scene.style and not q.support and q.voice ~= "aim" and q.time > plan.start then
+            if q.scene.style and not q.support and q.voice ~= "stream" and q.time > plan.start then
                 for _, e in ipairs(make(a, q, sim.value)) do
                     if e.kind ~= "disc" then
                         live[#live + 1] = e

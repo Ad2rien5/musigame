@@ -348,7 +348,14 @@ function N.fire(a, q, v)
     end
     local e = Machines.event(q, "aimed")
     local x, y
+    local flying = 0
     if guest == "homing" then
+        for _, o in ipairs(a.active) do
+            flying = flying + (o.homing and a.time < o.stop and o.homing.turns > 0 and #o.heads or 0)
+        end
+        if flying >= balance.modes[a.chart.mode or "normal"].hunters then
+            return
+        end
         e.kind = "hunter"
         if not a.taught then
             a.taught, a.notice = true, { time = a.time, text = "HUNTER   >   LURE IT INTO AN ENEMY" }
@@ -376,7 +383,7 @@ function N.fire(a, q, v)
     local aim = atan(p.y - y, p.x - x)
     if guest == "homing" then
         -- They leave sideways first, so the curve back is easy to see.
-        local n = q.enemy and 1 or ({ 1, 1, 2, 2, 3 })[q.star]
+        local n = q.enemy and 1 or math.min(balance.modes[a.chart.mode or "normal"].hunters - flying, ({ 1, 1, 2, 2, 3 })[q.star])
         for i = 1, n do
             local side = n == 1 and (q.scene.index % 2 == 0 and 0.9 or -0.9) or 2 * (i - 1) / (n - 1) - 1
             Machines.shoot(p, e, x, y, aim + 0.95 * side, 200 + 8 * q.star)

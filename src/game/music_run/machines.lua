@@ -320,4 +320,5 @@ function M.danger(h, x, y, pad)
     end
     return false
 end
+M.exit = exit
 return M

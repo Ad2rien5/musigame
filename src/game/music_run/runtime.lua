@@ -680,6 +680,7 @@ function M.update(a, at, dx, dy)
                     end
                     e.damaged = true
                     a.source = source
+                    a.struck = { time = t, voice = e.voice or source, x = p.x, y = p.y }
                     if not Power.absorb(a, M.shape) then
                         a.hp, a.immune = a.hp - 1, t + (c.plan and balance.immunity or 1.5)
                     end

@@ -1,4 +1,5 @@
 local json = require("vendor.json")
+local Score = require("music_run.score")
 local C = {}
 local bundled, localCards
 local function read(name)
@@ -17,7 +18,7 @@ function C.card(s, entry)
     local card = entry.card
         or bundled[entry.id]
         or digest and (ranks["card17:" .. digest] or localCards[digest])
-    return card, ranks["clear18:" .. (digest or card and card.id or "")]
+    return card, ranks[Score.clear(s.mode, digest or card and card.id or "")]
 end
 function C.order(s, entries)
     for _, e in ipairs(entries) do
@@ -41,7 +42,7 @@ function C.order(s, entries)
         e.chapter = math.ceil(i / 4)
         e.bossStage = i % 4 == 0 or i == #entries
         if e.card then
-            e.clear = (s.ranks or {})["clear18:" .. e.card.id]
+            e.clear = (s.ranks or {})[Score.clear(s.mode, e.card.id)]
         end
     end
 end

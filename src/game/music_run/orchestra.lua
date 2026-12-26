@@ -528,19 +528,30 @@ function O.compose(c, plan, v, design)
                 end
             end
         end
+        local voiced = {}
+        if scene.style then
+            Voices.settle(c, scene, v)
+        end
         for b = scene.special and #scene.bars + 1 or number == 1 and 2 or 1, #scene.bars do
             local bar = scene.bars[b]
             local after, chorus = scenes[number + 1], scene.style.name == "chorus"
             local function emit(cue)
+                if cue.chase then
+                    support(cue.time, { enemy = "homing", chase = true })
+                    return
+                end
                 step = step + 1
                 cue.machine, cue.scene, cue.phase, cue.star, cue.step = scene.machine, scene, p, star, step
                 cue.force, cue.seed, cue.mode = scene.heat, p.id or scene.index, c.mode
                 cue.launchTime, cue.impactTime = cue.time, cue.time
                 cue.warningTime = cue.time - (cue.lead or 0.9)
                 cue.pattern, cue.sprite = scene.machine, Signature.sprite[plan.signature.family]
+                if cue.voice then
+                    voiced[#voiced + 1] = cue
+                end
                 events[#events + 1] = cue
             end
-            local answer = scene.guest and ((b - 2) % 4 == 3 or #scene.bars < 7 and #scene.bars > 3 and b == #scene.bars - 1)
+            local answer = scene.guest and (Voices.rests(scene, b) and b > 1 or scene.style.name == "verse" and b % 4 == 0)
             -- The song signs the first bar of every chorus and returns to it later.
             local sign = chorus and (b - 1) % 8 == 0 and #bar.beats > 1
             if sign then
@@ -572,6 +583,9 @@ function O.compose(c, plan, v, design)
                     end
                 end
             end
+        end
+        if scene.style then
+            Voices.fit(c, scene, voiced, v)
         end
     end
     -- The machine can only fall apart on the last beat of the last hot scene, so

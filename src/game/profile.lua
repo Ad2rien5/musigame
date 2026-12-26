@@ -1,6 +1,6 @@
 local json=require("vendor.json")
 local Profile={}
-local defaults={level="Normal",effects=true,shake=true,adaptive=true,director=true,habits=false,
+local defaults={level="Normal",mode="easy",effects=true,shake=true,adaptive=true,director=true,habits=false,
     rhythmVolume=40,volume=70,sfx=50,fullscreen=false,taught=false,tutorialVersion=0}
 local function read(path)
     local ok,value=pcall(json.decode,love.filesystem.read(path) or "{}")
@@ -17,6 +17,7 @@ function Profile.load(s)
         if type(prefs[k])==type(v) then s[k]=prefs[k] end
     end
     if not ({Easy=true,Normal=true,Hard=true,Expert=true})[s.level] then s.level="Normal" end
+    if not require("music_run.balance").modes[s.mode] then s.mode=defaults.mode end
     for _,k in ipairs({"volume","sfx","rhythmVolume"}) do s[k]=math.min(100,math.max(0,s[k])) end
     s.badges=type(prefs.badges)=="table" and prefs.badges or {}
     if s.level=='Expert' and not (s.badges.Normal or s.badges.Hard) then s.level='Hard' end

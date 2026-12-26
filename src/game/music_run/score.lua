@@ -69,9 +69,14 @@ function S.copy(s)
     end
     return copy
 end
+--- Every mode keeps its own ranks. Older ones stay in the file untouched.
+function S.clear(mode, id)
+    return "clear18:" .. (mode or "normal") .. ":" .. id
+end
 function S.key(track, r)
     return table.concat({
         "run18",
+        r.chart.mode or "normal",
         track.audioId,
         r.chart.version or (r.chart.basic and "basic" or "stems"),
         r.full and "full" or r.chart.plan and r.chart.plan.bossStage and "boss" or "level",

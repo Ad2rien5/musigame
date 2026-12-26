@@ -93,7 +93,7 @@ for _, name in ipairs({ "turntable", "drumkit", "equalizer", "strings", "lasers"
     for star = 1, 5, 2 do
         local c = level(star, "normal", name)
         local sum, _, heard = shots(c)
-        assert(heard.kick and heard.lead and heard.aim, name .. star .. tostring(heard.kick) .. tostring(heard.lead) .. tostring(heard.aim))
+        assert(heard.kick and heard.lead and heard.fan and heard.siege, name .. star)
         assert(sum.chorus >= 2.5 * sum.verse, name .. " chorus " .. sum.chorus .. " verse " .. sum.verse)
         local worst, lost = Fair.measure(M.new(c, c.plan.start, c.duration), M, Attacks.make)
         assert(#lost == 0, name .. " leaves no way")
@@ -134,5 +134,44 @@ do
     assert(e.shots[1].gone and not e.shots[2].gone and not e.shots[3].gone)
     Voices.guard(g, e, 2)
     assert(e.shots[3].gone)
+end
+-- A fan keeps the aim of its call. A stream looks again at every birth, once.
+do
+    local c = normal
+    local g = M.new(c, c.plan.start, c.duration)
+    local seen = {}
+    for _, q in ipairs(c.plan.events) do
+        if (q.voice == "fan" or q.voice == "stream") and not seen[q.voice] then
+            seen[q.voice] = true
+            g.player.x, g.player.y = 300, 500
+            local e = Attacks.make(g, q, M.value)[1]
+            g.player.x, g.player.y = 1000, 300
+            local last = e.shots[#e.shots]
+            Voices.guard(g, e, 1e9)
+            local x, y = last.px or last.x, last.py or last.y
+            local function off(tx, ty)
+                return math.abs(last.dx * (ty - y) - last.dy * (tx - x))
+            end
+            if q.voice == "stream" then
+                assert(off(1000, 300) < 1, "a stream follows")
+                local dx = last.dx
+                g.player.x = 200
+                Voices.guard(g, e, 1e9)
+                assert(last.dx == dx, "a born shot never turns")
+            else
+                local middle = e.shots[1 + math.floor(#e.shots / 2)]
+                assert(e.target.x == 300 and off(1000, 300) > 60 and middle.speed <= 250)
+            end
+        end
+    end
+    assert(seen.fan and seen.stream)
+end
+-- Every mode keeps the chorus near its own number of shots.
+for _, c in ipairs({ easy, normal, hell }) do
+    for _, s in ipairs(c.plan.scenes) do
+        if s.style and s.style.name == "chorus" then
+            assert(s.crowd > 0.7 and s.crowd < 1.35, "crowd " .. s.crowd)
+        end
+    end
 end
 print("PASS: groove pattern, instruments, modes and ways through")

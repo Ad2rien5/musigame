@@ -198,11 +198,32 @@ local function announce(a, e, nearest)
     end
     if e.kind == "voice" then
         -- Every source glows before it fires. Many can be read at once.
-        local w = 1 - math.min(1, (e.time - t) / 0.55)
+        local w = 1 - math.min(1, (e.time - t) / (e.voice == "siege" and 1.3 or 0.55))
         if w <= 0 then
             return
         end
         tint(amber, 0.15 + 0.65 * w * w)
+        if e.voice == "siege" then
+            -- The ring stands around the player before it starts to close.
+            for _, b in ipairs(e.shots) do
+                g.circle("fill", b.x, b.y, 3 + 5 * w)
+            end
+            return
+        elseif e.voice == "fan" then
+            -- Dashes point along the locked aim, so the shot reads as personal.
+            local b = e.shots[1 + math.floor(#e.shots / 2)]
+            local x, y = b.px or b.x, b.py or b.y
+            local dx, dy = e.target.x - x, e.target.y - y
+            local far = math.max(1, math.sqrt(dx * dx + dy * dy))
+            g.setLineWidth(2)
+            for d = 20, far * w, 28 do
+                g.line(x + dx / far * d, y + dy / far * d, x + dx / far * (d + 12), y + dy / far * (d + 12))
+            end
+            g.circle("line", e.target.x, e.target.y, 30 - 10 * w)
+        elseif e.voice == "stream" then
+            g.setLineWidth(3)
+            g.circle("line", e.muzzle.x, e.muzzle.y, 24 - 12 * w)
+        end
         for _, b in ipairs(e.shots) do
             if not b.from then
                 local far = 6 + 12 * w

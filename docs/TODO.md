@@ -104,12 +104,19 @@ Measured cause: shots were erased around a hidden way, so the player only follow
 - [x] Smaller contact point and half speed while Shift is held.
 - [x] Prove with a space-time search that at least 30% of the room stays reachable at every moment (`fair.lua`).
 - [ ] Playtest: did you find your own way? Did the chorus explode? Which instrument fired what? Was it fair? Did you want another run?
-- [ ] Show the three modes (easy, normal, hell) in the menu and keep records per mode.
-- [ ] Grazed shots turn around and hit the machine on the next beat. The machine changes at one and two thirds of the damage.
 - [ ] Soft or hard motion character and one big moment per song.
 - [ ] Teach the designer which instrument plays which section. Its trials now take 20 to 30 seconds, so it is paused and the default level starts at once.
 
-## 13. Release
+## 13. A duel with the music
+
+- [x] Every mode and star has its own number of shots in the air. The song sets the rhythm, no longer the crowd.
+- [x] Four attacks look for the player: snares fire an aimed fan, hats a stream that follows, long notes a hunter and the chorus a closing ring.
+- [x] Relaxed, Normal and Hell in the menu, with their own records. The first start is Relaxed.
+- [ ] Grazed shots turn around and hit the machine on the next beat. The opening bar doubles the damage.
+- [ ] A hit clears the shots nearby and marks what caused it.
+- [ ] Playtest: is it fair now? Did the shots feel meant for you? Is grazing back fun?
+
+## 14. Release
 
 - [ ] Rewrite the tutorial, which still shows old attacks.
 - [ ] Ship designed campaign levels and build the missing stem maps.

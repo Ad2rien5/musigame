@@ -1,6 +1,7 @@
 local balance = require("music_run.balance")
 local Machines = require("music_run.machines")
 local Route = require("music_run.route")
+local Signature = require("music_run.signature")
 -- Each attack is one big shape and asks for one move. It is a wall with a
 -- single opening, which lies where the melody leads at that moment.
 local A = {}
@@ -101,10 +102,6 @@ function build.turntable(c, q, v)
             e.wedges[#e.wedges + 1] = { u, edge * (0.94 + 0.12 * v(c, i % 2 == 0 and "vocals" or "other", q.time)) }
         end
     end
-    -- When the song is hot, every other strike also throws a ring.
-    if q.force > 0.55 and q.step % 2 == 0 then
-        return { e, ring(c, q, v, "groove", 640, 360, Machines.disc) }
-    end
     return { e }
 end
 
@@ -184,12 +181,7 @@ function build.drumkit(c, q, v)
         return slash(c, q)
     end
     if q.drum == "kick" then
-        local list = shock(c, q)
-        if q.force > 0.6 and q.step % 2 == 0 then
-            local d = Machines.drums.kick
-            list[#list + 1] = ring(c, q, v, "kick", d[1], d[2], d[3])
-        end
-        return list
+        return shock(c, q)
     end
     local e = Machines.event(q, "hat")
     local fast = Machines.arrive(c, v, q.time, speed(q), function(t)
@@ -237,6 +229,69 @@ function build.equalizer(c, q, v)
     return #caps.shots > 0 and { bars, caps } or { bars }
 end
 
+--- The song's own pattern unfolds one layer per step. Every layer is cut around
+-- the route like any other attack. At the climax alternate layers bend.
+local function signature(c, q, v)
+    local s, list = c.plan.signature, {}
+    local ox, oy, radius = Machines.origin(q.machine)
+    for k, at in ipairs(q.layers) do
+        local family = q.duet and k % 2 == 0 and s.second or s.family
+        local item = { step = q.step + k, twist = k % 2 == 1 and q.twist or false, time = at, turn = false }
+        for _, t in ipairs(item.twist and c.plan.steps or {}) do
+            if t >= at + 0.5 and t < math.min(at + 1.1, q.scene.clear) then
+                item.turn = item.turn or t
+            end
+        end
+        item.twist = item.twist ~= "needle" and item.turn and item.twist or false
+        setmetatable(item, { __index = q })
+        local e = Machines.event(q, "signature")
+        e.item, e.shots, e.family = item, {}, family
+        e.time, e.impactTime, e.launchTime = at, at, at
+        e.warningTime = q.warningTime + at - q.time
+        local flat = family == "wave" and q.machine ~= "turntable"
+        local origin = v(c, "flowClock", at)
+        local shape = flat and Signature.curtain(s, 1.15 * spacing[q.star], k) or Signature.layer(s, family, q.star, k)
+        if q.machine == "equalizer" then
+            -- Under the ceiling the whole circle opens as a fan.
+            for _, b in ipairs(shape) do
+                b[1] = flat and b[1] or 0.05 * pi + 0.45 * b[1]
+            end
+        end
+        local function pace(u)
+            local best, value = math.huge, 1
+            for _, b in ipairs(shape) do
+                local off = math.abs((b[1] - u + pi) % (2 * pi) - pi)
+                if off < best then
+                    best, value = off, b[3]
+                end
+            end
+            return value
+        end
+        local fast = Machines.arrive(c, v, at, 0.85 * speed(q), function(t)
+            local x, y = Route.at(c.plan.route, t)
+            if flat then
+                return y - 74
+            end
+            return (math.sqrt((x - ox) ^ 2 + (y - oy) ^ 2) - radius) / pace(atan(y - oy, x - ox))
+        end)
+        e.from = not flat and { ox, oy, radius } or nil
+        for _, b in ipairs(shape) do
+            local u = flat and pi / 2 or b[1]
+            local dx, dy, own = math.cos(u), math.sin(u), fast * (b[3] or 1)
+            local px, py = flat and b[1] or ox + radius * dx, flat and 74 or oy + radius * dy
+            shot(e, px - b[2] * dx, py - b[2] * dy, u, own)
+            -- Later shots leave the source later. They never start behind it.
+            local x = e.shots[#e.shots]
+            x.kind, x.pace = Signature.sprite[family], b[3]
+            if b[2] > 0 then
+                x.from, x.px, x.py = origin + b[2] / own, px, py
+            end
+        end
+        list[k] = open(c, e, v)
+    end
+    return list
+end
+
 --- The body of the turntable and of the kick drum stay hot for the scene.
 local function body(q)
     local d = q.machine == "turntable" and { 640, 360, Machines.disc }
@@ -250,7 +305,7 @@ local function body(q)
 end
 
 function A.make(a, q, v)
-    local list = build[q.machine](a.chart, q, v)
+    local list = (q.layers and signature or build[q.machine])(a.chart, q, v)
     if a.hot ~= q.scene then
         a.hot = q.scene
         list[#list + 1] = body(q)

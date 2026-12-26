@@ -1,6 +1,7 @@
 local Machines = require("music_run.machines")
 local Route = require("music_run.route")
 local Shots = require("music_run.shots")
+local Signature = require("music_run.signature")
 -- Turns a song into scenes. One machine owns the stage at a time. It calls a
 -- rhythm with harmless light, then answers with the same rhythm for real.
 local O = {}
@@ -314,8 +315,9 @@ function O.compose(c, plan, v)
         climax = (not climax or scene.heat > climax.heat) and scene or climax
     end
     plan.climax = climax
+    plan.signature = Signature.read(c, plan.profile, list, climax.bars, v)
     walls(c, scenes)
-    local joined, bent = 0, 0
+    local joined, bent, signed = 0, 0, 0
     for number, scene in ipairs(scenes) do
         local p = scene.phase
         -- A returning phrase brings its machine and its path back.
@@ -350,6 +352,8 @@ function O.compose(c, plan, v)
             cue.support, cue.pattern = true, scene.guest
             events[#events + 1] = cue
         end
+        -- Short scenes sign early, so every one of them carries the song's pattern.
+        local sign = #scene.bars < 4 and 0 or #scene.bars < 6 and 1 or 2
         for b = 2, #scene.bars - 1 do
             local bar, call = scene.bars[b], scene.bars[b - 1]
             if scene.guest and ((b - 2) % 4 == 3 or #scene.bars < 7 and #scene.bars > 3 and b == #scene.bars - 1) then
@@ -365,6 +369,41 @@ function O.compose(c, plan, v)
                     if two and two - bar.beats[1] > 0.6 then
                         support(two, { minion = math.max(1, scene.minions) })
                     end
+                end
+            elseif (b - 2) % 4 == sign or scene == climax and (b - 2) % 4 == 0 then
+                -- The song signs its name. Plain at first, layered later and bent
+                -- together with its second pattern when the song peaks.
+                local layers, most = {}, math.min(2 + math.ceil(star / 2), math.floor(2 + 3.4 * bar.heat))
+                for _, t in ipairs(plan.steps or plan.beats) do
+                    local free = #layers == 0 and t - last >= 0.9 * spaces[star]
+                        or #layers > 0 and t - layers[#layers] >= 0.36
+                    if t >= bar.time - 0.01 and t < bar.stop - 0.05 and free and #layers < most and v(c, "hush", t + 0.1) < 0.1 then
+                        layers[#layers + 1] = t
+                    end
+                end
+                if #layers > 0 then
+                    step = step + 1
+                    signed = signed + 1
+                    local at = layers[1]
+                    events[#events + 1] = {
+                        machine = scene.machine,
+                        scene = scene,
+                        phase = p,
+                        star = star,
+                        force = bar.heat,
+                        step = step,
+                        time = at,
+                        launchTime = at,
+                        impactTime = at,
+                        warningTime = at - math.max(0.9, math.min(1.6, bar.time - call.time)),
+                        pattern = scene.machine,
+                        power = 1,
+                        layers = layers,
+                        debut = signed == 1,
+                        duet = scene == climax and star > 1,
+                        twist = scene.twist,
+                    }
+                    last = layers[#layers]
                 end
             else
                 local h = bar.heat

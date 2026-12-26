@@ -35,11 +35,11 @@ M.drums = { kick = { 640, 150, 58 }, snare = { 390, 122, 38 }, hat = { 890, 122,
 
 function M.origin(name)
     if name == "turntable" then
-        return 640, 360
+        return 640, 360, M.disc
     elseif name == "drumkit" then
-        return 640, 150
+        return M.drums.kick[1], M.drums.kick[2], M.drums.kick[3]
     end
-    return 640, 84
+    return 640, 84, 20
 end
 
 function M.event(q, kind)
@@ -93,8 +93,9 @@ function M.twist(c, e, v, q, spin)
         for i, b in ipairs(e.shots) do
             list[#list + 1] = b
             local x, y = b.x + b.dx * b.speed * d, b.y + b.dy * b.speed * d
-            local fan = kind == "turn" and { spin * 0.85 }
-                or i % 4 == 2 and (q.star == 5 and fans.burst or fans.split)
+            local flying = (b.from or 0) < at
+            local fan = flying and kind == "turn" and { spin * 0.85 }
+                or flying and i % 4 == 2 and (q.star == 5 and fans.burst or fans.split)
             if fan and x > left and x < right and y > top and y < bottom then
                 b.out, b.kind = at, kind == "split" and "big" or "turner"
                 for _, u in ipairs(fan) do

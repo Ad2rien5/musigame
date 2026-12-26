@@ -158,7 +158,7 @@ for _, name in ipairs({ "turntable", "drumkit" }) do
         local cue = { machine = name, scene = scene, phase = plan.parts[1], star = 4, force = 0.8, unit = 0, step = 1 }
         cue.step = 2
         cue.wait, cue.drum, cue.time, cue.warningTime = 0.6, "kick", at, at - 1
-        cue.twist, cue.turn = kind, at + 0.6
+        cue.layers = { at }
         local e
         for _, x in ipairs(Attacks.make(g, cue, M.value)) do
             e = x.shots and x or e
@@ -166,13 +166,14 @@ for _, name in ipairs({ "turntable", "drumkit" }) do
         for _, x in ipairs(e.shots) do
             x.out = nil
         end
+        cue.twist, cue.turn = kind, at + 0.6
         Machines.twist(c, e, M.value, cue, 1)
         Machines.finish(c, e, M.value)
         local clock = M.value(c, "flowClock", cue.turn)
         local h, parts, parent = M.shape(c, e, cue.turn, true), 0, nil
         for _, b in ipairs(h.shots) do
             local x, y = b.x + b.dx * h.distance, b.y + b.dy * h.distance
-            if not b.from then
+            if b.from ~= clock then
                 parent = { x = x, y = y }
             else
                 parts = parts + 1
@@ -186,13 +187,48 @@ for _, name in ipairs({ "turntable", "drumkit" }) do
             local f = M.shape(c, e, cue.turn + dt, true)
             for _, b in ipairs(f.shots) do
                 local alive = f.clock < b.out and f.clock >= (b.from or 0)
-                assert(alive == Shots.live(f, b) and not (alive and dt < 0 and b.from))
+                assert(alive == Shots.live(f, b) and not (alive and dt < 0 and b.from == clock))
                 assert(not alive or M.danger(e.kind, f, b.x + b.dx * f.distance, b.y + b.dy * f.distance, 4))
             end
         end
     end
 end
 c.plan.route = real
+-- A song signs with its own pattern. It is read from the sound alone, starts
+-- plain, and every family leaves the route open.
+do
+    local Signature = require("music_run.signature")
+    local s, again = c.plan.signature, M.compile(J.decode(raw)).plan.signature
+    assert(s.name == again.name and table.concat(s.contour, " ") == table.concat(again.contour, " "))
+    assert(s.arms >= 3 and s.arms <= 8 and #s.spokes >= 5 and #s.spokes <= 10 and s.family ~= s.second)
+    local z = { vocals = 0.2, other = 0.3, drums = 0.15, bass = 0.25, hat = 0.04 }
+    for layer, family in pairs({ vocals = "flower", other = "spiral", drums = "wheel", bass = "wave", hat = "weave" }) do
+        local old = z[layer]
+        z[layer] = 3 * old
+        assert(Signature.families(z)[1].name == family)
+        z[layer] = old
+    end
+    local first, shapes = nil, {}
+    for _, cue in ipairs(plan.events) do
+        first = first or cue.layers and cue
+    end
+    assert(first and first.debut and not first.twist and #first.layers <= 4)
+    local g, family = M.new(c, plan.start, c.duration), s.family
+    for name in pairs(Signature.sprite) do
+        s.family = name
+        local list = Attacks.make(g, first, M.value)
+        shapes[name] = #list[1].shots
+        for k in ipairs(first.layers) do
+            local e = list[k]
+            assert(e.kind == "signature" and e.time == first.layers[k] and #e.shots >= 8, name)
+            for t = e.time, e.stop, 1 / 60 do
+                local x, y = Route.at(plan.route, t)
+                assert(not M.danger(e.kind, M.shape(c, e, t, true), x, y, 4), name)
+            end
+        end
+    end
+    s.family = family
+end
 -- Living enemies: limited turns, one path at a time and the same run at any frame rate.
 do
     local Minions = require("music_run.minions")

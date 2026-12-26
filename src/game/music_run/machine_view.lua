@@ -29,6 +29,22 @@ local outline = {
     boid = function(grow)
         g.polygon("fill", 13 + 1.5 * grow, 0, -9 - grow, -9 - grow, -5 - grow, 0, -9 - grow, 9 + grow)
     end,
+    petal = function(grow)
+        g.ellipse("fill", 0, 0, 12 + grow, 7.4 + grow)
+    end,
+    drop = function(grow)
+        g.circle("fill", 3, 0, 7.6 + grow)
+        g.polygon("fill", 1, -7.4 - grow, 1, 7.4 + grow, -15 - 1.6 * grow, 0)
+    end,
+    bead = function(grow)
+        g.rectangle("fill", -8 - grow, -8 - grow, 16 + 2 * grow, 16 + 2 * grow, 4)
+    end,
+    scale = function(grow)
+        g.arc("fill", -5 - 0.4 * grow, 0, 13 + grow, -1.25, 1.25)
+    end,
+    shard = function(grow)
+        g.polygon("fill", 13 + 1.5 * grow, 0, 0, -7.6 - grow, -13 - 1.5 * grow, 0, 0, 7.6 + grow)
+    end,
     turner = function(grow)
         g.polygon("fill", 11 + 1.4 * grow, 0, -7 - grow, -9 - grow, -3 - grow, 0, -7 - grow, 9 + grow)
     end,
@@ -71,8 +87,9 @@ local function shots(a, e, faint)
     if soon > 0 then
         g.setLineWidth(1.5)
         tint(amber, 0.55 * soon)
+        local at = e.homing and clock or sim.value(a.chart, "flowClock", e.turn) - 1e-6
         for _, b in ipairs(rays.shots) do
-            if b.from and b.from > clock then
+            if b.from and b.from > clock and b.from >= at and b.px then
                 local s = b.kind == "homer" and 64 or 34
                 s = s / math.max(1, math.sqrt(b.dx * b.dx + b.dy * b.dy))
                 g.line(b.px, b.py, b.px + b.dx * s, b.py + b.dy * s)
@@ -147,7 +164,19 @@ local function announce(a, e, nearest)
         tint(amber, 0.4 + 0.5 * u)
         g.setLineWidth(3)
         g.circle("line", e.disc[1], e.disc[2], e.disc[3] + 6)
-    elseif e.kind == "groove" or e.kind == "kick" and e.from then
+    elseif e.kind == "signature" then
+        if not nearest then
+            return
+        end
+        -- The pattern draws itself small before it flies.
+        tint(amber, alpha)
+        for _, b in ipairs(e.shots) do
+            if not b.parent then
+                local far = e.from and (14 + 40 * u) * (b.pace or 1) or 10 + 22 * u
+                g.circle("fill", (b.px or b.x) + b.dx * far, (b.py or b.y) + b.dy * far, b.from and 1.6 or 3.2)
+            end
+        end
+    elseif e.from then
         -- The ring closes in on its source and lets go on the beat.
         local d = e.from
         tint(amber, alpha)
@@ -563,6 +592,17 @@ function V.banner(a)
     local info, age = Machines.info[scene.machine], a.time - scene.time
     label(16, info.name, 64, 666, amber, 300, "left")
     local hint = info.hint
+    local mark = a.chart.plan.signature
+    for _, q in ipairs(mark and a.memory.events or {}) do
+        local since = q.layers and a.time - q.warningTime or -1
+        if since >= 0 and since < 2.4 and (q.debut or q.duet) then
+            -- The song signs its name when the pattern first appears and at the peak.
+            local alpha = math.min(1, since * 4, (2.4 - since) * 2)
+            label(14, "SONG SIGNATURE", 0, 566, { amber[1], amber[2], amber[3], alpha }, 1280)
+            label(36, q.debut and mark.name or mark.name .. "  +  " .. mark.other, 0, 584, { 1, 1, 1, alpha }, 1280)
+            break
+        end
+    end
     label(14, hint, 64, 690, { 0.63, 0.69, 0.83 }, 420, "left")
     -- Say out loud what the Director noticed about the player.
     local note = a.notice

@@ -6,10 +6,6 @@ return {
     aimed = 350,
     warning = 1.3,
     gapScale = 1.25,
-    -- Orchestra: charge seconds, base speed, lane radius and live shots per star.
-    charge = 0.55,
-    voice = 150,
-    lane = { 50, 48, 46, 44, 42 },
     caps = { 80, 130, 190, 260, 350 },
     recovery = 3,
     aimCooldown = 5,

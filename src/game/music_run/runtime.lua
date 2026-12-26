@@ -3,6 +3,7 @@ local balance = require("music_run.balance")
 local M = {}
 local Level = require("music_run.level")
 local Impact = require("music_run.impact")
+local Machines = require("music_run.machines")
 local Orchestra = require("music_run.orchestra")
 function M.compile(c, boss, path)
     require("music_run.timeline").attach(c, path)
@@ -134,6 +135,9 @@ end
 
 -- One geometry definition for previews, the route filter and contact tests.
 function M.shape(c, e, t, forecast)
+    if e.machine and not e.shots then
+        return Machines.shape(e, t)
+    end
     if e.motion and e.shots then
         return Impact.shape(c, e, t, M.value, forecast)
     end
@@ -175,6 +179,9 @@ end
 local function danger(kind, h, x, y, pad)
     if h.waiting then
         return false
+    end
+    if h.disc or h.rects then
+        return Machines.danger(h, x, y, pad)
     end
     if h.shots then
         return Shots.danger(h, x, y, pad)
@@ -382,34 +389,23 @@ end
 local function schedule(a, item)
     local t = item.time
     local intensity = M.value(a.chart, "energy", t)
-    if t >= a.finish or t - a.time < (item.stem and 0.3 or 0.75) or intensity < 0.025 then
+    if t >= a.finish or t - a.time < (item.machine and 0.3 or 0.75) or intensity < 0.025 then
         return
     end
     local level = Director.level(a.memory, t)
-    if item.stem and item.stem ~= "solo" then
+    if item.machine then
         local d = a.director
         local still = d.style == "camping" or d.style == "edge"
-        if still and item.stem ~= "hat" and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
+        if still and not item.support and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
             a.lastAim = t
-            local cue = setmetatable({
-                motion = "Hunter",
-                pattern = "needle",
-                impactTime = t + 0.9,
-            }, { __index = item })
-            local aimed = B.make(a, cue, "needle", level, intensity, M.value, 5)
-            if aimed and Impact.lock(a, aimed, cue) then
-                a.active[#a.active + 1] = aimed
-            end
+            a.active[#a.active + 1] = Machines.support(a, item, M.value)
         end
-        local e = Orchestra.volley(a, item, M.value)
-        local room = balance.caps[item.phase.difficulty] - Orchestra.live(a, t, M.value)
-        if a.lane and Orchestra.carve(a, e, M.value, room) then
+        a.room = balance.caps[item.star] - Orchestra.live(a, t, M.value)
+        for _, e in ipairs(Machines.attack(a, item, M.value)) do
             a.active[#a.active + 1] = e
-            a.stats.kinds[e.kind] = (a.stats.kinds[e.kind] or 0) + 1
-            a.decision = item.stem .. " / " .. e.kind
-        else
-            a.stats.skipped = a.stats.skipped + 1
         end
+        a.stats.kinds[item.pattern] = (a.stats.kinds[item.pattern] or 0) + 1
+        a.decision = item.machine .. " / " .. (still and d.style or "beat")
         return
     end
     if a.chart.barrage then
@@ -437,7 +433,7 @@ local function schedule(a, item)
         end
         local groups = 0
         for _, other in ipairs(a.active) do
-            if other.stop >= t and not (other.stem and item.stem) then
+            if other.stop >= t then
                 groups = groups + 1
                 capacity = capacity - #(other.shots or {})
                 if (pick == "gate" or pick == "beam") and not other.shots then
@@ -475,13 +471,7 @@ local function schedule(a, item)
                     return
                 end
             end
-            if item.stem then
-                -- The running lane search sees this wall before it launches.
-                e.solo = true
-                a.active[#a.active + 1] = e
-                a.stats.kinds[e.kind] = (a.stats.kinds[e.kind] or 0) + 1
-                a.decision = item.musicSource .. " / " .. e.kind
-            elseif accept(a, item, e) and pick == "needle" then
+            if accept(a, item, e) and pick == "needle" then
                 a.lastAim = t
             end
         end
@@ -562,7 +552,13 @@ function M.new(c, start, duration, full, memory, model)
         a.checkpoint = a.checkpoint + 1
     end
     memory.snapshots[start] = Score.copy(a.score)
-    while a.memory.events[a.index] and a.memory.events[a.index].time < start + 0.8 do
+    while
+        a.memory.events[a.index]
+        and (
+            a.memory.events[a.index].time < start + 0.8
+            or a.memory.events[a.index].machine and a.memory.events[a.index].warningTime < start
+        )
+    do
         a.index = a.index + 1
     end
     return a
@@ -611,7 +607,7 @@ function M.update(a, at, dx, dy)
                     if not e.damaged then
                         a.dodged = (a.dodged or 0) + 1
                     end
-                    if not e.stem or e.scored then
+                    if not e.machine or e.scored then
                         Score.complete(a.score, e)
                     end
                 end
@@ -621,10 +617,10 @@ function M.update(a, at, dx, dy)
             elseif e.held then
                 table.remove(a.active, i)
             elseif t >= e.time and t >= a.immune then
-                local h = M.shape(c, e, t, e.stem ~= nil)
+                local h = M.shape(c, e, t, e.machine ~= nil)
                 if danger(e.kind, h, p.x, p.y, c.barrage and 4 or 7) then
                     a.damage = a.damage or {}
-                    local source = e.stem or e.kind
+                    local source = e.support and "aimed shots" or e.machine or e.kind
                     a.damage[source] = (a.damage[source] or 0) + 1
                     if a.damage[source] > (a.damage[a.worst] or 0) then
                         a.worst = source

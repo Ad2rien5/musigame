@@ -2,89 +2,6 @@ local B = require("music_run.barrage")
 local sim = require("music_run.runtime")
 local g = love.graphics
 local V = {}
--- Amber stays reserved for warnings, so no instrument uses it.
-V.colors = {
-    kick = { 1, 0.22, 0.45 },
-    snare = { 0.72, 0.47, 1 },
-    hat = { 0.36, 0.78, 1 },
-    bass = { 0.62, 1, 0.36 },
-    keys = { 1, 0.62, 0.86 },
-    vocals = { 0.3, 1, 0.84 },
-}
-local sprites
-local function load()
-    sprites = {}
-    for name, color in pairs(V.colors) do
-        local image = g.newCanvas(96, 96)
-        g.push("all")
-        g.reset()
-        g.setCanvas(image)
-        g.translate(48, 48)
-        g.scale(3)
-        for r = 15, 9, -1 do
-            g.setColor(color[1], color[2], color[3], 0.05)
-            g.circle("fill", 0, 0, r)
-        end
-        g.setColor(color)
-        if name == "snare" then
-            g.polygon("fill", 11, 0, -8, -7, -4, 0, -8, 7)
-        elseif name == "hat" then
-            g.polygon("fill", 10, 0, 0, -5, -10, 0, 0, 5)
-        elseif name == "bass" then
-            g.ellipse("fill", 0, 0, 10, 6)
-        else
-            g.circle("fill", 0, 0, 8)
-        end
-        g.setColor(1, 0.96, 0.94)
-        g.circle("fill", 0, 0, name == "hat" and 2.5 or 3.5)
-        g.pop()
-        sprites[name] = image
-    end
-end
-
---- Shots of one instrument share a texture, which LOVE batches into one draw.
-function V.voice(a, e)
-    if not sprites then
-        load()
-    end
-    local t = a.time
-    local delay = e.time - t
-    if delay > 0 then
-        local u = 1 - math.min(1, delay / 0.55)
-        g.setColor(1, 0.74, 0.26, 0.25 + 0.65 * u)
-        g.setLineWidth(1 + 2 * u)
-        if e.stem == "hat" then
-            for _, b in ipairs(e.shots) do
-                g.line(b.x - 9 * u, 76, b.x + 9 * u, 76)
-            end
-        elseif e.stem ~= "bass" then
-            -- Ride along with the moving emitter until it fires.
-            local r = 12 + (e.kind == "nova" and 130 or 52) * (1 - u)
-            if e.stem == "snare" then
-                for side = -1, 1, 2 do
-                    local x, y = B.wing(side, t)
-                    g.circle("line", x, y, r)
-                end
-            else
-                local x, y = B.boss(a.chart, t, sim.value)
-                g.circle("line", x, y, r)
-            end
-        end
-        return
-    end
-    local rays = sim.shape(a.chart, e, e.held or t, true)
-    local clock = sim.value(a.chart, "flowClock", e.held or t)
-    local beat = sim.value(a.chart, "kick", t)
-    local pop = math.max(0, 1 - (t - e.time) / 0.16)
-    local scale = (1 + 0.16 * beat + 0.55 * pop) / 3
-    g.setColor(1, 1, 1, e.held and 0.35 or 1)
-    for _, b in ipairs(rays.shots) do
-        if clock < b.out then
-            local d = rays.distance
-            g.draw(sprites[e.stem], b.x + b.dx * d, b.y + b.dy * d, b.angle, scale, scale, 48, 48)
-        end
-    end
-end
 local pi = math.pi
 local function crown(x, y, t, level, pulse, scale)
     g.push("all")
@@ -125,8 +42,7 @@ function V.boss(a)
     local pulse = sim.value(a.chart, "pulse", t)
     local x, y = B.boss(a.chart, t, sim.value)
     local part = a.memory.parts[a.memory.index]
-    if not a.chart.plan or part then
-        local size = (not part or part.boss) and 1 or 0.72
+    if not a.chart.plan or part and part.boss then
         local profile = a.chart.plan and a.chart.plan.profile.boss
         g.push("all")
         g.translate(x, y)
@@ -151,7 +67,7 @@ function V.boss(a)
             end
         end
         g.pop()
-        crown(x, y, t, a.level, pulse, size)
+        crown(x, y, t, a.level, pulse, 1)
     end
     for _, e in ipairs(a.active) do
         local dt = t - e.time
@@ -167,16 +83,13 @@ function V.boss(a)
             end
         end
     end
-    local wing = 0
     for _, e in ipairs(a.active) do
         if e.kind == "side" and t <= e.time + 0.7 then
-            wing = math.max(wing, math.min(1, (t - e.time + 0.96) * 3, (e.time + 0.7 - t) * 3))
-        end
-    end
-    if wing > 0 then
-        for side = -1, 1, 2 do
-            local u, w = B.wing(side, t)
-            crown(u, w, t, 1, pulse, 0.58 * wing)
+            for side = -1, 1, 2 do
+                local u, w = B.wing(side, t)
+                crown(u, w, t, 1, pulse, 0.58 * math.min(1, (t - e.time + 0.96) * 3, (e.time + 0.7 - t) * 3))
+            end
+            break
         end
     end
 end

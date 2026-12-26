@@ -13,6 +13,7 @@ local layers = { "drums", "bass", "vocals", "other" }
 local D = require("music_run.director")
 local Stage = require("music_run.stage")
 local BarrageView = require("music_run.barrage_view")
+local MachineView = require("music_run.machine_view")
 local tips = {
     spiral = "Follow the turning gaps",
     rings = "Find the break",
@@ -60,30 +61,7 @@ local function selection(_, r)
     label(16, "Starting shortly with available analysis        Esc   Menu", 0, 420, dim, 1280)
 end
 
--- The orchestra strip shows the rhythm to anyone playing without sound.
-local function orchestra(a)
-    local t = a.time
-    for i, voice in ipairs(require("music_run.orchestra").stems) do
-        local lit = voice == "vocals" and sim.value(a.chart, "vocals", t) or 0
-        for _, e in ipairs(a.active) do
-            if e.stem == voice and t >= e.time then
-                lit = math.max(lit, 1 - (t - e.time) / 0.22)
-            end
-        end
-        local c = BarrageView.colors[voice]
-        local x = 640 + (i - 3.5) * 82
-        g.setColor(c[1], c[2], c[3], 0.12 + 0.6 * lit)
-        g.rectangle("fill", x - 38, 670 - 3 * lit, 76, 24 + 3 * lit, 6)
-        g.setColor(c[1], c[2], c[3], 0.5 + 0.5 * lit)
-        g.rectangle("line", x - 38, 670 - 3 * lit, 76, 24 + 3 * lit, 6)
-        label(14, voice == "vocals" and "VOICE" or voice:upper(), x - 38, 674, lit > 0.4 and { 1, 1, 1 } or c, 76)
-    end
-end
-
 local function hazard(a, e)
-    if e.stem then
-        return BarrageView.voice(a, e)
-    end
     local pre = a.time < e.time
     local h = sim.shape(a.chart, e, e.held or math.max(e.time, a.time))
     local c = e.held and dim or pre and gold or pink
@@ -241,7 +219,10 @@ return function(s)
         1152 * zoom * sc,
         576 * zoom * sc
     )
-    if a.chart.barrage then
+    local scenes = a.chart.plan and a.chart.plan.scenes
+    if scenes then
+        MachineView.scene(a)
+    elseif a.chart.barrage then
         BarrageView.boss(a)
     end
     if a.scout and a.scout.item == a.memory.events[a.index] then
@@ -249,7 +230,9 @@ return function(s)
         Stage.enemy("hunter", u.x, u.y, p.x - u.x, p.y - u.y, violet)
     end
     for _, e in ipairs(a.active) do
-        hazard(a, e)
+        if not e.machine then
+            hazard(a, e)
+        end
     end
     if r.hit and t - r.hit < 0.38 then
         local u = (t - r.hit) / 0.38
@@ -296,7 +279,7 @@ return function(s)
             .. (1 + part.id)
     end
     if a.chart.plan and not r.guide then
-        caption = (part and part.name:upper() or "FINISH") .. "   /   " .. a.chart.plan.profile.boss
+        caption = (part and part.name:upper() or "FINISH") .. "   /   STAR " .. a.chart.plan.profile.difficulty
         if part and part.restUntil and t < part.restUntil then
             caption = "BREATHE   /   " .. part.name:upper()
         elseif part and (part.visit or 0) > 1 then
@@ -332,22 +315,16 @@ return function(s)
         g.circle("fill", 390 + progress(at), 49, 4)
     end
     label(24, menu.clock(a.finish - t), 997, 23, mint, 217, "right")
-    local composed = a.chart.plan and a.chart.plan.events
-    local e = a.active[#a.active]
-    if composed then
-        orchestra(a)
-        e = nil
-        for _, other in ipairs(a.active) do
-            if not other.stem and other.stop > t then
-                e = other
-            end
-        end
+    local e = not scenes and a.active[#a.active]
+    if scenes and r.mode == "play" then
+        MachineView.rhythm(a)
+        MachineView.banner(a)
     end
     label(
         16,
-        a.silent and "REST"
+        a.silent and not scenes and "REST"
             or e and (e.kind:upper() .. "    /    " .. tips[e.kind])
-            or composed and "" or "Move with WASD or arrows",
+            or scenes and "" or "Move with WASD or arrows",
         64,
         671,
         gold
@@ -462,9 +439,7 @@ return function(s)
             label(14, line, x + 14, y + 11 + (i - 1) * 26, i == 4 and gold or mint)
         end
     end
-    if composed then
-        g.setLineWidth(1)
-    elseif nextImpact then
+    if nextImpact and not scenes then
         local span = math.min(1, (nextImpact - t) / (balance.warning + 0.9)) * 84
         g.setColor(gold)
         g.circle("fill", 640 - span, 680, 4)

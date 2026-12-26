@@ -17,8 +17,8 @@ assert(#plan.events > 6 and plan.profile.version == 18)
 local again = M.compile(J.decode(raw)).plan
 for i, q in ipairs(plan.events) do
     assert(q.pattern == again.events[i].pattern and q.impactTime == again.events[i].impactTime)
-    assert(q.warningTime <= q.launchTime - (q.stem == "solo" and 1.299 or 0.549))
-    assert(q.launchTime <= q.impactTime and (q.stem == "solo" or q.launchTime == q.impactTime))
+    assert(q.warningTime <= q.time - 0.899 and q.scene.machine == q.machine)
+    assert(q.support or q.time < q.scene.clear, "the last bar is a rest")
 end
 local a = M.new(c, plan.start, c.duration)
 assert(a.hp == 6)
@@ -47,7 +47,7 @@ for _, fps in ipairs({ 30, 60, 144 }) do
         M.update(g, plan.start + frame / fps, 0, 0)
         local active = 0
         for _, event in ipairs(g.active) do
-            if g.time >= event.time and not event.stem then
+            if g.time >= event.time and not event.machine then
                 active = active + 1
             end
             if g.time >= event.impactTime and not seen[event] then
@@ -57,7 +57,7 @@ for _, fps in ipairs({ 30, 60, 144 }) do
             end
         end
         assert(active <= 2)
-        assert(require("music_run.orchestra").live(g, g.time, M.value) <= 230)
+        assert(require("music_run.orchestra").live(g, g.time, M.value) <= 330)
     end
     assert(#impacts > 5 and g.time == plan.finish)
     local key = table.concat(impacts, ",")
@@ -65,38 +65,60 @@ for _, fps in ipairs({ 30, 60, 144 }) do
     expected = key
 end
 local O = require("music_run.orchestra")
-for _, voice in ipairs({ "kick", "snare", "hat" }) do
-    local muted = M.compile(J.decode(raw))
-    for i in ipairs(muted.features[voice]) do
-        muted.features[voice][i] = 0
-    end
-    for _, item in ipairs(O.compose(muted, muted.plan, M.value)) do
-        assert(item.stem ~= voice or item.pattern == "nova", "a silent stem must not fire")
+local Machines = require("music_run.machines")
+-- Neighbouring scenes change machine and the song never picks an unknown one.
+for i, scene in ipairs(plan.scenes) do
+    assert(Machines.info[scene.machine] and scene.clear <= scene.stop and scene.time < scene.clear)
+    assert(i == 1 or scene.machine ~= plan.scenes[i - 1].machine)
+end
+-- Every star keeps one source on stage, away from the player, with a way out.
+for star = 1, 5 do
+    for name in pairs(Machines.info) do
+        local g = M.new(c, plan.start, c.duration)
+        local scene = { index = 1, clear = 40, stop = 41, machine = name }
+        for step = 1, 8 do
+            local cue = {
+                machine = name,
+                scene = scene,
+                phase = plan.parts[1],
+                star = star,
+                force = 1,
+                unit = math.floor((step - 1) / 4),
+                step = step,
+                first = step % 4 == 1,
+                wait = 0.5,
+                after = 0.5,
+                time = 5 + step / 2,
+                warningTime = 3 + step / 2,
+            }
+            for _, e in ipairs(Machines.attack(g, cue, M.value)) do
+                for _, b in ipairs(e.shots or {}) do
+                    assert((b.x - g.player.x) ^ 2 + (b.y - g.player.y) ^ 2 > 150 ^ 2)
+                    assert(b.speed <= 250)
+                end
+                if e.kind == "groove" then
+                    for _, b in ipairs(e.shots) do
+                        local off = (math.atan2 or math.atan)(b.dy, b.dx) - e.angle
+                        assert(math.abs((off + math.pi) % (2 * math.pi) - math.pi) > e.gap - 1e-6)
+                    end
+                elseif e.kind == "bars" then
+                    local x = 64 + 144 * (e.safe[1] + e.safe[2] / 2)
+                    assert(not Machines.danger(e, x, 600, 11))
+                elseif e.kind == "slab" then
+                    assert(not Machines.danger(e, 640 - e.side * 200, 360, 11))
+                end
+            end
+        end
     end
 end
--- No surviving shot may enter the planned lane.
+-- The planner must find a route while a real scene is running.
 do
     local g = M.new(c, plan.start, c.duration)
     g.immune = 1000
     M.update(g, plan.start + 9, 0, 0)
-    assert(g.lane and #g.lane > 20)
-    local item
-    for _, x in ipairs(plan.events) do
-        if x.stem == "kick" and x.time > g.time then
-            item = x
-            break
-        end
-    end
-    local volley = O.volley(g, item, M.value)
-    O.carve(g, volley, M.value, 100)
-    for k = 1, #g.lane do
-        local t = g.lane.time + (k - 1) / 8
-        if t >= volley.time and t < volley.stop then
-            assert(not M.danger(volley.kind, M.shape(c, volley, t), g.lane[k].x, g.lane[k].y, 12))
-        end
-    end
+    assert(g.lane and #g.lane == 29 and g.stats.noLane == 0)
 end
-print("PASS: deterministic orchestra, silent stems, carved lane and impact lock")
+print("PASS: scenes, calls, machine geometry, rests and planned route")
 -- Forecast rays and rendered bodies must agree, including after a turn.
 for _, motion in ipairs({ "Hunter", "Pulse", "Drift", "Split", "Curve", "Boomerang", "Freeze" }) do
     q.motion = motion

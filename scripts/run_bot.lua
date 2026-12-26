@@ -23,7 +23,8 @@ return function(chart, bot, options)
             local best = -math.huge
             local horizon = delay and (bot == "aggressive" and 11 or 22) or bot == "aggressive" and 13 or 36
             if bot == "human" then
-                horizon = 14
+                -- Machines call one bar ahead, so a person plans further than 0.35 s.
+                horizon = chart.plan and chart.plan.scenes and 28 or 14
             end
             local frames = {}
             for j = 1, horizon do

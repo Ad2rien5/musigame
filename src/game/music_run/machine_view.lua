@@ -1,0 +1,301 @@
+local g = love.graphics
+local sim = require("music_run.runtime")
+local Machines = require("music_run.machines")
+local label = require("front.menu").label
+-- Pink hurts, amber warns, mint is safe. Nothing else may use those colors.
+local V = {}
+local pi = math.pi
+local pink, amber, mint = { 1, 0.24, 0.48 }, { 1, 0.74, 0.26 }, { 0.3, 1, 0.84 }
+local sprites
+local function tint(c, alpha)
+    g.setColor(c[1], c[2], c[3], alpha or 1)
+end
+local function load()
+    sprites = {}
+    for _, name in ipairs({ "orb", "dart" }) do
+        local image = g.newCanvas(96, 96)
+        g.push("all")
+        g.reset()
+        g.setCanvas(image)
+        g.translate(48, 48)
+        g.scale(3)
+        for r = 15, 9, -1 do
+            tint(pink, 0.05)
+            g.circle("fill", 0, 0, r)
+        end
+        tint(pink)
+        if name == "dart" then
+            g.polygon("fill", 13, 0, -9, -6, -5, 0, -9, 6)
+        else
+            g.circle("fill", 0, 0, 8)
+        end
+        g.setColor(1, 0.96, 0.96)
+        g.circle("fill", 0, 0, 3.6)
+        g.pop()
+        sprites[name] = image
+    end
+end
+
+local function shots(a, e)
+    local now = e.held or a.time
+    local rays, clock = sim.shape(a.chart, e, now, true), sim.value(a.chart, "flowClock", now)
+    local image = sprites[e.support and "dart" or "orb"]
+    local scale = (1 + 0.14 * sim.value(a.chart, "pulse", a.time) + 0.5 * math.max(0, 1 - (now - e.time) / 0.16)) / 3
+    -- The stage clears by fading. Faded shots are already gone from the collision list.
+    g.setColor(1, 1, 1, e.held and 0.35 or 1)
+    for _, b in ipairs(rays.shots) do
+        if clock < b.out then
+            g.draw(image, b.x + b.dx * rays.distance, b.y + b.dy * rays.distance, b.angle, scale, scale, 48, 48)
+        end
+    end
+end
+
+-- The next strike glows steadily. Later ones only blink at their call.
+local function announce(a, e, nearest)
+    local t = a.time
+    local blink = math.max(0, 1 - (t - e.callTime) / 0.28)
+    local u = nearest and 1 - math.min(1, (e.time - t) / 0.9) or 0
+    local alpha = math.max(0.75 * blink, nearest and 0.2 + 0.55 * u or 0)
+    if alpha <= 0 then
+        return
+    end
+    if e.kind == "groove" then
+        for i = 1, 6 do
+            local r = Machines.disc + 24 + 34 * i
+            tint(mint, alpha * (1 - i / 9))
+            g.setLineWidth(5)
+            g.arc("line", "open", 640, 360, r, e.angle - e.gap * 0.8, e.angle + e.gap * 0.8, 24)
+        end
+        tint(amber, alpha)
+        g.setLineWidth(3)
+        g.arc("line", "open", 640, 360, Machines.disc + 14, e.angle + e.gap, e.angle + 2 * pi - e.gap, 64)
+    elseif e.kind == "disc" then
+        tint(amber, 0.4 + 0.5 * u)
+        g.setLineWidth(3)
+        g.circle("line", 640, 360, Machines.disc + 6)
+    elseif e.rects then
+        -- Two overlapping outlines are unreadable. Later strikes only mark their exit.
+        for _, r in ipairs(nearest and e.rects or {}) do
+            tint(amber, 0.2 * alpha)
+            g.rectangle("fill", r[1], r[2], r[3] - r[1], r[4] - r[2])
+            tint(amber, alpha)
+            g.setLineWidth(2)
+            g.rectangle("line", r[1], r[2], r[3] - r[1], r[4] - r[2])
+        end
+        local x, w = 72, 0
+        if e.safe then
+            w = 1152 / Machines.columns
+            x, w = 64 + e.safe[1] * w + 6, e.safe[2] * w - 12
+        elseif e.side < 0 then
+            x = e.rects[1][3] + 6
+            w = 1210 - x
+        else
+            w = e.rects[1][1] - 78
+        end
+        tint(mint, (nearest and 0.13 or 0.07) * alpha)
+        g.rectangle("fill", x, 72, w, 576)
+        tint(mint, alpha)
+        g.rectangle("fill", x, 640, w, 6, 3)
+    elseif e.support then
+        local x, y = Machines.origin(e.machine)
+        tint(amber, 0.35 + 0.5 * u)
+        g.setLineWidth(1 + 2 * u)
+        g.line(x, y, e.target.x, e.target.y)
+        g.circle("line", e.target.x, e.target.y, 8 + 22 * (1 - u))
+    end
+end
+
+local function strike(a, e)
+    if e.disc or e.held then
+        return
+    end
+    local h = sim.shape(a.chart, e, a.time)
+    local u = math.max(0, 1 - (a.time - e.time) / math.max(0.01, e.stop - e.time))
+    for _, r in ipairs(h.rects) do
+        tint(pink, 0.32 + 0.4 * u)
+        g.rectangle("fill", r[1], r[2], r[3] - r[1], r[4] - r[2])
+        tint(pink)
+        g.setLineWidth(3)
+        g.rectangle("line", r[1], r[2], r[3] - r[1], r[4] - r[2])
+        if e.kind == "bars" then
+            g.setColor(1, 0.9, 0.94)
+            g.rectangle("fill", r[1], r[2], r[3] - r[1], 5)
+        end
+    end
+end
+
+local body = {}
+function body.turntable(a, scene, size, pulse)
+    local t = a.time
+    local r = Machines.disc * size
+    g.setColor(0.03, 0.02, 0.07, 0.96)
+    g.circle("fill", 640, 360, r + 5)
+    local hot = false
+    for _, e in ipairs(a.active) do
+        hot = hot or e.disc and t >= e.time
+    end
+    for i = 1, 5 do
+        g.setColor(0.62, 0.5, 1, 0.22 + 0.3 * pulse)
+        g.setLineWidth(1)
+        g.circle("line", 640, 360, r * (0.45 + 0.1 * i))
+    end
+    tint(hot and pink or { 0.62, 0.5, 1 })
+    g.setLineWidth(3)
+    g.circle("line", 640, 360, r + 2 + 5 * pulse)
+    g.push()
+    g.translate(640, 360)
+    g.rotate(t * 3.5)
+    for i = 0, 1 do
+        g.setColor(1, 1, 1, 0.12)
+        g.arc("fill", 0, 0, r * 0.95, i * pi, i * pi + 0.35)
+    end
+    tint(hot and pink or { 0.62, 0.5, 1 }, 0.9)
+    g.circle("fill", 0, 0, r * 0.34)
+    g.setColor(1, 1, 1)
+    g.rectangle("fill", r * 0.12, -2, r * 0.16, 4)
+    g.circle("fill", 0, 0, 4)
+    g.pop()
+    -- The arm drops onto the record as the machine wakes up.
+    g.push()
+    g.translate(640 + 112, 360 - 104)
+    g.rotate(2.1 + 0.35 * size + 0.03 * pulse)
+    g.setColor(0.82, 0.8, 1, 0.9 * size)
+    g.setLineWidth(5)
+    g.line(0, 0, 88, 0, 104, 12)
+    g.circle("fill", 0, 0, 10)
+    g.pop()
+end
+function body.metronome(a, scene, size, pulse)
+    local t = a.time
+    local before, after
+    for _, e in ipairs(a.memory.events) do
+        if e.scene == scene and e.side then
+            if e.time <= t then
+                before = e
+            elseif not after then
+                after = e
+            end
+        end
+    end
+    local from = before and before.side or 0
+    local angle = 0.95 * from
+    if after then
+        local u = math.min(1, math.max(0, 1 - (after.time - t) / 0.42))
+        angle = 0.95 * (from + (after.side - from) * u * u * (3 - 2 * u))
+    end
+    g.push()
+    g.translate(640, 72)
+    g.scale(size, size)
+    g.setColor(0.05, 0.03, 0.12, 0.96)
+    g.polygon("fill", -22, 0, 22, 0, 44, 74, -44, 74)
+    g.setColor(0.62, 0.5, 1)
+    g.setLineWidth(3)
+    g.polygon("line", -22, 0, 22, 0, 44, 74, -44, 74)
+    g.translate(0, 58)
+    g.rotate(-angle)
+    g.setColor(0.86, 0.82, 1, 0.45)
+    g.setLineWidth(6)
+    g.line(0, 0, 0, 300)
+    g.setColor(1, 0.94, 1, 0.9)
+    g.polygon("fill", -17, 200, 17, 200, 24, 240, -24, 240)
+    g.pop()
+end
+function body.equalizer(a, scene, size, pulse)
+    local w = 1152 / Machines.columns
+    local keys = { "bass", "kick", "bass", "snare", "vocals", "other", "snare", "hat" }
+    for i = 0, Machines.columns - 1 do
+        local x = 64 + i * w
+        local h = 46 * size * (0.15 + 0.85 * sim.value(a.chart, keys[i + 1], a.time))
+        for j = 0, math.floor(h / 8) do
+            g.setColor(0.62, 0.5, 1, 0.5 - 0.05 * j)
+            g.rectangle("fill", x + 10, 638 - 8 * j, w - 20, 5)
+        end
+        g.setColor(0.62, 0.5, 1, 0.12)
+        g.line(x, 72, x, 648)
+    end
+end
+
+function V.scene(a)
+    if not sprites then
+        load()
+    end
+    local t = a.time
+    local scene = require("music_run.orchestra").scene(a.chart.plan, t)
+    if not scene then
+        return
+    end
+    local pulse = sim.value(a.chart, "pulse", t)
+    -- Dim the scenery while a machine is performing.
+    g.setColor(0.01, 0.01, 0.04, t < scene.clear and 0.5 or 0.25)
+    g.rectangle("fill", 64, 72, 1152, 576)
+    local nearest = {}
+    for _, e in ipairs(a.active) do
+        if e.machine and t < e.time and e.kind ~= "disc" then
+            nearest[e.machine] = math.min(nearest[e.machine] or math.huge, e.time)
+        end
+    end
+    for _, e in ipairs(a.active) do
+        if e.machine and t < e.time then
+            announce(a, e, e.time == nearest[e.machine])
+        elseif e.machine and not e.shots then
+            strike(a, e)
+        end
+    end
+    local size = math.min(1, (t - scene.time) / 0.7, (scene.stop - t) / 0.4)
+    if size > 0 then
+        body[scene.machine](a, scene, size, pulse)
+    end
+    for _, e in ipairs(a.active) do
+        if e.machine and e.shots and t >= e.time then
+            shots(a, e)
+        end
+    end
+    -- A wave sweeps the stage clean before the next machine enters.
+    if t >= scene.clear and t - scene.clear < 0.5 then
+        local u = (t - scene.clear) / 0.5
+        tint(mint, 1 - u)
+        g.setLineWidth(3)
+        local x, y = Machines.origin(scene.machine)
+        g.circle("line", x, y, 80 + 700 * u)
+    end
+end
+
+--- Incoming beats slide to the line. Hollow is the call, solid is the strike.
+function V.rhythm(a)
+    local t = a.time
+    local x = 640
+    g.setColor(0.5, 0.55, 0.8, 0.35)
+    g.setLineWidth(2)
+    g.line(x - 40, 682, x + 230, 682)
+    g.setColor(1, 1, 1, 0.9)
+    g.line(x, 670, x, 694)
+    for _, q in ipairs(a.memory.events) do
+        if q.machine and not q.support and q.warningTime < t + 2.4 and q.time > t - 0.2 then
+            local call, hit = q.warningTime - t, q.time - t
+            if call > -0.2 and call < 2.4 then
+                tint(amber, call < 0 and 1 + call / 0.2 or 0.75)
+                g.circle("line", x + math.max(0, call) * 95, 682, call < 0 and 12 or 6)
+            end
+            if hit < 2.4 then
+                tint(pink, hit < 0 and 1 + hit / 0.2 or 1)
+                g.circle("fill", x + math.max(0, hit) * 95, 682, hit < 0 and 12 or 7)
+            end
+        end
+    end
+end
+
+function V.banner(a)
+    local scene = require("music_run.orchestra").scene(a.chart.plan, a.time)
+    if not scene then
+        return
+    end
+    local info, age = Machines.info[scene.machine], a.time - scene.time
+    label(16, info.name, 64, 666, amber, 300, "left")
+    label(14, info.hint, 64, 690, { 0.63, 0.69, 0.83 }, 420, "left")
+    if age < 2.2 then
+        local alpha = math.min(1, age * 4, (2.2 - age) * 2)
+        label(36, info.name .. (scene.visit > 1 and "  RETURNS" or ""), 0, 548, { 1, 1, 1, alpha }, 1280)
+        label(19, info.hint, 0, 598, { mint[1], mint[2], mint[3], alpha }, 1280)
+    end
+end
+return V

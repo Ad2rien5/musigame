@@ -11,7 +11,17 @@ local colors = { pink, violet, mint, gold }
 local layers = { "drums", "bass", "vocals", "other" }
 local D = require("music_run.director")
 local Stage = require("music_run.stage")
+local BarrageView = require("music_run.barrage_view")
 local tips = {
+    spiral = "Follow the turning gaps",
+    rings = "Find the break",
+    helix = "Weave between strands",
+    needle = "Sidestep the amber line",
+    crystal = "Slip between columns",
+    nova = "Find the widest gap",
+    butterfly = "Follow the curling wings",
+    mine = "Leave the star before it bursts",
+    side = "Watch both flanks",
     hunter = "Sidestep the charge",
     echo = "Leave your trail",
     intercept = "Break your heading",
@@ -63,6 +73,9 @@ local function hazard(a, e)
         g.rectangle("line", x, y, w, height)
     end
     g.setLineWidth(2)
+    if e.barrage then
+        return BarrageView.draw(a, e, h, pre, c)
+    end
     if pre and e.emitter then
         local u = e.emitter
         local radius = 10 + 12 * math.min(1, (e.time - a.time) / 0.95)
@@ -204,6 +217,9 @@ return function(s)
         1152 * zoom * sc,
         576 * zoom * sc
     )
+    if a.chart.barrage then
+        BarrageView.boss(a)
+    end
     if a.scout and a.scout.item == a.memory.events[a.index] then
         local u = a.scout
         Stage.enemy("hunter", u.x, u.y, p.x - u.x, p.y - u.y, violet)
@@ -222,6 +238,19 @@ return function(s)
     end
     Stage.ship(a, s.effects)
     if a.spark and t - a.spark < 0.38 then
+        if s.effects then
+            local u = (t - a.spark) / 0.38
+            g.setColor(0.32, 1, 0.85, 1 - u)
+            for j = 1, 6 do
+                local angle = j * math.pi / 3 + u
+                g.circle(
+                    "fill",
+                    p.x + (12 + 24 * u) * math.cos(angle),
+                    p.y + (12 + 24 * u) * math.sin(angle),
+                    2
+                )
+            end
+        end
         label(14, "GRAZE", p.x - 45, p.y - 38, mint, 90)
     end
     g.pop()
@@ -323,11 +352,15 @@ return function(s)
         g.rectangle("fill", 640 - 140 * remaining, 679, 280 * remaining, 3)
     end
     if r.guide and r.mode == "play" then
-        local hint = t < 5 and "WASD    /    Move into the mint opening"
-            or t < 9 and "Violet tracks you. Sidestep when it turns amber."
-            or "Pass close to shots for a bonus. No extra keys."
-        card(398, 83, 484, 39)
-        label(16, hint, 398, 93, mint, 484)
+        local hint = t < 6 and "WASD    /    Guide the white core through gaps"
+            or t < 9 and "Step off the amber aim line"
+            or t < 12 and "Slip between falling diamonds"
+            or t < 15 and "Move ahead of the laser sweep"
+            or t < 18 and "Watch both flanks"
+            or t < 21 and "Leave the marked star before it bursts"
+            or "Skim shots for bonus points"
+        card(398, 592, 484, 39)
+        label(16, hint, 398, 602, mint, 484)
     end
     if r.mode == "count" then
         local bpm = math.max(1, a.chart.bpm or 120)
@@ -358,6 +391,14 @@ return function(s)
                 327,
                 gold,
                 620
+            )
+            label(
+                16,
+                "Level " .. a.level .. "     /     Most hits   " .. (a.worst or "clean run"):upper(),
+                356,
+                386,
+                pink,
+                568
             )
             if r.unsaved then
                 label(14, "Score not saved", 330, 450, pink, 620)

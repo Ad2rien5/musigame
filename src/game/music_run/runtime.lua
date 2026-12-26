@@ -1,5 +1,7 @@
 -- Simulation uses the audio clock and a 1152 x 576 field in screen coordinates.
 local M = {}
+local B = require("music_run.barrage")
+local Risk = require("music_run.risk")
 local Hunters = require("music_run.hunters")
 local Director = require("music_run.director")
 local Shots = require("music_run.shots")
@@ -65,6 +67,15 @@ end
 function M.prepare(c)
     Hunters.prepare(c, M.value)
     c.rest = {}
+    local clock = { 0 }
+    for i = 2, #c.features.energy do
+        local speed = 0.75
+            + 0.21 * (c.features.bass[i] or 0)
+            + 0.29 * c.features.pulse[i]
+            + 0.26 * (c.features.tempo[i] - 1)
+        clock[i] = clock[i - 1] + limit(speed, 0.82, 1.1) / c.fps
+    end
+    c.features.flowClock = clock
     local first
     for i = 1, #c.features.energy + 1 do
         if (c.features.energy[i] or 1) < 0.008 then
@@ -104,6 +115,9 @@ end
 
 -- One geometry definition for previews, the route filter and contact tests.
 function M.shape(c, e, t)
+    if e.barrage then
+        return B.shape(c, e, t, M.value)
+    end
     if e.actor then
         return Hunters.shape(c, e, t, M.value)
     end
@@ -166,7 +180,8 @@ local function safe(a, candidate)
         list[#list + 1] = e
     end
     local frames, dead = {}, {}
-    for k = 1, 96 do
+    local slices = candidate.barrage and math.ceil((candidate.stop - a.time) * 8) or 24
+    for k = 1, slices * 4 do
         local t = a.time + k / 32
         local frame = {}
         for _, e in ipairs(list) do
@@ -190,7 +205,7 @@ local function safe(a, candidate)
     end
     local budget = 4000
     local function visit(k, col, row, x, y)
-        if k == 24 then
+        if k == slices then
             return true
         end
         local key = k * 576 + row * 32 + col
@@ -271,22 +286,15 @@ local function accept(a, item, e)
                     item.slot.geometry = item.slot.geometry or e
                 end
             end
-            if a.trace then
-                local x = require("music_run.risk").vector(
-                    a,
-                    e.time,
-                    e.kind,
-                    Director.level(a.memory, e.time),
-                    M.value
-                )
-                a.trace[#a.trace + 1] = { x = x, event = e }
-            end
-            if a.model and not a.noAI then
-                local risk = require("music_run.risk")
-                a.risk = risk.predict(
-                    a.model,
-                    risk.vector(a, e.time, e.kind, Director.level(a.memory, e.time), M.value)
-                )
+            if a.trace or (a.model and not a.noAI) then
+                local x = e.features
+                    or Risk.vector(a, e.time, e.kind, Director.level(a.memory, e.time), M.value)
+                if a.trace then
+                    a.trace[#a.trace + 1] = { x = x, event = e }
+                end
+                if a.model and not a.noAI then
+                    a.risk = Risk.predict(a.model, x)
+                end
             end
             a.active[#a.active + 1] = e
             stats.kinds[e.kind] = (stats.kinds[e.kind] or 0) + 1
@@ -313,7 +321,9 @@ local function accept(a, item, e)
                 ring = "bass",
                 beam = "timbre",
             })[e.kind]
-            a.decision = e.kind .. " / " .. (item.visit and item.visit > 1 and "reprise" or cue)
+            a.decision = e.kind
+                .. " / "
+                .. (item.visit and item.visit > 1 and "reprise" or cue or e.accent or "pulse")
             return true
         end
         stats.rejected = stats.rejected + 1
@@ -323,7 +333,7 @@ local function accept(a, item, e)
             end
             local reduced = {}
             for i = 1, math.ceil(#e.shots / 2) do
-                reduced[i] = e.shots[i]
+                reduced[i] = e.shots[e.barrage and 2 * i - 1 or i]
             end
             e.shots = reduced
         else
@@ -344,6 +354,39 @@ local function schedule(a, item)
         return
     end
     local level = Director.level(a.memory, t)
+    if a.chart.barrage then
+        local pick = B.choose(a, item, level, intensity)
+        if not pick then
+            return
+        end
+        local capacity = B.caps[level]
+        local groups = 0
+        for _, other in ipairs(a.active) do
+            if other.stop >= t then
+                groups = groups + 1
+                capacity = capacity - #(other.shots or {})
+                if (pick == "gate" or pick == "beam") and not other.shots then
+                    return
+                end
+            end
+        end
+        if groups >= (a.director.recovery and 2 or 3 + level) then
+            return
+        end
+        local features = a.model and Risk.vector(a, t, pick, level, M.value)
+        local risk = features and Risk.predict(a.model, features)
+        local e
+        if pick == "beam" or pick == "gate" then
+            e = obstacle(a, item, pick, intensity, level)
+        else
+            e = B.make(a, item, pick, level, intensity, M.value, capacity, risk)
+        end
+        if e then
+            e.features = features
+            accept(a, item, e)
+        end
+        return
+    end
     local kind, best, bullets, strong = Director.choose(a, item, level, intensity, M.value)
     local ongoing
     for _, e in ipairs(a.active) do
@@ -384,7 +427,11 @@ function M.new(c, start, duration, full, memory, model)
     local finish = full and duration or math.min(duration, start + 60)
     memory = memory or Memory.new(c, start, finish, full)
     if not memory.arranged then
-        Hunters.arrange(c, memory, M.value)
+        if c.barrage then
+            B.arrange(c, memory, start, finish, M.value)
+        else
+            Hunters.arrange(c, memory, M.value)
+        end
         memory.arranged = true
     end
     memory.levels = memory.levels or Director.levels(c, start, finish, model)
@@ -444,7 +491,9 @@ function M.update(a, at, dx, dy)
         a.silent = c.rest[1 + math.floor(t * c.fps)]
         Director.observe(a)
         local item = a.memory.events[a.index]
-        Hunters.track(a, item, dt, M.value)
+        if not c.barrage then
+            Hunters.track(a, item, dt, M.value)
+        end
         while item and item.time <= t + 0.95 do
             schedule(a, item)
             a.index = a.index + 1
@@ -466,7 +515,12 @@ function M.update(a, at, dx, dy)
                 table.remove(a.active, i)
             elseif t >= e.time and t >= a.immune then
                 local h = M.shape(c, e, t)
-                if danger(e.kind, h, p.x, p.y, 7) then
+                if danger(e.kind, h, p.x, p.y, c.barrage and 4 or 7) then
+                    a.damage = a.damage or {}
+                    a.damage[e.kind] = (a.damage[e.kind] or 0) + 1
+                    if a.damage[e.kind] > (a.damage[a.worst] or 0) then
+                        a.worst = e.kind
+                    end
                     e.damaged = true
                     Score.hit(a.score)
                     a.hp, a.immune = a.hp - 1, t + 1.5

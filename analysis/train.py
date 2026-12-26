@@ -9,7 +9,7 @@ import numpy as np
 from sklearn.tree import DecisionTreeClassifier
 from collection import SAVE, ROOT, chart_path, index, write
 
-WORK = SAVE / "training14"
+WORK = SAVE / "training15"
 
 
 def simulate(chart, model=None):
@@ -27,7 +27,7 @@ def simulate(chart, model=None):
 
 
 def batch(paths, model=None):
-    with ThreadPoolExecutor(3) as pool:
+    with ThreadPoolExecutor(5) as pool:
         return list(pool.map(lambda p: simulate(p, model), paths))
 
 
@@ -58,7 +58,7 @@ def export(tree, songs, groups):
     x, y = data(groups)
     rates = [float(y[x[:, 0] == level].mean()) if (x[:, 0] == level).any() else float(y.mean()) for level in range(1, 6)]
     targets = np.clip(np.array(rates)*.25 + .75*np.linspace(.08,.38,5), .04,.55)
-    return dict(version=2, songs=songs, nodes=nodes, targets=np.maximum.accumulate(targets).tolist())
+    return dict(version=3, songs=songs, nodes=nodes, targets=np.maximum.accumulate(targets).tolist())
 
 
 def main():
@@ -109,8 +109,8 @@ def main():
                             before=baseline[i]["results"], after=after[i]["results"])
                        for i,k in enumerate(ids)]
     write(WORK / f"report-{report['stems']}-stems.json", report)
-    write(SAVE / "training14-report.json", report)
-    write(SAVE / "risk14.json", export(fit(baseline, depth), len(ids), baseline))
+    write(SAVE / "training15-report.json", report)
+    write(SAVE / "risk15.json", export(fit(baseline, depth), len(ids), baseline))
     print({k:v for k,v in report.items() if k != "songs"})
 
 

@@ -112,7 +112,7 @@ function S.ship(a, effects)
     g.setLineWidth(2)
     g.polygon("line", 16, 0, -12, -11, -7, 0, -12, 11)
     g.setColor(0.9, 1, 1)
-    g.circle("fill", 0, 0, 5)
+    g.circle("fill", 0, 0, 4)
     if a.time < a.immune then
         g.setColor(0.9, 0.76, 1, 0.65 + 0.3 * math.sin(a.time * 24))
         g.circle("line", 0, 0, 21)

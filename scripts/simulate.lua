@@ -7,10 +7,11 @@ local function read(path)
     return json.decode(bytes)
 end
 local c = require("music_run.runtime").prepare(read(arg[1]))
+c.barrage = true
 local run = require("scripts.run_bot")
 local model = arg[2] and read(arg[2])
 local rows, results = {}, {}
-for _, name in ipairs({ "still", "corner", "aggressive", "cautious", "circle", "guided" }) do
+for _, name in ipairs({ "still", "corner", "aggressive", "cautious", "circle", "guided", "human", "grazer" }) do
     for i, scenario in ipairs({ { 0.15, 640, 360 }, { 0.25, 305, 215 }, { 0.35, 965, 510 } }) do
         local hits, a = run(c, name, { model = model, delay = scenario[1], x = scenario[2], y = scenario[3] })
         local label = name .. "_" .. i

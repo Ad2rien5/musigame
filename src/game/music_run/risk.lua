@@ -36,6 +36,7 @@ function R.vector(a, t, kind, level, value)
     for _, name in ipairs(names) do
         x[#x + 1] = kind == name and 1 or 0
     end
+    local density, eta = 0, 4
     local nearest, closing, open = 1, 0, 8
     for _, e in ipairs(a.active) do
         if e.shots then
@@ -44,9 +45,17 @@ function R.vector(a, t, kind, level, value)
                 local dx, dy =
                     a.player.x - b.x - b.dx * shape.distance, a.player.y - b.y - b.dy * shape.distance
                 local dist = math.sqrt(dx * dx + dy * dy)
+                if dist < 145 then
+                    density = density + 1
+                end
+                local speed = b.speed or 505
+                local approach = (dx * (b.dx * speed - d.vx) + dy * (b.dy * speed - d.vy)) / math.max(1, dist)
+                if approach > 0 then
+                    eta = math.min(eta, dist / approach)
+                end
                 if dist < nearest * 1280 then
                     nearest = dist / 1280
-                    closing = (dx * (b.dx * 505 - d.vx) + dy * (b.dy * 505 - d.vy)) / math.max(1, dist) / 1000
+                    closing = approach / 1000
                 end
             end
         end
@@ -69,6 +78,10 @@ function R.vector(a, t, kind, level, value)
         end
     end
     x[28], x[29], x[30], x[31] = nearest, closing, open / 8, value(a.chart, "pulse", t)
+    x[32], x[33] = density, eta
+    for _, name in ipairs(require("music_run.barrage").names) do
+        x[#x + 1] = kind == name and 1 or 0
+    end
     return x
 end
 function R.predict(model, x)
@@ -89,7 +102,7 @@ function R.decode(bytes)
     if
         not ok
         or type(m) ~= "table"
-        or m.version ~= 2
+        or m.version ~= 3
         or type(m.nodes) ~= "table"
         or type(m.targets) ~= "table"
     then
@@ -115,7 +128,7 @@ function R.decode(bytes)
         return type(n[1]) == "number"
             and n[1] % 1 == 0
             and n[1] >= 1
-            and n[1] <= 31
+            and n[1] <= 42
             and valid(n[3], depth + 1)
             and valid(n[4], depth + 1)
     end
@@ -124,7 +137,7 @@ function R.decode(bytes)
     end
 end
 function R.load()
-    return R.decode(love.filesystem.read("risk14.json"))
-        or R.decode(love.filesystem.read("assets/risk14.json"))
+    return R.decode(love.filesystem.read("risk15.json"))
+        or R.decode(love.filesystem.read("assets/risk15.json"))
 end
 return R

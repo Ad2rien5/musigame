@@ -3,16 +3,17 @@ local Runtime = require("music_run.runtime")
 local Guide = {}
 function Guide.open(s)
     local f = { energy = {}, pitch = {}, bass = {}, kick = {}, snare = {}, timbre = {} }
-    for i = 1, 401 do
+    for i = 1, 626 do
         f.energy[i], f.pitch[i], f.bass[i], f.kick[i], f.snare[i], f.timbre[i] =
             0.6, 0.5, 0.5, i % 12 == 1 and 1 or 0, 1, 0.4
     end
     local c = Runtime.prepare({
         basic = true,
         lesson = true,
-        beats = { 2, 4, 6, 8, 10, 12, 13 },
+        barrage = true,
+        beats = { 1.5, 4, 7, 10, 13, 16, 19, 22 },
         features = f,
-        duration = 16,
+        duration = 25,
         fps = 25,
         bpm = 125,
         confidence = 1,
@@ -23,7 +24,7 @@ function Guide.open(s)
             { time = 13, kind = "gate", phrase = 3 },
         },
     })
-    local a = Runtime.new(c, 0, 16)
+    local a = Runtime.new(c, 0, 25)
     a.noAI = true
     s.state = "run"
     s.run = { mode = "play", chart = c, arena = a, start = 0, guide = true, best = 0 }

@@ -94,7 +94,7 @@ function Menu.draw(s)
         g.line(900+r*math.cos(a),279+r*math.sin(a),900+(r+energy*28)*math.cos(a),279+(r+energy*28)*math.sin(a))
         g.circle("fill",900+r*math.cos(a),279+r*math.sin(a),2.6)
     end
-    label(14,"R H Y T H M    /    H U N T E R S",90,70,mint)
+    label(14,"R H Y T H M    /    B A R R A G E",90,70,mint)
     label(74,s.state=="menu" and "Musigame" or "Settings",84,94)
 
     buttons(s)

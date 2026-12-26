@@ -57,6 +57,36 @@ function S.distance(h, b, x, y)
     return (x - b.x - b.dx * h.distance) ^ 2 + (y - b.y - b.dy * h.distance) ^ 2
 end
 function S.danger(h, x, y, pad)
+    -- Build a cell index only for frames queried repeatedly by the planner.
+    if #h.shots >= 12 and pad <= 40 then
+        h.queries = (h.queries or 0) + 1
+        if h.queries >= 4 then
+            if not h.grid then
+                local grid = {}
+                for _, b in ipairs(h.shots) do
+                    local k = math.floor((b.x + b.dx * h.distance) / 64)
+                        + 64 * math.floor((b.y + b.dy * h.distance) / 64)
+                    grid[k] = grid[k] or {}
+                    grid[k][#grid[k] + 1] = b
+                end
+                h.grid = grid
+            end
+            local r = 7 + pad
+            for j = math.floor((y - r) / 64), math.floor((y + r) / 64) do
+                for i = math.floor((x - r) / 64), math.floor((x + r) / 64) do
+                    local cell = h.grid[i + j * 64]
+                    if cell then
+                        for _, b in ipairs(cell) do
+                            if S.distance(h, b, x, y) < r * r then
+                                return true
+                            end
+                        end
+                    end
+                end
+            end
+            return false
+        end
+    end
     for _, b in ipairs(h.shots) do
         if S.distance(h, b, x, y) < (7 + pad) ^ 2 then
             return true
@@ -66,10 +96,10 @@ function S.danger(h, x, y, pad)
 end
 function S.graze(a, e, h)
     local s = a.score
-    for i, b in ipairs(e.shots) do
+    for i, b in ipairs(e.barrage and h.shots or e.shots) do
         local r = S.distance(h, b, a.player.x, a.player.y)
         -- Wait for the shot to leave the near zone. Direct hits never award a graze.
-        if r < 14 ^ 2 then
+        if r < (e.barrage and 11 or 14) ^ 2 then
             e.grazed[i] = true
         elseif r <= 32 ^ 2 and not e.grazed[i] then
             e.grazed[i] = "near"

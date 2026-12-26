@@ -11,6 +11,7 @@ local function stop(s)
 end
 local function ready(s, c)
     local r = s.run
+    c.barrage = true
     r.chart = Runtime.prepare(c)
     r.start = math.min(math.max(0, c.selectedStart), math.max(0, s.track.duration - 60))
     begin(s)
@@ -244,7 +245,8 @@ function Run.update(s, dt)
             if a.hp < hp then
                 r.hit = a.time
             end
-            if a.time >= a.finish or a.hp <= 0 then
+            a.hp = math.max(1, a.hp)
+            if a.time >= a.finish then
                 r.mode = "won"
             end
             return

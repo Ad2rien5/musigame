@@ -1,6 +1,6 @@
-# Musigame 14.0 · Rhythm Hunters
+# Musigame 15.0 · Rhythm Barrage
 
-Press **Enter** to play Orbit Shift or **H** to choose a local track. The game selects up to 60 seconds and counts down automatically. Move as the violet scouts follow you, watch for the amber lock and dodge pink attacks. See [controls and macOS setup](docs/MUSIC_RUN.md).
+Press **Enter** to play Orbit Shift or **H** to choose a local track. The game selects up to 60 seconds and counts down automatically. Steer the white core through the gaps between pink shots. An amber line warns you where the boss will fire. See [controls and macOS setup](docs/MUSIC_RUN.md).
 
 Five levels mix moving passages with bursts of projectiles. Read the amber warnings, move out of marked targets and skim pink shots to build a combo. The Director learns where you stay and how you escape.
 
@@ -12,7 +12,7 @@ Run with LÖVE 11.5 from the repository root using `love src/game`. On macOS use
 | --- | --- |
 | Enter or N | Play the selected track |
 | 1 / 2 / 3 | Director / rhythm / layers |
-| T | Rehearse openings and shots in a 16-second movement tutorial |
+| T | Rehearse openings and shots in a 25-second movement tutorial |
 | WASD or arrows | Move |
 | B / H / O | Library / My music / open local MP3, WAV or OGG |
 | G / F / M | Filter library / favorite / preview |

@@ -1,5 +1,12 @@
 # Changes
 
+## 15.0 · Rhythm Barrage
+
+- Score up to 60 seconds of music with a moving boss, two flank cannons and ten attack families.
+- Lock aim before launch, show a four-unit hit core and report the attack that caused the most hits.
+- Extend rehearsal to 25 seconds and isolate scores under run15.
+- Fit a version 3 risk tree with eight bot policies and separate training15 caches.
+
 ## 14.0 · Rhythm Hunters
 
 - Start a recommended highlight automatically after a three-second countdown.

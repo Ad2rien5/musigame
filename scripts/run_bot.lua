@@ -22,12 +22,19 @@ return function(chart, bot, options)
             local p = game.player
             local best = -math.huge
             local horizon = delay and (bot == "aggressive" and 11 or 22) or bot == "aggressive" and 13 or 36
+            if bot == "human" then
+                horizon = 14
+            end
             local frames = {}
             for j = 1, horizon do
                 local frame = {}
                 local t = game.time + j * 0.025
                 for _, e in ipairs(game.active) do
-                    if t >= e.time and t < e.stop and (not delay or game.time >= e.time - 0.95 + delay) then
+                    if
+                        t >= e.time
+                        and t < e.stop
+                        and (not delay or game.time >= e.time - 0.95 + delay + (bot == "human" and 0.18 or 0))
+                    then
                         frame[#frame + 1] = { kind = e.kind, h = M.shape(chart, e, t) }
                     end
                 end
@@ -51,7 +58,7 @@ return function(chart, bot, options)
                         local t = game.time + dt
                         if
                             bot == "guided"
-                            and (not delay or game.time >= e.time - 0.95 + delay)
+                            and (not delay or game.time >= e.time - 0.95 + delay + (bot == "human" and 0.18 or 0))
                             and (e.kind == "gate" or e.kind == "flow")
                             and t <= e.stop
                         then
@@ -61,11 +68,18 @@ return function(chart, bot, options)
                         end
                     end
                     for _, event in ipairs(frames[j]) do
-                        local pad = bot == "aggressive" and 9 or bot == "cautious" and 32 or 24
+                        local pad = bot == "grazer" and 5
+                            or bot == "human" and 13
+                            or bot == "aggressive" and 9
+                            or bot == "cautious" and 32
+                            or 24
                         if M.danger(event.kind, event.h, u, v, pad) then
                             score = score - 100 / j
-                        elseif bot == "aggressive" and M.danger(event.kind, event.h, u, v, 28) then
-                            score = score + 1 / j
+                        elseif
+                            (bot == "aggressive" or bot == "grazer")
+                            and M.danger(event.kind, event.h, u, v, 28)
+                        then
+                            score = score + (bot == "grazer" and 3 or 1) / j
                         end
                     end
                 end

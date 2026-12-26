@@ -5,6 +5,7 @@ local bot = require("scripts.run_bot")
 local f = assert(io.open(arg[1], "r"))
 local c = sim.prepare(json.decode(f:read("*a")))
 f:close()
+c.barrage = true
 -- A non-dying traversal counts the entire recording. Bot results below
 -- are capped at five hits and share the recommended Quick Run window.
 local a = sim.new(c, 0, c.duration, true)

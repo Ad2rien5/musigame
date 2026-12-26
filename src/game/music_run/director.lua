@@ -2,7 +2,7 @@ local Risk = require("music_run.risk")
 local D = {
     caps = { 12, 20, 30, 42, 56 },
     speed = { 0.85, 1, 1.1, 1.2, 1.3 },
-    names = { "Awakening", "Pursuit", "Pressure", "Chaos", "Finale" },
+    names = { "Awakening", "Flow", "Pulse", "Overdrive", "Finale" },
 }
 
 -- A rising phrase with a clear drum entrance can outrank a nearer quiet cut.

@@ -46,7 +46,7 @@ local function card(x, y, w, h)
     g.setColor(0.075, 0.085, 0.16)
     g.rectangle("fill", x, y, w, h, 10)
 end
-local function selection(s, r)
+local function selection(_, r)
     -- Prepare every picture now, so the first bar never stutters.
     MachineView.warm()
     Glow.warm()
@@ -318,7 +318,7 @@ local function thread(a, start)
 end
 
 --- The whole run on one map: how hot the song was and what happened where.
-local function result(s, r, a)
+local function result(_, r, a)
     local m, score, plan = a.memory, a.score, a.chart.plan
     g.setColor(0.02, 0.02, 0.06, 0.62)
     g.rectangle("fill", 0, 0, 1280, 720)
@@ -347,10 +347,10 @@ local function result(s, r, a)
         g.setColor(tone[1], tone[2], tone[3], seen and 0.35 + 0.5 * h / high or 0.13)
         g.rectangle("fill", at(t), floor - h, wide / 142 - 1.5, h)
     end
-    local colors = { hit = pink, rescue = mint, ["break"] = { 1, 1, 1 }, blast = gold }
+    local marks = { hit = pink, rescue = mint, ["break"] = { 1, 1, 1 }, blast = gold }
     for _, x in ipairs(m.marks or {}) do
         local y = floor - high - 12
-        g.setColor(colors[x.kind])
+        g.setColor(marks[x.kind])
         g.setLineWidth(2)
         g.line(at(x.time), y + 8, at(x.time), floor)
         if x.kind == "hit" then

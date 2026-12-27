@@ -3,13 +3,14 @@
 -- a computer without it.
 local S = {}
 local windows = package.config:sub(1, 1) == "\\"
+-- Part of LÖVE. Plain Lua, which runs the tests, does not have it.
+local native, ffi = pcall(require, "ffi")
 
 -- Windows opens files by their name in an old code page, so a song called
 -- "Şarkı.mp3" would never be found. This reads it by its real name.
 local wide
 local function open(path)
     if not wide then
-        local ffi = require("ffi")
         ffi.cdef([[
             int MultiByteToWideChar(unsigned int, unsigned long, const char *, int, wchar_t *, int);
             void *_wfopen(const wchar_t *, const wchar_t *);
@@ -23,14 +24,13 @@ local function open(path)
             return buffer
         end
     end
-    local ffi = require("ffi")
     local handle = ffi.C._wfopen(wide(path), wide("rb"))
-    return handle ~= nil and handle or nil, ffi
+    return handle ~= nil and handle or nil
 end
 
 --- All bytes of a file, at most `limit`, or nil when it cannot be opened.
 function S.read(path, limit)
-    if not windows then
+    if not (windows and native) then
         local f = io.open(path, "rb")
         local bytes = f and f:read(limit)
         if f then
@@ -38,7 +38,7 @@ function S.read(path, limit)
         end
         return bytes
     end
-    local handle, ffi = open(path)
+    local handle = open(path)
     if not handle then
         return nil
     end

@@ -102,8 +102,8 @@ function S.background(a, effects)
             local foot = x + 210 * math.sin(i * 1.7 + motion * 0.37)
             local glow = 0.045 + 0.06 * v(c, "vocals", t)
             if k then
-                local tone = i % 2 == 0 and k.beam or k.line
-                g.setColor(tone[1], tone[2], tone[3], glow)
+                local beam = i % 2 == 0 and k.beam or k.line
+                g.setColor(beam[1], beam[2], beam[3], glow)
             else
                 g.setColor(i % 2 == 0 and hue or 0.2, 0.28, 1, glow)
             end

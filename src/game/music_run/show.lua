@@ -116,7 +116,7 @@ end
 --- The waves of a pattern leave on the steps of the song, because that is when all
 -- shots move. A step with a drum sends a full wave and a softer one a thin wave,
 -- so the pattern shows the rhythm of the song. Silence sends nothing.
-local function flow(c, plan, scene, v, space, from, to)
+local function flow(c, plan, _, v, space, from, to)
     local list, last, strong = {}, -9, 0
     local function add(t, soft)
         if t >= from and t < to and t - last >= space - 0.05 and v(c, "hush", t + 0.05) < 0.1 and v(c, "energy", t) > 0.03 and (soft or Steps.heard(c, t, v)) then

@@ -32,7 +32,7 @@ local function split(a, scene)
     end
     return level == 2
 end
-function body.turntable(a, scene, size, pulse)
+function body.turntable(a, _, size, pulse)
     local t = a.time
     local r = Machines.disc * size
     -- The whole room is the record. Its slices play the mix between strikes,
@@ -85,7 +85,7 @@ function body.turntable(a, scene, size, pulse)
     g.circle("fill", 0, 0, 10)
     g.pop()
 end
-function body.drumkit(a, scene, size, pulse)
+function body.drumkit(a, _, size, pulse)
     local t, hit = a.time, {}
     for _, e in ipairs(a.active) do
         if e.machine == "drumkit" and Machines.drums[e.kind] and t >= e.time then
@@ -124,7 +124,7 @@ function body.drumkit(a, scene, size, pulse)
     end
     g.pop()
 end
-function body.equalizer(a, scene, size, pulse)
+function body.equalizer(a, _, size)
     local w = 1152 / Machines.columns
     for i = 0, Machines.columns - 1 do
         local x = 64 + i * w
@@ -139,7 +139,7 @@ function body.equalizer(a, scene, size, pulse)
 end
 
 --- The neck of a guitar. Strings ring with the song and swing when plucked.
-function body.strings(a, scene, size, pulse)
+function body.strings(a, _, size, pulse)
     local t = a.time
     local loud = sim.value(a.chart, "other", t)
     for i, y in ipairs(Machines.strings) do
@@ -218,8 +218,8 @@ end
 
 --- One huge cone fills with air before it blows. Blocks rise with the warning,
 -- stand for one blow and break under it.
-function body.cover(a, scene, size, pulse)
-    local t, charge, blow = a.time, 0, 0
+function body.cover(a, _, size, pulse)
+    local t, blow = a.time, 0
     local following
     for _, e in ipairs(a.active) do
         if e.blocks then
@@ -230,7 +230,7 @@ function body.cover(a, scene, size, pulse)
             end
         end
     end
-    charge = following and math.max(0, 1 - (following.time - t) / 0.9) or 0
+    local charge = following and math.max(0, 1 - (following.time - t) / 0.9) or 0
     for _, e in ipairs(a.active) do
         if e.blocks then
             local grow = math.min(1, (t - e.callTime) / 0.35)
@@ -275,7 +275,7 @@ function body.cover(a, scene, size, pulse)
 end
 
 --- Darkness with one light. The light is the only thing that shows the stage.
-function body.spot(a, scene, size)
+function body.spot(a, _, size)
     local t = a.time
     local x, y = Route.at(a.chart.plan.route, t)
     local r = Machines.glow(a.chart, a.chart.plan.profile.difficulty)
@@ -296,7 +296,7 @@ function body.spot(a, scene, size)
 end
 
 --- The room flies to the right: light streams by, faster with every beat.
-function body.rush(a, scene, size, pulse)
+function body.rush(a, _, size, pulse)
     local far = 540 * sim.value(a.chart, "flowClock", a.time)
     for i = 1, 70 do
         local depth = 0.35 + 0.65 * ((i * 37) % 100) / 100

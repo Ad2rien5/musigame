@@ -389,13 +389,13 @@ function V.scene(a)
         end
     end
     for _, e in ipairs(a.active) do
-        if e.steps then
-            -- Drawn later, on top of the scenery.
-        elseif e.show and t < e.time then
+        -- Shots are drawn later, on top of the scenery.
+        local mine = e.machine and not e.steps
+        if e.show and not e.steps and t < e.time then
             gather(a, e)
-        elseif e.machine and t < e.time then
+        elseif mine and t < e.time then
             announce(a, e, e.gate or e.time == nearest[e.machine])
-        elseif e.machine and not e.shots then
+        elseif mine and not e.shots then
             strike(a, e)
         end
     end
@@ -465,10 +465,10 @@ function V.rhythm(a)
     g.line(x, 670, x, 694)
     for _, q in ipairs(a.memory.events) do
         if q.machine and q.warningTime < t + 2.4 and (q.arrive or q.time) > t - 0.2 then
-            local call, hit = q.warningTime - t, (q.arrive or q.time) - t
-            if call > -0.2 and call < 2.4 then
-                tint(amber, call < 0 and 1 + call / 0.2 or 0.75)
-                g.circle("line", x + math.max(0, call) * 95, 682, call < 0 and 12 or 6)
+            local ask, hit = q.warningTime - t, (q.arrive or q.time) - t
+            if ask > -0.2 and ask < 2.4 then
+                tint(amber, ask < 0 and 1 + ask / 0.2 or 0.75)
+                g.circle("line", x + math.max(0, ask) * 95, 682, ask < 0 and 12 or 6)
             end
             if hit < 2.4 then
                 tint(pink, hit < 0 and 1 + hit / 0.2 or 1)

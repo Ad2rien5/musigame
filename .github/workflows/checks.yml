@@ -12,7 +12,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y lua5.4 lua-check unzip
       - name: Static analysis
         run: luacheck src/game
-      - uses: JohnnyMorganz/stylua-action@v4
+      - if: success() || failure()
+        uses: JohnnyMorganz/stylua-action@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           version: v2.7.0
@@ -37,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2022, macos-14]
+        os: [ubuntu-24.04, windows-2022, macos-15]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -81,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2022, macos-14]
+        os: [ubuntu-24.04, windows-2022, macos-15]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -111,7 +112,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the package
         run: |
-          curl -fsSL -o love.zip "$LOVE/love-11.5-win64.zip" && unzip -q love.zip
+          curl -fsSL -o love.zip "$LOVE/love-11.5-win64.zip" && 7z x -y love.zip > /dev/null
           mkdir -p package/Musigame
           git archive --format=zip --output=package/Musigame-18.love HEAD:src/game
           cat love-11.5-win64/love.exe package/Musigame-18.love > package/Musigame/Musigame.exe

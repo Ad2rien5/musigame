@@ -167,6 +167,13 @@ function T.start(s, full)
         love.event.quit(1)
     end
     love.focus = nil
+    -- The usual error screen would wait for a person.
+    love.errorhandler = function(text)
+        log("FAIL %s", debug.traceback(tostring(text)))
+        return function()
+            return 1
+        end
+    end
     love.threaderror = function(_, text)
         fail(text)
     end

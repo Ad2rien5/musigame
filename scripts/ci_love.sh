@@ -6,7 +6,7 @@ if [ "$RUNNER_OS" = Windows ]; then
   curl -fsSL -o love.zip "$LOVE/love-11.5-win64.zip" && 7z x -y love.zip > /dev/null
   # The runner has no graphics card, so Mesa draws in software.
   curl -fsSL -o mesa.7z https://github.com/pal1000/mesa-dist-win/releases/download/24.2.7/mesa3d-24.2.7-release-msvc.7z
-  7z x -y mesa.7z x64/opengl32.dll x64/libgallium_wgl.dll > /dev/null
+  7z x -y mesa.7z x64/opengl32.dll x64/libgallium_wgl.dll x64/libglapi.dll > /dev/null
   cp x64/*.dll love-11.5-win64/
   echo "GAME=$PWD/love-11.5-win64/lovec.exe" >> "$GITHUB_ENV"
 elif [ "$RUNNER_OS" = macOS ]; then

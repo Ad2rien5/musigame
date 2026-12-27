@@ -58,7 +58,7 @@ jobs:
       - name: Get LÖVE 11.5
         run: bash scripts/ci_love.sh
       - name: Play every bundled song and one unknown file
-        timeout-minutes: 15
+        timeout-minutes: 10
         run: eval "$GAME src/game --smoke"
       - if: always()
         name: Collect pictures
@@ -134,6 +134,6 @@ jobs:
           ALSOFT_DRIVERS: "null"
         run: |
           curl -fsSL -o mesa.7z https://github.com/pal1000/mesa-dist-win/releases/download/24.2.7/mesa3d-24.2.7-release-msvc.7z
-          7z x -y mesa.7z x64/opengl32.dll x64/libgallium_wgl.dll > /dev/null
+          7z x -y mesa.7z x64/opengl32.dll x64/libgallium_wgl.dll x64/libglapi.dll > /dev/null
           cp x64/*.dll package/Musigame/
           powershell -Command "exit (Start-Process package/Musigame/Musigame.exe -ArgumentList '--smoke' -Wait -PassThru).ExitCode"

@@ -1,6 +1,7 @@
 local balance = require("music_run.balance")
 local Groove = require("music_run.groove")
 local Machines = require("music_run.machines")
+local Signature = require("music_run.signature")
 local Steps = require("music_run.steps")
 local Voices = require("music_run.voices")
 -- A song is a fight against one machine. Every scene is a pattern of bullets
@@ -36,7 +37,7 @@ local function taste(c, scene, before, v)
         turntable = (s + 0.5 * o - 0.387) / 0.086,
         strings = (o - 0.308) / 0.089,
         lasers = (0.5 * s + 3 * h - 0.247) / 0.039,
-        rush = 9 * (rise - 0.1),
+        rush = 0.5 + 9 * rise,
         cover = (d + 0.6 * b - 0.316) / 0.045 - 3 * max(0, 0.35 - scene.heat),
         spot = (s - 0.233) / 0.088 + 4 * (0.4 - scene.heat),
     }
@@ -56,8 +57,9 @@ function S.cast(c, plan, v)
             local free = not before or before.machine ~= idea
             if special[idea] then
                 free = free and i > 1 and i < #plan.scenes and #scene.bars >= 3 and not used[idea] and not before.special
-                -- Shots have to be in the air when the player strikes back.
-                free = free and not plan.scenes[i + 1].blast
+                -- Shots have to be in the air when the player strikes back, and the
+                -- song signs right after that.
+                free = free and not plan.scenes[i + 1].blast and not scene.blast
                 free = free and 4 * (rests + 1) <= #plan.scenes and scene ~= plan.climax
                 free = free and (idea == "rush" or not loud) and not (idea == "spot" and scene.heat > 0.75)
             elseif loud then
@@ -146,17 +148,34 @@ local function flow(c, plan, scene, v, space, from, to)
     return list
 end
 
---- How fast the shots of a scene fly and how far apart they stand.
+--- How fast the shots of a scene fly and how far apart they stand. A chorus is
+-- faster and fuller than a verse.
 local function tune(scene, mode)
     local u = (scene.star - 1) / 4
-    local loud = scene.style.name == "chorus"
-    return mode.speed[1] + (mode.speed[2] - mode.speed[1]) * (0.6 * u + 0.4 * scene.heat),
-        mode.gap * (1.12 - 0.12 * u) * (loud and 1 or 1.05)
+    local story = balance.story[scene.style.name == "chorus" and "chorus" or "verse"]
+    return story[1] * (mode.speed[1] + (mode.speed[2] - mode.speed[1]) * (0.6 * u + 0.4 * scene.heat)),
+        story[2] * mode.gap * (1.12 - 0.12 * u)
+end
+
+--- A scene tells its pattern in parts of whole bars: first plain, then with one
+-- thing turned around, then both together. A pattern that comes back starts
+-- with the turn and grows by one part, so it is known but never the same.
+local function course(scene, count)
+    local parts, back = {}, scene.visit > 1 and 1 or 0
+    local n = count < 3 and 2 or 3
+    for i = 1, min(n, count) do
+        local bar = scene.bars[floor((i - 1) * count / n) + 1]
+        parts[i] = { time = bar.time, level = (n == 2 and i == 2 and 3 or i) + back }
+    end
+    return parts
 end
 
 function S.compose(c, plan, v)
     local mode, events = balance.show[c.mode or "normal"], {}
-    local unit = plan.unit
+    local unit, signs = plan.unit, 0
+    if plan.signature.family == "wheel" then
+        Signature.thin(plan.signature, (1.12 * balance.story.verse[2] * mode.gap + 2 * S.core) / 250)
+    end
     for _, scene in ipairs(plan.scenes) do
         local idea, star = scene.machine, scene.star
         local chorus, step = scene.style.name == "chorus", 0
@@ -204,18 +223,39 @@ function S.compose(c, plan, v)
             if idea == "turntable" then
                 wait = unit
             end
+            if scene.blast then
+                -- After every blow the song signs with the figure of its own melody.
+                for _, t in ipairs(plan.steps or plan.beats) do
+                    if t > scene.time + 0.35 and Steps.heard(c, t, v) then
+                        if t < min(scene.time + 2.5, stop - 2) then
+                            signs = signs + 1
+                            emit({ shot = "sign", step = signs, speed = balance.story.sign * speed, gap = gap, debut = signs == 1 }, t, 0.9)
+                            from = t + 2.6 * plan.beat
+                        end
+                        break
+                    end
+                end
+            end
             local list = flow(c, plan, scene, v, wait, from, stop)
+            scene.parts = course(scene, #scene.bars - (strike and 1 or 0))
+            local part = 1
             for i, h in ipairs(list) do
-                emit({ shot = "shape", step = i, thin = h.thin, speed = speed, gap = gap }, h.time, 0.9)
+                local turned = false
+                while scene.parts[part + 1] and scene.parts[part + 1].time <= h.time + 0.05 do
+                    part, turned = part + 1, true
+                end
+                local level = scene.parts[part].level
+                emit({ shot = "shape", step = i, thin = h.thin and level < 4, speed = speed, gap = gap, level = level, turned = turned }, h.time, 0.9)
             end
             local n = 0
-            for _, h in ipairs(moments(c, scene, v, max(unit, mode.aim * plan.beat), scene.time + 0.9, stop - 0.3, "snare")) do
+            for _, h in ipairs(moments(c, scene, v, max(unit, mode.aim * plan.beat), max(from, scene.time + 0.9), stop - 0.3, "snare")) do
                 n = n + 1
                 emit({ shot = "aim", step = n, speed = speed }, h.time, 0.5)
             end
             if idea == "lasers" then
-                -- Two beams split the room for two bars, then they rest for one.
-                for b = 1, #scene.bars, 3 do
+                -- Two beams split the room for two bars, then they rest for one. After a blow
+                -- the figure of the song has the first bar for itself.
+                for b = scene.blast and 2 or 1, #scene.bars, 3 do
                     local at = b == 1 and scene.bars[1].beats[3] or scene.bars[b].time
                     local stay = (scene.bars[b + 1] or scene.bars[b]).stop - 0.3 - (at or 0)
                     if at and stay > 1.2 and Steps.heard(c, at, v) then
@@ -239,48 +279,117 @@ end
 
 -- ---------------------------------------------------------------- Bullets
 
--- Every wave starts where the one before it was, only a little further around.
--- So the ways through move slowly, and there are always several of them. All
--- positions follow the shared clock, which moves one step on every beat.
+-- Every wave starts where the one before it was, pushed a little to the side by
+-- the melody. So the ways through move slowly, and they move with the song:
+-- `lead` is how far it has pushed so far, in pixels. The level of a wave says
+-- which part of the scene it belongs to, see `course`.
 local waves = {}
-function waves.turntable(e, q, beat)
-    -- Arms of a spiral. Fly around the record together with them.
-    local arms = max(3, floor(2 * pi * 250 / (1.3 * q.gap) + 0.5))
-    local dir = q.scene.index % 2 == 0 and 1 or -1
-    Voices.fan(e, 640, 360, Machines.disc, dir * 0.3 * beat + q.scene.index, 2 * pi, arms, q.speed, "orb")
+local function odd(q, n)
+    return floor((q.step - 1) / (n or 1)) % 2 == 1
 end
-function waves.drumkit(e, q)
-    -- Rings of the kick. In a chorus both side drums take turns.
-    local loud = q.scene.style.name == "chorus"
-    local d = loud and Machines.drums[q.step % 2 == 0 and "snare" or "hat"] or Machines.drums.kick
+function waves.turntable(e, q, lead)
+    -- Arms of a spiral. Fly around the record together with them. Later a second
+    -- spiral turns against the first, and at the peak they gain an arm.
+    local arms = max(3, floor(2 * pi * 250 / (1.3 * q.gap) + 0.5)) + (q.level > 2 and 1 or 0)
+    local against = q.level > 1 and odd(q)
+    Voices.fan(e, 640, 360, Machines.disc, (against and -1 or 1) * lead / 250 + q.scene.index, 2 * pi, arms, q.speed, "orb")
+end
+function waves.drumkit(e, q, lead)
+    -- Rings of the kick, then of both side drums in turns, then of all three.
+    local side = odd(q, q.level > 2 and 2 or 1) == (q.scene.visit % 2 == 1) and "snare" or "hat"
+    local d = Machines.drums[(q.level == 1 or q.level > 2 and not odd(q)) and "kick" or side]
     local n = max(5, floor(pi * 330 / q.gap + 0.5))
-    local shift = 0.29 * floor(loud and q.step / 2 or q.step) % 1 * pi / n
-    Voices.fan(e, d[1], d[2], d[3], -0.12 + shift, pi, n, q.speed, "orb")
+    -- A high tune leads to the right, below the drums that is against the angle.
+    Voices.fan(e, d[1], d[2], d[3], -0.12 + -lead / 330 % (pi / n), pi, n, q.speed, "orb")
 end
-function waves.equalizer(e, q, beat)
-    -- A curtain that sways as it falls.
-    local x = 640 + 0.8 * q.gap * sin(0.42 * beat) + 0.5 * q.gap
-    x = x - q.gap * ceil((x - 64) / q.gap)
-    while x < 1216 do
-        if x > 70 and x < 1210 then
-            Voices.add(e, x, 78, pi / 2, q.speed, "orb")
+function waves.equalizer(e, q, lead)
+    -- A curtain that sways as it falls. Later it opens in the middle and its halves
+    -- sway against each other, and at the peak it has three parts.
+    local edges = q.level == 1 and { 64, 1216 } or q.level == 2 and { 64, 640, 1216 } or { 64, 448, 832, 1216 }
+    for k = 1, #edges - 1 do
+        local from, to = edges[k], edges[k + 1]
+        local x = from + ((k % 2 == 1) == (q.level == 1) and 1 or -1) * lead % q.gap
+        while x < to do
+            if x > max(70, from + (k > 1 and q.gap / 2 or 0)) and x < min(1210, to - (k < #edges - 1 and q.gap / 2 or 0)) then
+                Voices.add(e, x, 78, pi / 2, q.speed, "orb")
+            end
+            x = x + q.gap
         end
-        x = x + q.gap
     end
 end
-function waves.strings(e, q, beat)
-    -- Every string sends its notes the other way, and all of them swing.
+function waves.strings(e, q, lead)
+    -- Every string sends its notes the other way, and a high tune lifts them all.
+    -- Later they change sides, at the peak again and again.
     local n = max(3, floor(576 / (1.02 * q.gap) + 0.5))
     local wide = 576 / n
-    for i = 1, n do
-        local right = (i + q.scene.index) % 2 == 0
-        Voices.add(e, right and 70 or 1210, 72 + (i - 0.5 + 0.34 * sin(0.5 * beat)) * wide, right and 0 or pi, 1.35 * q.speed, "orb")
+    local swap = q.scene.visit + (q.level == 2 and 1 or q.level > 2 and odd(q, 2) and 1 or 0)
+    local rows = n + n % 2
+    for i = 0, rows - 1 do
+        local y = 72 + ((i + 0.5) * wide - lead) % (rows * wide)
+        local right = (i + swap) % 2 == 0
+        if y > 84 and y < 636 then
+            Voices.add(e, right and 70 or 1210, y, right and 0 or pi, 1.35 * q.speed, "orb")
+        end
     end
 end
-function waves.lasers(e, q, beat)
-    -- A thin rain from the lamps between the beams.
+function waves.lasers(e, q, lead)
+    -- A thin rain from the lamps between the beams. They all lean the same way, later
+    -- both sides of the stage lean against each other.
+    local n, wide = q.gap < 85 and 3 or q.gap < 135 and 2 or 1, 0.84
+    local split = q.level == 2 or q.level > 2 and odd(q, 2)
     for i, x in ipairs(Machines.lamps) do
-        Voices.fan(e, x, 72, 14, pi / 2 - 0.42 + 0.42 * sin(0.4 * beat + 0.12 * i), 0.84, q.gap < 85 and 3 or q.gap < 135 and 2 or 1, q.speed, "orb")
+        local side = split and (i < 3 and -1 or i > 3 and 1 or 0) or 1
+        for k = 0, n - 1 do
+            local u = (0.5 + k + (split and 0 or 0.12 * i)) * wide / n - side * lead / 300
+            u = pi / 2 - wide / 2 + (split and i == 3 and wide / 2 or u % wide)
+            if k == 0 or not (split and i == 3) then
+                Voices.add(e, x + 14 * cos(u), 72 + 14 * sin(u), u, q.speed, "orb")
+            end
+        end
+    end
+end
+
+--- The figure of the song: a flower, a spiral, a wheel, a wave or a weave, drawn
+-- by its melody. It opens slowly from the middle and always leaves ways out that
+-- are as wide as the mode promises.
+local function sign(e, q, s, origin)
+    local open, list, cut = (q.gap + 2 * S.core) / 250, Signature.layer(s, s.family, q.star, q.step), {}
+    local half, turn = 0.5 * (q.step % 2), 2 * pi / s.arms
+    if s.family == "weave" then
+        -- Pairs of strands cross and part again, as wide as the ways allow.
+        local wide = max(0.1, (turn - open) / 2)
+        for i = 0, s.arms - 1 do
+            for j = 0, 5 do
+                for side = -1, 1, j % 3 == 0 and 3 or 2 do
+                    cut[#cut + 1] = { (i + half) * turn + (j % 3 == 0 and 0 or side * wide), 30 * j, 1 }
+                end
+            end
+        end
+    elseif s.family == "flower" or s.family == "wave" then
+        -- A double line, open where the drawing is lowest.
+        local low, arms = 1, s.family == "wave" and s.arms - 1 or s.arms
+        for k = 2, 16 do
+            low = s.contour[k] < s.contour[low] and k or low
+        end
+        local at, ways = (low - 1) / 16 + (s.family == "wave" and -half or half), max(3, min(arms, 4))
+        for _, b in ipairs(list) do
+            local free = true
+            for k = 0, ways - 1 do
+                local u = 2 * pi * (floor(k * arms / ways) + at) / arms
+                free = free and abs((b[1] - u + pi) % (2 * pi) - pi) > open / 2
+            end
+            if free then
+                cut[#cut + 1] = b
+                cut[#cut + 1] = { b[1], b[2] + 30, b[3] }
+            end
+        end
+    else
+        cut = list
+    end
+    for _, b in ipairs(cut) do
+        local pace = q.speed * b[3]
+        local wait = b[2] / pace
+        Voices.add(e, 640 + 60 * cos(b[1]), 360 + 60 * sin(b[1]), b[1], pace, "orb", wait > 0 and { clock = origin + wait, wait = wait } or nil)
     end
 end
 
@@ -309,10 +418,13 @@ function S.shoot(a, q, v)
     local c, e = a.chart, Machines.event(q, "shots")
     e.show, e.voice, e.core, e.shots = true, q.shot, S.core, {}
     e.origin = v(c, "flowClock", q.time)
+    e.turned = q.turned
     if q.shot == "aim" then
         aim(a, e, q, balance.show[c.mode or "normal"])
+    elseif q.shot == "sign" then
+        sign(e, q, c.plan.signature, e.origin)
     else
-        waves[q.machine](e, q, e.origin / c.plan.unit)
+        waves[q.machine](e, q, v(c, "lead", q.time))
         for i = #e.shots, 1, -1 do
             if q.thin and q.machine ~= "turntable" and (i + q.step) % 2 == 0 then
                 table.remove(e.shots, i)

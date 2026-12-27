@@ -7,6 +7,7 @@ local Show = require("music_run.show")
 local Steps = require("music_run.steps")
 local Machines = require("music_run.machines")
 local balance = require("music_run.balance")
+local Signature = require("music_run.signature")
 local pilot = require("music_run.pilot")
 local Fair = require("music_run.fair")
 local Attacks = require("music_run.attacks")
@@ -37,7 +38,7 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
     local big = {}
     for _, q in ipairs(plan.events) do
         heard = heard + (Steps.heard(c, q.impactTime, M.value) and 1 or 0)
-        waves = waves + (q.shot == "shape" and 1 or 0)
+        waves = waves + ((q.shot == "shape" or q.shot == "sign") and 1 or 0)
         assert(q.impactTime - q.warningTime >= (q.shot == "aim" and 0.5 or 0.85) - 1e-6 and q.impactTime < q.scene.stop)
         if q.drum and not q.scene.special then
             assert(not big[q.scene], "a scene ends with one strike only")
@@ -69,13 +70,66 @@ do
     assert(n > 20 and sudden / n > 0.75, "the shots drift instead of moving on the beat")
 end
 
+-- The melody steers every pattern: up is one way and down the other. It never pushes
+-- the ways out further than the ship can follow with ease.
+do
+    local c = level("normal")
+    local plan, same, n = c.plan, 0, 0
+    local function tune(t)
+        local sum = 0
+        for k = -4, 4 do
+            sum = sum + M.value(c, "pitch", t + 0.05 * k)
+        end
+        return sum / 9
+    end
+    for t = plan.start, plan.finish - plan.beat, 0.1 do
+        local far = M.value(c, "lead", t + plan.beat) - M.value(c, "lead", t)
+        assert(math.abs(far) <= balance.story.slide + 1, "the melody tears the ways out away")
+        local rise = tune(t + 0.2) - tune(t - 0.2)
+        if M.value(c, "voice", t) > 0.5 and math.abs(rise) > 0.05 then
+            n, same = n + 1, same + (rise * M.value(c, "turn", t) > 0 and 1 or 0)
+        end
+    end
+    assert(n > 20 and same / n > 0.8, "the pattern ignores the melody: " .. same / n)
+end
+
+-- A scene changes its pattern at bar lines, a returning one starts further on, the
+-- chorus is faster, and after every blow the song signs its name once.
+do
+    local c = level("normal")
+    local signs, speed, blasts, last = 0, { chorus = { 0, 0 }, verse = { 0, 0 } }, 0, {}
+    for _, q in ipairs(c.plan.events) do
+        if q.shot == "sign" then
+            signs = signs + 1
+            assert(q.scene.blast and q.time - q.scene.time < 2.5 and (q.debut == (signs == 1)))
+        elseif q.shot == "shape" then
+            assert(q.level >= (last[q.scene] or q.level) and q.level <= 4)
+            assert(not q.turned or q.level > (last[q.scene] or 0), "a change without a new part")
+            last[q.scene] = q.level
+            local z = speed[q.scene.style.name == "chorus" and "chorus" or "verse"]
+            z[1], z[2] = z[1] + q.speed, z[2] + 1
+        end
+    end
+    for _, scene in ipairs(c.plan.scenes) do
+        blasts = blasts + (scene.blast and 1 or 0)
+        if scene.parts and #scene.bars >= 4 then
+            assert(#scene.parts == 3 and scene.parts[1].level == (scene.visit > 1 and 2 or 1))
+        end
+    end
+    assert(signs == blasts and signs > 0, "a blow without the figure of the song")
+    if speed.chorus[2] > 0 then
+        local ratio = speed.chorus[1] / speed.chorus[2] / (speed.verse[1] / speed.verse[2])
+        assert(ratio > 1.1 and ratio < 1.25, "the chorus does not open up: " .. ratio)
+    end
+end
+
 -- Every wave leaves the promised room, an aimed line keeps its aim after the
 -- call and arrives on a beat, and somebody always has a way through.
 local clear = { easy = 120, normal = 85, hell = 60 }
 for mode, wide in pairs(clear) do
     local c = level(mode)
     local a = M.new(c, c.plan.start, c.duration)
-    local seen = { shape = 0, aim = 0 }
+    local seen = { shape = 0, aim = 0, sign = 0 }
     a.player.x, a.player.y = 300, 560
     for _, q in ipairs(c.plan.events) do
         if q.shot then
@@ -92,10 +146,11 @@ for mode, wide in pairs(clear) do
         end
     end
     for _, machine in ipairs({ "turntable", "drumkit", "equalizer", "strings", "lasers" }) do
-        for step = 1, 12 do
-            local at = c.plan.steps[8 + step]
+        for try = 1, 48 do
+            local step, part = 1 + (try - 1) % 12, 1 + math.floor((try - 1) / 12)
+            local at = c.plan.steps[8 + try]
             local tune = balance.show[mode]
-            local q = { machine = machine, scene = c.plan.scenes[2], star = 5, step = step, shot = "shape", speed = tune.speed[1], gap = tune.gap, time = at, warningTime = at - 0.9 }
+            local q = { machine = machine, scene = c.plan.scenes[2], star = 5, step = step, shot = "shape", speed = tune.speed[1], gap = tune.gap, level = part, time = at, warningTime = at - 0.9 }
             local e = Show.make(a, q, M.value)
             assert(#e.shots >= 3)
             for i, b in ipairs(e.shots) do
@@ -107,6 +162,30 @@ for mode, wide in pairs(clear) do
                 end
             end
         end
+    end
+    -- Every family of figures keeps wide ways out between its arms.
+    for _, family in ipairs({ "flower", "spiral", "wheel", "wave", "weave" }) do
+        local mark = c.plan.signature
+        local was = { mark.family, mark.spokes, mark.name }
+        mark.family = family
+        local gap = balance.show[mode].gap
+        Signature.thin(mark, (gap + 16) / 250)
+        local q = { machine = "strings", scene = c.plan.scenes[2], star = 5, step = 1, shot = "sign", speed = 120, gap = gap, time = c.plan.steps[9], warningTime = c.plan.steps[9] - 0.9 }
+        local e, open = Show.make(a, q, M.value), 0
+        local angles = {}
+        for _, b in ipairs(e.shots) do
+            -- The ways of a spiral curl along with it, so its first ring tells.
+            if family ~= "spiral" or not b.from then
+                angles[#angles + 1] = math.atan2 and math.atan2(b.dy, b.dx) or math.atan(b.dy, b.dx)
+            end
+        end
+        table.sort(angles)
+        for i, u in ipairs(angles) do
+            local after = angles[i + 1] or angles[1] + 2 * math.pi
+            open = open + (250 * (after - u) - 16 > 0.8 * wide and 1 or 0)
+        end
+        assert(#e.shots >= 15 and #e.shots < 130 and open >= 3, mode .. " " .. family .. " closes the room")
+        mark.family, mark.spokes, mark.name = was[1], was[2], was[3]
     end
     assert(seen.shape > 20 and seen.aim > 4)
     local run = M.new(c, c.plan.start, c.duration)

@@ -151,11 +151,20 @@ Every round so far answered the last complaint by turning the whole game around.
 - [x] All shots fly one step per beat, most of it on the beat, so they also pass the player on the beat.
 - [x] Close shots fill the ring around the ship. When the song opens up, the power hits the machine and every shot turns into points.
 - [x] The result screen counts clean patterns and keeps the best try, also for lost runs. R starts again at once.
-- [ ] Playtest: is it a bullet hell? Did the shots move with the music? Was the strike at the drop satisfying? Did you want another run at once?
-- [ ] Only if that works: small enemies and one special moment per song.
+- [x] Playtest: much better. This version is the base for everything that follows.
+- [ ] Later: small enemies and one special moment per song.
 - [ ] Remove what is no longer used (`classic` levels, single returned shots, traps).
 
-## 18. Release
+## 18. Patterns that tell the song
+
+- [x] The melody steers all five patterns. Up leads one way and down the other, at most 40 pixels per beat, and the machine leans along. An instrumental uses its lead layer.
+- [x] A scene is told in up to three parts at bar lines: plain, one thing turned around, both together. A stronger glow at the source calls the change.
+- [x] A pattern that comes back starts with the turn and grows by one part. A chorus flies about 18 percent faster than a verse.
+- [x] After every drop the song signs with the figure of its own melody. Rests never fall on a drop any more.
+- [ ] Playtest: did the melody lead the bullets? Did the change inside a scene help or confuse? Did the chorus grow? Did two songs feel different?
+- [ ] Next, if that works: the machine really plays its instrument, the stage changes its light after a drop, short trails behind the bullets.
+
+## 19. Release
 
 - [ ] Rewrite the tutorial, which still shows old attacks.
 - [ ] Ship designed campaign levels and build the missing stem maps.

@@ -225,6 +225,56 @@ function O.lunge(plan, count, fps, still)
     return clock
 end
 
+--- The way the melody goes. A rising tune pushes every pattern to one side and a
+-- falling one back to the other, so the ear knows where the ways through go. `lead`
+-- is the distance in pixels, `turn` the direction from -1 to 1. While nobody
+-- sings, the pattern keeps its direction.
+function O.follow(c, plan)
+    local pitch, voice, count = c.features.pitch or {}, c.features.voice, #c.features.flowClock
+    local smooth, wide = {}, math.max(1, math.floor(0.16 * c.fps))
+    local sorted = {}
+    for i = 1, count do
+        local sum, n = 0, 0
+        for k = math.max(1, i - wide), math.min(count, i + wide) do
+            if voice[k] > 0.5 and pitch[k] then
+                sum, n = sum + pitch[k], n + 1
+            end
+        end
+        smooth[i] = n > 0 and sum / n or nil
+        sorted[#sorted + 1] = smooth[i]
+    end
+    table.sort(sorted)
+    local function at(u)
+        return sorted[math.max(1, math.ceil(u * #sorted))] or 0
+    end
+    -- Only a clear step up or down turns the pattern, not every shake of a voice.
+    local step = math.max(0.015, 0.22 * (at(0.9) - at(0.1)))
+    local way, side, from, best, peak = {}, 1, 1, nil, 1
+    for i = 1, count do
+        local p = smooth[i]
+        if p and (not best or side * (p - best) >= 0) then
+            best, peak = p, i
+        elseif p and side * (best - p) > step then
+            -- The tune turned at its last peak, and so does the pattern.
+            for k = from, peak do
+                way[k] = side
+            end
+            from, side, best, peak = peak + 1, -side, p, i
+        end
+    end
+    for k = from, count do
+        way[k] = side
+    end
+    local lead, turn, far, now = {}, {}, 0, way[1] or 1
+    local pace = balance.story.slide / plan.beat / c.fps
+    for i = 1, count do
+        now = clamp(now + clamp(way[i] - now, -10 / c.fps, 10 / c.fps), -1, 1)
+        far = far + (c.features.hush[i] > 0 and 0 or now * pace)
+        lead[i], turn[i] = far, now
+    end
+    c.features.lead, c.features.turn = lead, turn
+end
+
 --- One curve drives the whole level: how hot the song is right now, compared
 -- with the rest of this level. The opening and the ending are held back.
 local function warm(c, plan)
@@ -275,6 +325,7 @@ local function warm(c, plan)
             end
         end
         c.features.flowClock = O.lunge(plan, #flow, c.fps, still)
+        O.follow(c, plan)
         return
     end
     if not plan.grid then

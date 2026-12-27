@@ -114,6 +114,29 @@ function S.read(c, z, bars, hook, v)
     return s
 end
 
+--- Keep only spokes that stand at least `open` apart. The strong ones of the
+-- drum rhythm stay, and the name counts what is really drawn.
+function S.thin(s, open)
+    local order, kept = {}, {}
+    for i, k in ipairs(s.spokes) do
+        order[i] = k
+    end
+    table.sort(order, function(a, b)
+        return s.mask[a] > s.mask[b] or s.mask[a] == s.mask[b] and a < b
+    end)
+    for _, k in ipairs(order) do
+        local free = true
+        for _, o in ipairs(kept) do
+            local d = math.abs(k - o)
+            free = free and math.min(d, 16 - d) * pi / 8 > open
+        end
+        kept[#kept + 1] = free and k or nil
+    end
+    table.sort(kept)
+    s.spokes = kept
+    s.name, s.other = name(s.family, s), name(s.second, s)
+end
+
 --- The melody as a closed curve, repeated once per petal.
 function S.outline(s, u)
     local n = (u % 1) * 16

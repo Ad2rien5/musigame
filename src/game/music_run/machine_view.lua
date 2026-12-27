@@ -150,7 +150,7 @@ end
 --- A wave glows at its source just before it leaves. An aimed shot shows its
 -- line, so the player knows which place to leave.
 local function gather(a, e)
-    local w = 1 - (e.time - a.time) / (e.aim and 0.5 or 0.3)
+    local w = 1 - (e.time - a.time) / (e.aim and 0.5 or (e.turned or e.voice == "sign") and 0.8 or 0.3)
     if w <= 0 then
         return
     end
@@ -167,7 +167,7 @@ local function gather(a, e)
     end
     tint(amber, 0.7 * w)
     for _, b in ipairs(e.shots) do
-        g.circle("fill", b.px or b.x, b.py or b.y, 2 + 5 * w)
+        g.circle("fill", b.px or b.x, b.py or b.y, (e.turned and 4 or 2) + (e.turned and 9 or 5) * w)
     end
 end
 
@@ -528,6 +528,18 @@ local function strike(a, e)
 end
 
 local body = {}
+-- Every machine leans the way the melody pushes its shots.
+local function lean(a)
+    return a.chart.features.turn and sim.value(a.chart, "turn", a.time) or 0
+end
+-- In the second part of a scene both sides work against each other.
+local function split(a, scene)
+    local level = 1
+    for _, part in ipairs(scene.parts or {}) do
+        level = a.time >= part.time and part.level or level
+    end
+    return level == 2
+end
 function body.turntable(a, scene, size, pulse)
     local t = a.time
     local r = Machines.disc * size
@@ -544,7 +556,6 @@ function body.turntable(a, scene, size, pulse)
         g.setColor(0.62, 0.5, 1, 0.07 + 0.08 * pulse)
         g.circle("line", 640, 360, (Machines.disc + 58 * i) * size)
     end
-    local rx, ry = Route.at(a.chart.plan.route, t + 0.35)
     g.setColor(0.03, 0.02, 0.07, 0.96)
     g.circle("fill", 640, 360, r + 5)
     local hot = false
@@ -561,7 +572,7 @@ function body.turntable(a, scene, size, pulse)
     g.circle("line", 640, 360, r + 2 + 5 * pulse)
     g.push()
     g.translate(640, 360)
-    g.rotate(3 * math.atan2(ry - 360, rx - 640))
+    g.rotate(sim.value(a.chart, "lead", t) / 60)
     for i = 0, 1 do
         g.setColor(1, 1, 1, 0.12)
         g.arc("fill", 0, 0, r * 0.95, i * pi, i * pi + 0.35)
@@ -575,7 +586,7 @@ function body.turntable(a, scene, size, pulse)
     -- The arm drops onto the record as the machine wakes up.
     g.push()
     g.translate(640 + 112, 360 - 104)
-    g.rotate(2.1 + 0.35 * size + 0.03 * pulse)
+    g.rotate(2.1 + 0.35 * size + 0.03 * pulse + 0.16 * lean(a))
     g.setColor(0.82, 0.8, 1, 0.9 * size)
     g.setLineWidth(5)
     g.line(0, 0, 88, 0, 104, 12)
@@ -593,6 +604,8 @@ function body.drumkit(a, scene, size, pulse)
     for name in pairs(Machines.drums) do
         hit[name] = math.max(hit[name] or 0, 0.45 * sim.value(a.chart, name, t))
     end
+    g.push()
+    g.translate(12 * lean(a), 0)
     for name, d in pairs(Machines.drums) do
         local u = math.max(hit[name] or 0, 0)
         local r = d[3] * size * (1 + 0.05 * pulse + 0.22 * u)
@@ -617,6 +630,7 @@ function body.drumkit(a, scene, size, pulse)
             g.circle("fill", d[1], d[2], r * (0.18 + 0.3 * u))
         end
     end
+    g.pop()
 end
 function body.equalizer(a, scene, size, pulse)
     local w = 1152 / Machines.columns
@@ -654,7 +668,7 @@ function body.strings(a, scene, size, pulse)
         for k = 0, 48 do
             local u = k / 48
             line[#line + 1] = 64 + 1152 * u * size
-            line[#line + 1] = y + swing * math.sin(math.pi * u) * math.sin(3 * math.pi * u + 40 * t + i)
+            line[#line + 1] = y - 14 * lean(a) * math.sin(math.pi * u) + swing * math.sin(math.pi * u) * math.sin(3 * math.pi * u + 40 * t + i)
         end
         g.setColor(0.72, 0.62, 1, (0.35 + 0.3 * loud) * size)
         g.setLineWidth(1 + 0.45 * i)
@@ -694,7 +708,7 @@ function body.lasers(a, scene, size, pulse)
         end
     end
     for i, x in ipairs(Machines.lamps) do
-        local b = aim[x] or { x, 72, 0.5 * math.sin(0.8 * t + i), 1 }
+        local b = aim[x] or { x, 72, 0.45 * lean(a) * (split(a, scene) and (i < 3 and -1 or i > 3 and 1 or 0) or 1), 1 }
         g.push()
         g.translate(x, 84)
         g.rotate(math.atan2(b[4], b[3]))
@@ -1299,7 +1313,7 @@ function V.banner(a)
     end
     local mark, signing = a.chart.plan.signature, false
     for _, q in ipairs(mark and a.memory.events or {}) do
-        local since = q.layers and a.time - q.warningTime or -1
+        local since = (q.layers or q.shot == "sign") and a.time - q.warningTime or -1
         if since >= 0 and since < 2.4 and q.debut then
             -- The song signs its name when the pattern first appears and at the peak.
             local alpha = math.min(1, since * 4, (2.4 - since) * 2)

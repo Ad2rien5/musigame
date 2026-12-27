@@ -26,6 +26,9 @@ return {
     -- For strikes: `pause` is the shortest time between two, `ease` stretches it for songs with few stars, `warn`
     -- is the call before one and `hold` how long it burns. `sticks` and `rings` shape the drums, `light` is half
     -- the width of a beam. `flight` and `drift` slow the gates, the blocks and the spotlight.
+    -- The melody pushes every pattern `slide` pixels per beat at most. A chorus and a verse fly at their own share
+    -- of the speed and the gap. The figure of the song leaves at `sign` of the speed.
+    story = { slide = 40, chorus = { 1.07, 1 }, verse = { 0.95, 1.08 }, sign = 0.8 },
     show = {
         easy = {
             speed = { 105, 138 },

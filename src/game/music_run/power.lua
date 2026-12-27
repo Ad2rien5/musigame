@@ -1,9 +1,10 @@
 local Shots = require("music_run.shots")
 local Score = require("music_run.score")
 local Report = require("music_run.report")
+local Voices = require("music_run.voices")
 -- A full Flow ring is one last-moment escape. It takes a hit for the player
 -- and pushes nearby shots out of the world.
-local P = { reach = 210 }
+local P = { reach = 210, mercy = 150 }
 
 --- Take every live shot near a point out of the world, with its later parts.
 function P.clear(a, shape, x, y, reach)
@@ -39,20 +40,97 @@ function P.at(a)
     end
 end
 
---- Note hits per scene. A scene hit once can no longer crack the machine.
+--- Leave a mark of every hit for the result screen.
 function P.note(a, hit)
     if hit then
         Report.mark(a, "hit", a.source)
     end
-    local i, scene = P.at(a)
+    P.at(a)
+end
+
+--- The bars in which the machine catches its breath and takes double damage.
+function P.open(a, t)
+    local scene = require("music_run.orchestra").scene(a.chart.plan, t)
+    if not scene or not scene.style or scene.special then
+        return false
+    end
+    for b, bar in ipairs(scene.bars) do
+        if t >= bar.time and t < bar.stop then
+            return Voices.rests(scene, b) or false
+        end
+    end
+    return false
+end
+
+-- What a grazed shot does to the machine. Shots meant for the player hurt more.
+local worth = { fan = 2, siege = 2 }
+
+--- A grazed shot changes sides. It waits for the next beat, flies back and
+-- lands on the beat after it. It can no longer hurt anybody.
+function P.answer(a, e, b, h)
+    local beats, t = a.chart.plan.beats, a.time
+    local i = a.answerBeat or 1
+    while beats[i] and beats[i] < t + 0.1 do
+        i = i + 1
+    end
+    a.answerBeat = i
+    -- The part that flies now carries the whole shot with it.
+    b.gone = true
+    local now = b
+    for _, x in ipairs(e.shots) do
+        if x.parent and x.parent.gone then
+            x.gone = true
+            now = Shots.live(h, x) and x or now
+        end
+    end
+    for _, x in ipairs(e.shots) do
+        if x.gone and x.out > h.clock then
+            x.out = x.from and x.from > h.clock and -1 or h.clock
+        end
+    end
+    e.projectedFrom = nil
+    if not beats[i + 1] or beats[i + 1] > (a.chart.plan.finale or 0) + 0.01 then
+        return
+    end
+    if not a.returns then
+        a.notice = { time = t, text = "GRAZED SHOTS HIT THE MACHINE" }
+    end
+    a.returns = a.returns or {}
+    a.returns[#a.returns + 1] = {
+        x = now.x + now.dx * h.distance,
+        y = now.y + now.dy * h.distance,
+        time = t,
+        go = beats[i],
+        land = beats[i + 1],
+        worth = e.homing and 4 or e.support and 2 or worth[e.voice] or 1,
+    }
+end
+
+--- Deal damage. The machine changes its look at one and two thirds.
+function P.deal(a, amount)
+    local before, need = P.cracks(a)
+    local i = P.at(a)
     if not i then
         return
     end
     local mine = a.memory.scenes[i]
-    mine.hit = mine.hit or hit
-    if a.time >= scene.clear and not mine.hit and a.from <= scene.time + 0.1 and not mine.clean then
-        mine.clean = true
+    mine.dealt = (mine.dealt or 0) + amount
+    local now = P.cracks(a)
+    if math.floor(3 * math.min(now, need) / need) > math.floor(3 * math.min(before, need) / need) then
         a.cracked = a.time
+    end
+end
+
+function P.land(a)
+    local list = a.returns
+    for i = list and #list or 0, 1, -1 do
+        local r = list[i]
+        if a.time >= r.land then
+            table.remove(list, i)
+            r.double = P.open(a, r.land)
+            a.landed = { time = r.land, double = r.double }
+            P.deal(a, r.worth * (r.double and 2 or 1))
+        end
     end
 end
 
@@ -72,20 +150,21 @@ function P.trap(a, shape, x, y)
     Report.mark(a, "trap")
     a.traps, a.trapped = (a.traps or 0) + 1, { x = x, y = y, time = a.time, points = worth }
     s.points, s.flow = s.points + worth, math.min(100, s.flow + 35)
-    -- One scene can add one crack by traps, also after a retry.
+    -- Only the first trap of a scene hurts the machine, also after a retry.
     local i = P.at(a)
-    if i then
+    if i and not m.scenes[i].trap then
         m.scenes[i].trap = true
+        P.deal(a, math.ceil(0.15 * a.chart.plan.toughness))
     end
     P.clear(a, shape, x, y, 190)
 end
 
---- Every scene finished without a hit cracks the machine, and so does a trap.
--- Both live in the run's memory, so a checkpoint brings them back.
+--- Damage taken so far, and how much breaks the machine. It lives in the run's
+-- memory, so a checkpoint brings it back.
 function P.cracks(a)
-    local m, n = a.memory, 0
-    for _, s in ipairs(m.scenes or {}) do
-        n = n + (s.clean and 1 or 0) + (s.trap and 1 or 0)
+    local n = 0
+    for _, s in ipairs(a.memory.scenes or {}) do
+        n = n + (s.dealt or 0)
     end
     return n, a.chart.plan.toughness or math.huge
 end
@@ -104,7 +183,7 @@ function P.rewind(m, start)
     end
 end
 
---- On the last beat of the climax a cracked machine falls apart.
+--- On the last beat of the climax a beaten machine falls apart.
 function P.finale(a, shape)
     local plan, m = a.chart.plan, a.memory
     if not plan.finale or a.finale or a.time < plan.finale then
@@ -134,6 +213,10 @@ end
 function P.absorb(a, shape)
     if a.score.flow < 100 or not (a.chart.plan and a.chart.plan.scenes) then
         Score.hit(a.score)
+        if a.chart.plan and a.chart.plan.scenes then
+            -- One mistake costs one life, never two in a row.
+            P.clear(a, shape, a.player.x, a.player.y, P.mercy)
+        end
         return false
     end
     P.rescue(a, shape)

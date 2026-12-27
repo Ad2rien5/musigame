@@ -134,6 +134,7 @@ function S.graze(a, e, h)
             -- Wait for the shot to leave the near zone. Direct hits never award a graze.
             if r < core then
                 grazed[i], touched = true, true
+                a.touch = { x = b.x + b.dx * d, y = b.y + b.dy * d, time = a.time }
             elseif r <= 1024 then
                 grazed[i] = "near"
             elseif state then
@@ -144,6 +145,9 @@ function S.graze(a, e, h)
                     s.grazes = s.grazes + 1
                     if a.chart and a.chart.plan then
                         require("music_run.score").graze(a)
+                        if own and a.chart.plan.scenes then
+                            require("music_run.power").answer(a, e, own[i], h)
+                        end
                     else
                         s.points = s.points + 25 * s.mult
                     end

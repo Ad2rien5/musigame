@@ -385,7 +385,7 @@ local function result(s, r, a)
         { "Hits", m.hits, pink },
         { "Saved by Flow", a.rescues or 0, mint },
         { "Traps", a.traps or 0, mint },
-        { "Cracks", math.min(n, need) .. " / " .. need, { 1, 1, 1 } },
+        { "Machine damage", math.floor(100 * math.min(1, n / need)) .. "%", { 1, 1, 1 } },
         { "On beat", score.rhythm, gold },
     }
     for i, x in ipairs(list) do

@@ -112,8 +112,8 @@ Measured cause: shots were erased around a hidden way, so the player only follow
 - [x] Every mode and star has its own number of shots in the air. The song sets the rhythm, no longer the crowd.
 - [x] Four attacks look for the player: snares fire an aimed fan, hats a stream that follows, long notes a hunter and the chorus a closing ring.
 - [x] Relaxed, Normal and Hell in the menu, with their own records. The first start is Relaxed.
-- [ ] Grazed shots turn around and hit the machine on the next beat. The opening bar doubles the damage.
-- [ ] A hit clears the shots nearby and marks what caused it.
+- [x] Grazed shots wait for the next beat, fly back and hit the machine on the beat after it. Hits in an opening bar count twice.
+- [x] A hit clears the shots nearby and marks the shot that caused it.
 - [ ] Playtest: is it fair now? Did the shots feel meant for you? Is grazing back fun?
 
 ## 14. Release

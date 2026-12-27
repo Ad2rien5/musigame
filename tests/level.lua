@@ -328,7 +328,7 @@ do
     end
 end
 -- Traps: a hunter blows up the enemy next to the player, the same at any frame rate.
--- Cracks: clean scenes and traps count once, survive a retry and break the machine.
+-- Grazed shots hit the machine on a beat. Damage survives a retry and breaks it.
 do
     local Power, seen = require("music_run.power"), nil
     local real = c.plan.scenes
@@ -356,19 +356,51 @@ do
     end
     c.plan.scenes = real
     local finale, tough = c.plan.finale, c.plan.toughness
-    assert(finale > c.plan.last.time and finale <= c.plan.last.stop and tough >= 1 and tough <= c.plan.last.index)
-    for _, clean in ipairs({ true, false }) do
+    assert(finale > c.plan.last.time and finale <= c.plan.last.stop and tough >= 4)
+    for _, strong in ipairs({ true, false }) do
         local g = M.new(c, plan.start, c.duration)
         g.memory.events = {}
+        local sent = 0
         for t = plan.start, finale + 0.2, 0.05 do
-            if not clean and g.time < finale - 1 then
-                Power.note(g, true)
+            if sent < (strong and tough or tough - 1) and t > plan.start + 1 and t < finale - 2 then
+                -- Three rows of one shot: the grazed one leaves, the others fly on.
+                sent = sent + 1
+                local e = { shots = {} }
+                for i = 1, 3 do
+                    e.shots[i] = { x = 100 * i, y = 300, dx = 1, dy = 0, out = 1e9 }
+                end
+                if Power.open(g, g.time) or Power.open(g, g.time + 1.5) then
+                    sent = sent - 1
+                else
+                    Power.answer(g, e, e.shots[2], { clock = 5, distance = 10 })
+                    local x = g.returns[#g.returns]
+                    assert(e.shots[2].gone and e.shots[2].out == 5 and not e.shots[1].gone and x.x == 210)
+                    local on = 0
+                    for _, beat in ipairs(c.plan.beats) do
+                        on = on + ((beat == x.go or beat == x.land) and 1 or 0)
+                    end
+                    assert(on == 2 and x.go > g.time and x.land > x.go)
+                end
             end
             M.update(g, t, 0, 0)
         end
-        assert((g.broken ~= nil) == clean and g.hp == 6)
+        local n = Power.cracks(g)
+        assert(#g.returns == 0 and n == sent, n .. " " .. sent)
+        assert((g.broken ~= nil) == strong and g.hp == 6)
         assert(Power.cracks(M.new(c, c.plan.last.time, c.duration, false, g.memory)) == Power.cracks(g))
     end
+end
+-- A hit clears the shots around the ship, but not the rest of the room.
+do
+    local Power, Shots = require("music_run.power"), require("music_run.shots")
+    local g = M.new(c, plan.start, c.duration)
+    local e = { time = 0, shots = { { x = 700, y = 360, out = 9 }, { x = 1100, y = 360, out = 9 } } }
+    e.shots[1].dx, e.shots[1].dy, e.shots[2].dx, e.shots[2].dy = 0, 0, 0, 0
+    g.active = { e }
+    assert(not Power.absorb(g, function()
+        return { shots = e.shots, distance = 0, clock = 5 }
+    end))
+    assert(e.shots[1].gone and not e.shots[2].gone and Shots.live({ clock = 5 }, e.shots[2]))
 end
 -- The stage never borrows a color that means danger, warning or help.
 do

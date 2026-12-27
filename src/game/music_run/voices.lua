@@ -437,10 +437,12 @@ function V.fit(c, scene, cues, v)
     local ratio = 1
     for _ = 1, 9 do
         local sum = 0
+        scene.count = 0
         for _, q in ipairs(cues) do
             local origin = v(c, "flowClock", q.time)
             for _, b in ipairs(V.make(stand, q, v).shots) do
                 sum = sum + max(0, b.out - (b.from or origin))
+                scene.count = scene.count + 1
             end
         end
         ratio = sum / span / want

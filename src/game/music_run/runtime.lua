@@ -681,6 +681,10 @@ function M.update(a, at, dx, dy)
                     e.damaged = true
                     a.source = source
                     a.struck = { time = t, voice = e.voice or source, x = p.x, y = p.y }
+                    local touch = a.touch
+                    if touch and touch.time == t then
+                        a.struck.x, a.struck.y = touch.x, touch.y
+                    end
                     if not Power.absorb(a, M.shape) then
                         a.hp, a.immune = a.hp - 1, t + (c.plan and balance.immunity or 1.5)
                     end
@@ -705,6 +709,7 @@ function M.update(a, at, dx, dy)
         Memory.advance(a.memory, t, a.hp < hp)
         if c.plan and c.plan.scenes then
             Power.note(a, a.hp < hp)
+            Power.land(a)
             Power.finale(a, M.shape)
         end
         if c.plan and m.clean > clean then

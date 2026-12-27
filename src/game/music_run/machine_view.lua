@@ -838,15 +838,82 @@ local function heart(scene)
     return hearts[scene.machine] or { 640, 84, 110 }
 end
 
---- Clean scenes leave cracks on the machine itself. There is no extra gauge.
+--- Where the machine is hit. It stays inside the room while the walls close in.
+local function target(a, scene)
+    local h = heart(scene)
+    local inset = a.chart.features.walls and sim.value(a.chart, "walls", a.time) or 0
+    return { math.max(78 + inset, math.min(1202 - inset, h[1])), math.max(84 + inset, math.min(636 - inset, h[2])), h[3] }
+end
+
+--- Grazed shots wait in mint, fly home on the beat and burst on the machine.
+local function returns(a, scene)
+    local h, t = target(a, scene), a.time
+    for _, r in ipairs(a.returns or {}) do
+        local u = math.max(0, math.min(1, (t - r.go) / (r.land - r.go)))
+        local wait = math.min(1, (t - r.time) / 0.15)
+        local size = 7 + 1.5 * r.worth
+        local last = math.max(0, u - 0.3)
+        local x, y = r.x + (h[1] - r.x) * u * u, r.y + (h[2] - r.y) * u * u
+        if u > 0 then
+            tint(mint, 0.4)
+            g.setLineWidth(1.4 * size)
+            g.line(r.x + (h[1] - r.x) * last * last, r.y + (h[2] - r.y) * last * last, x, y)
+        else
+            -- A ring closes until it takes off.
+            tint(mint, 0.7 * wait)
+            g.setLineWidth(2)
+            g.circle("line", x, y, size + 14 * math.min(1, (r.go - t) / math.max(0.1, r.go - r.time)))
+        end
+        tint(mint, 0.9)
+        g.circle("fill", x, y, size)
+    end
+    local w = a.landed
+    if w and t - w.time < 0.4 then
+        local u = (t - w.time) / 0.4
+        tint(mint, 0.9 * (1 - u))
+        g.setLineWidth(w.double and 7 or 4)
+        g.circle("line", h[1], h[2], (w.double and 70 or 34) * math.sqrt(u) + 10)
+    end
+end
+
+--- A thin ring on the machine empties as it takes damage. It opens in mint
+-- while the machine rests, because hits count twice then.
+local function durability(a, scene, size)
+    local n, need = Power.cracks(a)
+    local h = target(a, scene)
+    local r = scene.machine == "turntable" and Machines.disc + 14 or scene.machine == "drumkit" and h[3] / 1.35 + 12 or 46
+    -- Machines on the edge only have half a ring inside the room.
+    local from, span = -pi / 2, 2 * pi
+    if scene.machine == "lasers" then
+        from, span = 0, pi
+    elseif scene.machine == "equalizer" then
+        from, span = pi, pi
+    end
+    local left, open = math.max(0, 1 - n / need), Power.open(a, a.time)
+    g.setLineWidth(3)
+    g.setColor(0.5, 0.45, 0.8, 0.25 * size)
+    g.arc("line", "open", h[1], h[2], r, from, from + span, 48)
+    if open then
+        tint(mint, 0.85 * size)
+        g.setLineWidth(5)
+    else
+        g.setColor(0.86, 0.8, 1, 0.8 * size)
+    end
+    if left > 0 then
+        g.arc("line", "open", h[1], h[2], r, from, from + span * left, 48)
+    end
+end
+
+--- The machine cracks at one third, two thirds and when it is beaten.
 local function cracks(a, scene, size, pulse)
     local n, need = Power.cracks(a)
-    if n < 1 then
+    local stage = math.floor(3 * math.min(n, need) / need)
+    if stage < 1 then
         return
     end
     local h, full = heart(scene), n >= need
     local new = a.cracked and math.max(0, 1 - (a.time - a.cracked) / 0.6) or 0
-    local count = math.min(9, math.ceil(9 * n / math.max(need, 1)))
+    local count = 3 * stage
     -- Wide machines crack in several places along their body.
     local spots = scene.machine == "equalizer" and { 640, 208, 1072, 424, 856 } or scene.machine == "lasers" and Machines.lamps
     for i = 1, count do
@@ -996,6 +1063,7 @@ function V.scene(a)
         body[scene.machine](a, scene, size, pulse)
         if not scene.special then
             cracks(a, scene, size, pulse)
+            durability(a, scene, size)
         end
     end
     minions(a, scene)
@@ -1003,6 +1071,17 @@ function V.scene(a)
         if e.machine and e.shots and t >= e.time then
             shots(a, e)
         end
+    end
+    returns(a, scene)
+    -- Show for a moment which shot it was.
+    local hit = a.struck
+    if hit and t - hit.time < 0.7 then
+        local u = (t - hit.time) / 0.7
+        tint(pink, 1 - u)
+        g.setLineWidth(3)
+        g.circle("line", hit.x, hit.y, 12 + 16 * u)
+        g.line(hit.x - 7, hit.y - 7, hit.x + 7, hit.y + 7)
+        g.line(hit.x - 7, hit.y + 7, hit.x + 7, hit.y - 7)
     end
     local ghosts = a.faded
     if ghosts and t - ghosts.time < 0.45 then

@@ -3,6 +3,7 @@ local Route = require("music_run.route")
 local Shots = require("music_run.shots")
 local Signature = require("music_run.signature")
 local Groove = require("music_run.groove")
+local balance = require("music_run.balance")
 local Voices = require("music_run.voices")
 -- Turns a song into scenes. One machine owns the stage at a time. It calls a
 -- rhythm with harmless light, then answers with the same rhythm for real.
@@ -597,7 +598,13 @@ function O.compose(c, plan, v, design)
         end
     end
     plan.last = last
-    plan.finale, plan.toughness = last.clear - 0.05, math.max(1, math.ceil(0.7 * (last.index - 1)))
+    plan.finale = last.clear - 0.05
+    -- A busier song offers more shots to send back, so its machine lasts longer.
+    local count = 0
+    for i = 1, last.index do
+        count = count + (scenes[i].count or 0)
+    end
+    plan.toughness = math.max(4, math.ceil(balance.toughness * count))
     for _, t in ipairs(plan.beats) do
         if t > last.time and t <= last.clear then
             plan.finale = t

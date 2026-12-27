@@ -109,7 +109,19 @@ local function body(q)
     return e
 end
 
+--- The place where the player stands now. It stays there when they leave.
+local function trap(a, q)
+    local e, rule = Machines.event(q, "trap"), balance.coach.trap
+    e.disc = { a.player.x, a.player.y, rule.size }
+    e.stop = q.time + rule.hold
+    e.life = rule.hold
+    return e
+end
+
 function A.make(a, q, v)
+    if q.shot == "trap" then
+        return { trap(a, q) }
+    end
     local list = { q.scene.special and build[q.machine](a.chart, q, v) or Show.make(a, q, v) }
     if a.hot ~= q.scene then
         a.hot = q.scene

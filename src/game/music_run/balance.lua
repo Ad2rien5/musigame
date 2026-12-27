@@ -83,17 +83,23 @@ return {
             rings = 2,
         },
     },
-    -- What the AI may change in a scene: the gap between the shots and their speed, how many parts the pattern is
-    -- ahead, the last part it may reach, every which aimed shot stays, and the spare aimed shots. `target` is the chance of a hit it aims for, `margin` how far
-    -- off it has to be before anything changes, and `wait` the share of a scene in one place that wakes the hunter.
+    -- What the AI may change from the second part of a scene on: the gap between the shots and their speed, how many
+    -- parts the pattern is ahead, the last part it may reach, every which aimed shot stays, and whether soft steps are
+    -- silent. The hunter lays at most `traps`, `every` so many seconds, and after the first one only for a player who
+    -- has waited `again` seconds. Its gaps are wider, so there is room to leave. `target` is the chance of a hit it aims for, `margin` how far off it has to be before
+    -- anything changes. Who does not leave a circle of `place` pixels for `wait` seconds wakes the hunter. The AI
+    -- decides `lead` seconds ahead. A trap is `warn` seconds visible.
     coach = {
-        calm = { gap = 1.4, speed = 0.88, level = 0, most = 1, aims = 2 },
+        calm = { gap = 1.5, speed = 0.85, level = 0, most = 1, aims = 2, mute = true },
         plain = { gap = 1, speed = 1, level = 0, most = 4 },
-        grow = { gap = 0.9, speed = 1.08, level = 1, most = 4 },
-        hunt = { gap = 1, speed = 1, level = 0, most = 4, spare = true },
-        target = { easy = 0.32, normal = 0.38, hell = 0.55 },
-        margin = 0.04,
-        wait = 0.6,
+        grow = { gap = 0.86, speed = 1.1, level = 1, most = 4 },
+        hunt = { gap = 1.35, speed = 1, level = 0, most = 4, traps = 2, every = 1.8, again = 0.6 },
+        target = { easy = 0.35, normal = 0.38, hell = 0.58 },
+        margin = 0.03,
+        place = 110,
+        wait = 6,
+        lead = 0.95,
+        trap = { size = 80, warn = 1.2, hold = 0.22 },
     },
     recovery = 3,
     aimCooldown = 3,

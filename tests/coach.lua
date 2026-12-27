@@ -46,14 +46,14 @@ end
 
 -- A model without effects or with nonsense in them is refused.
 for _, effects in ipairs({ "", ',"effects":{}', ',"effects":{"calm":0,"plain":1,"grow":1,"hunt":1}' }) do
-    assert(not Coach.decode('{"version":6,"nodes":[[0,0.5]]' .. effects .. "}"))
+    assert(not Coach.decode('{"version":7,"nodes":[[0,0.5]]' .. effects .. "}"))
 end
-assert(Coach.decode('{"version":6,"nodes":[[0,0.5]],"effects":{"calm":0.8,"plain":1,"grow":1.1,"hunt":1.2}}'))
+assert(Coach.decode('{"version":7,"nodes":[[0,0.5]],"effects":{"calm":0.8,"plain":1,"grow":1.1,"hunt":1.2}}'))
 
 -- The first scene that is no rest and has two others before it.
 local function late(plan)
     for i = 3, #plan.scenes do
-        if not plan.scenes[i].special then
+        if Coach.turn(plan.scenes[i]) then
             return plan.scenes[i], plan.scenes[i - 1], plan.scenes[i - 2]
         end
     end
@@ -67,7 +67,7 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
     for _, with in ipairs(model and { false, model } or { false }) do
         local options = { model = with or nil }
         local a = fresh(c, options)
-        a.time = scene.time - 0.9
+        a.time = Coach.turn(scene) - 0.95
         hit(a, last.time + 1, scene.machine)
         hit(a, last.time + 3, scene.machine)
         local pick = Coach.pick(a, scene)
@@ -86,14 +86,15 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
 
         -- Waiting in one place wakes the hunter, also when the difficulty is fixed.
         local w = fresh(c, { model = with or nil, fixed = true })
-        w.time, w.coach.still[last.index] = scene.time - 0.9, last.stop - last.time
+        w.time = Coach.turn(scene) - 0.95
+        w.coach.spot = { x = 640, y = 360, time = w.time - balance.coach.wait - 1 }
         assert(Coach.pick(w, scene).choice == (#scene.spares > 0 and "hunt" or "plain"))
-        w.coach.picks, w.coach.still = {}, {}
+        w.coach.picks, w.coach.spot = {}, nil
         assert(Coach.pick(w, scene).choice == "plain", "a fixed difficulty changed")
 
         -- No answer comes three times in a row.
         local r = fresh(c, options)
-        r.time = scene.time - 0.9
+        r.time = Coach.turn(scene) - 0.95
         r.coach.picks[last.index], r.coach.picks[first.index] = { choice = "grow" }, { choice = "grow" }
         if not last.special and not first.special then
             assert(Coach.pick(r, scene).choice ~= "grow")
@@ -101,7 +102,7 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
     end
     if model then
         local a = fresh(c, { model = model })
-        a.time = scene.time - 0.9
+        a.time = Coach.turn(scene) - 0.95
         local seen = Coach.look(a, scene)
         assert(#Coach.vector(a, scene, seen) == #Coach.inputs)
         local p = Coach.chances(a, scene, seen)
@@ -123,6 +124,8 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
             assert(
                 not new or new.time == q.time and new.warningTime == q.warningTime and new.scene == q.scene
             )
+            local turn = Coach.turn(q.scene)
+            assert(turn and q.time >= turn - 0.06 or new == q, "the first part of a scene changed")
             moments = moments + 1
             return new and Attacks.make(run, new, v) or {}
         end
@@ -131,13 +134,37 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
             assert(moments > 10 and #lost == 0 and room > 0.7, mode .. " " .. choice .. " closed every way")
         else
             for _, s in ipairs(plan.scenes) do
-                Coach.pick(a, s)
-                a.time = s.stop
+                local pick, before = Coach.pick(a, s), nil
+                pick.time, a.time = s.time, s.stop
+                -- Somebody who waits for the whole scene.
+                a.coach.spot = { x = 300, y = 560, time = s.time }
+                a.player.x, a.player.y = 300, 560
+                local n = 0
                 Coach.extra(a, s, function(_, q)
-                    spares = spares + 1
-                    assert(q.shot == "aim" and q.impactTime - q.warningTime >= 0.5 - 1e-6 and q.scene == s)
+                    spares, n = spares + 1, n + 1
+                    assert(q.shot == "trap" and math.abs(q.time - q.warningTime - balance.coach.trap.warn) < 1e-6 and q.scene == s)
+                    assert(not before or q.time - before >= 1.8 - 1e-6, "two traps at once")
+                    before = q.time
+                    -- It stays where the player was. Leaving it takes less than half a second.
+                    local e = Attacks.make(a, q, M.value)[1]
+                    a.player.x = 1000
+                    local h = M.shape(c, e, q.time + 0.01)
+                    assert(M.danger(e.kind, h, 300, 560, 11) and not M.danger(e.kind, h, 1000, 560, 11))
+                    assert(not M.danger(e.kind, h, 300 + 0.5 * 430, 560, 11), "too large to leave")
+                    a.player.x = 300
                 end)
-                a.coach.picks[s.index].choice = "plain"
+                assert(n <= balance.coach.hunt.traps)
+                -- Who moved on after the first trap is left alone.
+                if n > 1 then
+                    pick.next, pick.traps, pick.trap = nil, nil, nil
+                    local again = 0
+                    a.coach.spot.time = a.time
+                    Coach.extra(a, s, function()
+                        again = again + 1
+                    end)
+                    assert(again == 1, "the hunter followed somebody who left")
+                end
+                pick.choice = "plain"
                 Coach.extra(a, s, error)
             end
             assert(spares > 0)
@@ -160,16 +187,19 @@ do
         endless = true,
     })
     for i in ipairs(c.plan.scenes) do
-        assert(a.coach.picks[i], "scene " .. i .. " was never decided")
+        local turn = Coach.turn(c.plan.scenes[i])
+        assert((a.coach.picks[i] ~= nil) == (turn ~= nil), "scene " .. i .. " was not decided once")
+        assert(not turn or math.abs(a.coach.picks[i].time - turn + 0.95) < 0.02, "a late decision")
     end
     assert(#Coach.story(a) <= 2)
     local scene = late(c.plan)
     hit(a, scene.time + 1, scene.machine)
+    local first = Coach.turn(c.plan.scenes[1]) and 1 or 2
     a.memory.checkpoints = { c.plan.start, scene.time }
     local start = Memory.retry(a.memory, scene.time + 2)
     Coach.rewind(a.coach, c.plan, start, a.memory.marks)
     Power.rewind(a.memory, start)
-    assert(a.coach.picks[1] and not a.coach.picks[scene.index])
+    assert(a.coach.picks[first] and not a.coach.picks[scene.index])
     a.time = start
     assert(Coach.look(a, scene).source >= 1, "the checkpoint forgot the hit")
 end

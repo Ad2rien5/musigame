@@ -1,6 +1,6 @@
 -- Let simulated players of different skill play one song in every mode while the
 -- choices of the AI are drawn by lot. Every finished scene is one example: what
--- was known before it, whether the player was hit, and what was chosen.
+-- was known at the choice, whether the player was hit after it, and the choice.
 -- lua scripts/coach_runs.lua <map> [model]
 -- With a model the lot is replaced by the AI, and by no AI, to compare both.
 package.path = "./src/game/?.lua;" .. package.path

@@ -1,11 +1,12 @@
 local balance = require("music_run.balance")
 local Risk = require("music_run.risk")
 local Report = require("music_run.report")
--- The AI that answers the player. Before every scene it looks at what happened
--- so far, asks a trained tree how likely a hit is for each of its choices, and
--- takes one. It never touches the song: the moments of the shots, the order of
--- the scenes and the drops stay as they were written.
-local C = { version = 6, file = "coach18.json" }
+-- The AI that answers the player. It watches the first part of every scene. Just
+-- before the second one it asks a trained tree how likely a hit is for each of
+-- its choices and takes one, so the pattern changes in front of the player. It
+-- never touches the song: the moments of the shots, the order of the scenes and
+-- the drops stay as they were written.
+local C = { version = 7, file = "coach18.json" }
 C.choices = { "calm", "plain", "grow", "hunt" }
 local machines = { "turntable", "drumkit", "equalizer", "strings", "lasers" }
 local modes = { easy = 1, normal = 2, hell = 3 }
@@ -50,14 +51,13 @@ function C.new(options)
         fixed = options.fixed,
         force = options.force,
         picks = {},
-        still = {},
     }
 end
 
 --- After a checkpoint the scenes that are played again are decided again.
 -- What the player went through stays known.
 function C.rewind(coach, plan, start, marks)
-    coach.past = coach.past or {}
+    coach.past, coach.spot = coach.past or {}, nil
     for _, x in ipairs(marks or {}) do
         if x.time >= start and (x.kind == "hit" or x.kind == "rescue") then
             coach.past[x.source] = (coach.past[x.source] or 0) + 1
@@ -65,15 +65,31 @@ function C.rewind(coach, plan, start, marks)
     end
     for i, s in ipairs(plan.scenes) do
         if s.time >= start - 0.1 then
-            coach.picks[i], coach.still[i] = nil, nil
+            coach.picks[i] = nil
         end
     end
 end
 
---- Count how long the player waits in one place, scene by scene.
-function C.watch(a, scene, dt)
-    if scene and a.director.style == "camping" then
-        a.coach.still[scene.index] = (a.coach.still[scene.index] or 0) + dt
+--- The bar where the pattern turns, which is where an answer of the AI begins.
+-- Rests and scenes of one bar have none.
+function C.turn(scene)
+    return not scene.special and scene.parts and scene.parts[2] and scene.parts[2].time or nil
+end
+
+--- Remember since when the player has not left a place, and decide in time.
+function C.watch(a, scene)
+    local p, spot, rule = a.player, a.coach.spot, balance.coach
+    if
+        not scene
+        or scene.special
+        or not spot
+        or (p.x - spot.x) ^ 2 + (p.y - spot.y) ^ 2 > rule.place ^ 2
+    then
+        a.coach.spot = { x = p.x, y = p.y, time = a.time }
+    end
+    local turn = scene and C.turn(scene)
+    if turn and a.time >= turn - rule.lead then
+        C.pick(a, scene)
     end
 end
 
@@ -92,7 +108,7 @@ local function between(a, from, to, source)
     return n
 end
 
---- Everything the AI knows about the player when a scene is about to start.
+--- Everything the AI knows about the player when it decides.
 function C.look(a, scene)
     local scenes, coach, t = a.chart.plan.scenes, a.coach, a.time
     local before, earlier = scenes[scene.index - 1], scenes[scene.index - 2]
@@ -101,20 +117,20 @@ function C.look(a, scene)
         last = (x.kind == "hit" or x.kind == "rescue") and x.time or last
     end
     local seen = {
-        before = before and between(a, before.time, t + 1) or 0,
+        -- Hits in this scene count together with those of the last one.
+        before = between(a, before and before.time or scene.time, t + 1),
         earlier = earlier and between(a, earlier.time, before.time) or 0,
         source = between(a, -math.huge, t + 1, scene.machine)
             + (coach.past and coach.past[scene.machine] or 0),
         rate = 60 * between(a, a.from, t + 1) / max(15, t - a.from),
         since = min(30, t - max(a.from, last)),
         grazes = (a.score.grazes or 0) / max(5, t - a.from),
-        still = before and coach.still[before.index] or 0,
-        long = before and before.stop - before.time or 1,
+        still = coach.spot and min(15, t - coach.spot.time) or 0,
         edge = a.director.style == "edge",
         ratio = coach.ratios[scene.machine] or 1,
         clean = 0,
     }
-    for i = scene.index - 1, 1, -1 do
+    for i = between(a, scene.time, t + 1) == 0 and scene.index - 1 or 0, 1, -1 do
         if scenes[i].time < a.from - 0.1 or between(a, scenes[i].time, scenes[i].stop) > 0 then
             break
         end
@@ -139,7 +155,7 @@ function C.vector(a, scene, seen)
         scene.heat,
         scene.style.name == "chorus" and 1 or 0,
         modes[a.chart.mode or "normal"],
-        scene.stop - scene.time,
+        scene.stop - (C.turn(scene) or scene.time),
         scene.visit,
         seen.before,
         seen.earlier,
@@ -198,7 +214,7 @@ local function allowed(a, scene, seen)
     if one == two and one ~= "plain" and one then
         list[one] = nil
     end
-    list.hunt = seen.still >= balance.coach.wait * seen.long
+    list.hunt = seen.still >= balance.coach.wait
         and seen.before == 0
         and strong
         and #scene.spares > 0
@@ -207,7 +223,7 @@ local function allowed(a, scene, seen)
     return list
 end
 
-local titles = { calm = "CALMER", grow = "GROWS", hunt = "HUNTS YOU" }
+local titles = { calm = "CALMER", grow = "GROWS", hunt = "FOUND YOU" }
 local function times(n)
     return n == 1 and "once" or n == 2 and "twice" or n .. " times"
 end
@@ -226,9 +242,20 @@ local function reason(choice, scene, seen)
     end
 end
 
---- One short line for the player, or nothing when the scene is as written.
+--- The answer that was given a moment ago, if there is one.
+function C.latest(a)
+    for _, pick in pairs(a.coach and a.coach.picks or {}) do
+        if pick.choice ~= "plain" and a.time >= pick.time and a.time - pick.time < 0.5 then
+            return pick
+        end
+    end
+end
+
+--- A title and the reason for the player, or nothing when the scene is as written.
 function C.text(pick)
-    return pick.reason and titles[pick.choice] .. "   /   " .. pick.reason
+    if pick.reason then
+        return titles[pick.choice], pick.reason
+    end
 end
 
 --- Decide once for a scene. The answer stays until the scene is over.
@@ -239,9 +266,9 @@ function C.pick(a, scene)
         return pick
     end
     local seen = C.look(a, scene)
-    pick = { choice = "plain", seen = seen, index = scene.index }
+    pick = { choice = "plain", seen = seen, index = scene.index, time = a.time }
     coach.picks[scene.index] = pick
-    if scene.special then
+    if not C.turn(scene) then
         return pick
     end
     if coach.force then
@@ -253,7 +280,7 @@ function C.pick(a, scene)
     if coach.model then
         -- Fewer lives, less pressure.
         pick.chances = C.chances(a, scene, seen)
-        pick.target = balance.coach.target[a.chart.mode or "normal"] * (0.6 + 0.4 * a.hp / balance.lives)
+        pick.target = balance.coach.target[a.chart.mode or "normal"] * (0.4 + 0.6 * a.hp / balance.lives)
     end
     local off = pick.target and pick.chances.plain - pick.target or 0
     if list.hunt then
@@ -274,14 +301,18 @@ end
 
 --- The shot as the AI wants it, or nothing. The plan keeps its own.
 function C.apply(a, q)
-    -- Whatever comes first in a scene wakes the AI, also a strike or a signature.
-    local k = balance.coach[C.pick(a, q.scene).choice]
-    if q.shot ~= "shape" and q.shot ~= "aim" then
+    local turn = C.turn(q.scene)
+    if not turn or q.time < turn - 0.06 or q.shot ~= "shape" and q.shot ~= "aim" then
         return q
     end
+    local k = balance.coach[C.pick(a, q.scene).choice]
     if q.shot == "aim" then
         -- A calm scene aims every other time.
         return (q.step - 1) % (k.aims or 1) == 0 and q or nil
+    end
+    if k.mute and q.thin then
+        -- A calm scene answers only the drums, soft steps stay silent.
+        return nil
     end
     if k.gap == 1 and k.speed == 1 and k.level == 0 and k.most >= q.level then
         return q
@@ -297,23 +328,35 @@ function C.apply(a, q)
     return new
 end
 
---- More aimed shots for somebody who waits. They were written with the scene and
--- fall on its snare, but stay silent for everybody else.
+--- The hunter closes the place where the player waits. The trap is written with
+-- the scene and falls on its snare. After the first one it only comes back for
+-- somebody who waits again, so moving on is the answer.
 function C.extra(a, scene, fire)
     local pick = scene and a.coach.picks[scene.index]
-    if not pick or not balance.coach[pick.choice].spare then
+    local rule = pick and balance.coach[pick.choice]
+    if not rule or not rule.traps then
         return
     end
-    while scene.spares[(pick.next or 1)] and scene.spares[pick.next or 1].warningTime <= a.time do
-        fire(a, scene.spares[pick.next or 1])
-        pick.next = (pick.next or 1) + 1
+    pick.next, pick.traps = pick.next or 1, pick.traps or 0
+    while scene.spares[pick.next] and scene.spares[pick.next].warningTime <= a.time do
+        local q, spot = scene.spares[pick.next], a.coach.spot
+        pick.next = pick.next + 1
+        if
+            q.warningTime >= pick.time - 0.02
+            and pick.traps < rule.traps
+            and q.time - (pick.trap or -9) >= rule.every
+            and (pick.traps == 0 or spot and a.time - spot.time >= rule.again)
+        then
+            pick.traps, pick.trap = pick.traps + 1, q.time
+            fire(a, q)
+        end
     end
 end
 
---- How often the player was hit in the scene of a decision.
+--- How often the player was hit after a decision, until its scene was over.
 function C.outcome(a, pick)
     local s = a.chart.plan.scenes[pick.index]
-    return between(a, s.time, s.stop)
+    return between(a, pick.time, s.stop)
 end
 
 --- The decisions worth telling after a run, two at most, in the order they came.
@@ -321,7 +364,7 @@ function C.story(a)
     local list, plan = {}, a.chart.plan
     for i, pick in pairs(a.coach and a.coach.picks or {}) do
         local s = plan.scenes[i]
-        if pick.reason and a.time > s.time + 3 then
+        if pick.reason and a.time > pick.time + 3 then
             local hits, name = C.outcome(a, pick), Report.names[s.machine]
             local what = pick.choice == "calm" and "Calmer " .. name:gsub("^the ", "")
                 or pick.choice == "grow" and "Fuller " .. name:gsub("^the ", "")

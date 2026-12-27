@@ -313,7 +313,7 @@ function S.compose(c, plan, v)
                 emit({ shot = "aim", step = n, speed = speed }, h.time, 0.5)
             end
             scene.aims = #aims
-            -- The AI may add these for a player who waits in one place.
+            -- The AI may lay these traps for a player who waits in one place.
             for n, h in ipairs(snares(0.5 * mode.aim * plan.beat)) do
                 local free = true
                 for _, k in ipairs(aims) do
@@ -321,7 +321,7 @@ function S.compose(c, plan, v)
                 end
                 if free then
                     scene.spares[#scene.spares + 1] = {
-                        shot = "aim",
+                        shot = "trap",
                         step = #aims + n,
                         speed = speed,
                         machine = idea,
@@ -333,7 +333,7 @@ function S.compose(c, plan, v)
                         time = h.time,
                         launchTime = h.time,
                         impactTime = h.time,
-                        warningTime = h.time - 0.5,
+                        warningTime = h.time - balance.coach.trap.warn,
                     }
                 end
             end

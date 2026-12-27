@@ -2,7 +2,8 @@
 
 scripts/coach_runs.lua plays every local song in every mode and draws the
 choices of the AI by lot, so the tree learns what a choice changes and not only
-which players are good. Songs never appear on both sides of a split.
+which players are good. An example is the rest of a scene after the choice.
+Songs never appear on both sides of a split.
 """
 import json
 import os
@@ -17,7 +18,7 @@ from collection import ROOT, SAVE, chart_path, index, write
 
 WORK = SAVE / "training18"
 ASSET = ROOT / "src/game/assets/coach18.json"
-VERSION, ROUNDS, INPUTS = 6, 2, 24
+VERSION, ROUNDS, INPUTS = 7, 2, 24
 CHOICES = ("calm", "plain", "grow", "hunt")
 # A wider gap never makes a scene more dangerous. More speed, later parts and
 # more aimed shots never make it safer.
@@ -62,20 +63,31 @@ def fit(groups, depth, known=None):
     return DecisionTreeClassifier(max_depth=depth, min_samples_leaf=60, random_state=18, monotonic_cst=known).fit(x, y)
 
 
-def loss(tree, groups):
+def drawn(groups):
+    return np.array([r[2] for g in groups for r in g["rows"]])
+
+
+def odds(tree, x):
+    p = np.clip(tree.predict_proba(x)[:, 1], .01, .99)
+    return p / (1 - p)
+
+
+def loss(tree, groups, change=None):
+    """Brier score of the tree, or of what the game uses: the tree and the choice."""
     x, y = data(groups)
-    return float(np.mean((tree.predict_proba(x)[:, 1] - y) ** 2))
+    o = odds(tree, x) * (np.array([change[c] for c in drawn(groups)]) if change else 1)
+    return float(np.mean((o / (1 + o) - y) ** 2))
 
 
 def effects(tree, groups):
     """What each choice does to the odds of a hit, on top of the situation.
 
-    The choices were drawn by lot, so nothing else explains the difference.
+    The choices were drawn by lot, so nothing else explains the difference. The
+    tree saw all four mixed, so the plain scene has a number of its own too.
     """
     x, y = data(groups)
-    chosen = np.array([r[2] for g in groups for r in g["rows"]])
-    p = np.clip(tree.predict_proba(x)[:, 1], .01, .99)
-    base = np.log(p / (1 - p))
+    chosen = drawn(groups)
+    base = np.log(odds(tree, x))
 
     def shift(rows):
         # Newton steps to the shift that explains the hits of these scenes.
@@ -85,8 +97,7 @@ def effects(tree, groups):
             s += float((y[rows] - q).sum() / (q * (1 - q)).sum())
         return s
 
-    plain = shift(chosen == "plain")
-    return {c: round(float(np.exp(shift(chosen == c) - plain)), 3) for c in CHOICES}
+    return {c: round(float(np.exp(shift(chosen == c))), 3) for c in CHOICES}
 
 
 def export(tree, songs, change):
@@ -127,10 +138,10 @@ def main():
     tree = fit(train, depth, KNOWN)
     _, labels = data(train)
     _, truth = data(test)
-    report = dict(validation=scores, depth=depth, testBrier=loss(tree, test),
+    change = effects(tree, train)
+    report = dict(validation=scores, depth=depth, testBrier=loss(tree, test, change), treeAlone=loss(tree, test),
                   constantBrier=float(np.mean((truth - labels.mean()) ** 2)), examples=len(data(groups)[1]),
                   songs=dict(train=cut, validation=held, test=held))
-    change = effects(tree, train)
     report["effects"] = change
     report["effectsOnUnseenSongs"] = effects(tree, valid + test)
     trial = WORK / "trial.json"

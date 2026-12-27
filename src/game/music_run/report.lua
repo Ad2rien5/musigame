@@ -10,6 +10,7 @@ local names = {
     spot = "the Spotlight",
     rush = "the Drop gates",
     ["aimed shots"] = "aimed shots",
+    ["the trap"] = "the Hunter",
 }
 R.names = names
 

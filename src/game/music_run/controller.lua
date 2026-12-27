@@ -38,6 +38,12 @@ local function respond(s, r, a)
         FX.play(s, "boost")
     end
     r.rescues, r.broken = a.rescues or 0, a.broken
+    -- Every answer of the AI has a sound of its own.
+    local told = Coach.latest(a)
+    if told and told ~= r.told then
+        FX.play(s, ({ calm = "fall", grow = "rise", hunt = "arrival" })[told.choice])
+    end
+    r.told = told
 end
 
 local function stop(s)

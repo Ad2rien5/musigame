@@ -3,6 +3,7 @@ local sim = require("music_run.runtime")
 local Machines = require("music_run.machines")
 local Route = require("music_run.route")
 local Power = require("music_run.power")
+local Coach = require("music_run.coach")
 -- The bodies of the machines, their damage and the scenery of the three rests.
 -- Nothing here can hurt. Danger is drawn by the machine view on top of it.
 local B = {}
@@ -36,7 +37,10 @@ local function lean(a)
 end
 -- In the second part of a scene both sides work against each other.
 local function split(a, scene)
-    local level = 1
+    local pick, level = a.coach and a.coach.picks[scene.index], 1
+    if pick and pick.choice == "calm" then
+        return false
+    end
     for _, part in ipairs(scene.parts or {}) do
         level = a.time >= part.time and part.level or level
     end
@@ -70,7 +74,7 @@ function body.turntable(a, _, size, pulse)
     g.circle("fill", 640, 360, r + 5)
     local hot = false
     for _, e in ipairs(a.active) do
-        hot = hot or e.disc and e.machine == "turntable" and t >= e.time
+        hot = hot or e.kind == "disc" and e.machine == "turntable" and t >= e.time
     end
     for i = 1, 5 do
         g.setColor(0.62, 0.5, 1, 0.22 + 0.3 * pulse)
@@ -418,11 +422,73 @@ local function cracks(a, scene, size, pulse)
     end
 end
 
+-- Where the eye of a machine sits.
+local eyes = {
+    turntable = { 640, 360 },
+    equalizer = { 640, 104 },
+    strings = { 118, 360 },
+    lasers = { 640, 108 },
+}
+-- How far the lid opens, the width, and the color. Mint is relief, amber warns.
+local looks = {
+    plain = { 0.62, 1, { 0.86, 0.8, 1 } },
+    calm = { 0.32, 1.1, { 0.3, 1, 0.84 } },
+    grow = { 1, 1.4, { 1, 0.95, 0.5 } },
+    hunt = { 0.42, 1.4, { 1, 0.74, 0.26 } },
+}
+function B.eye(scene)
+    return eyes[scene.machine] or Machines.drums.kick
+end
+
+--- The AI has a face. It follows the player, and it changes when it decides.
+local function eye(a, scene, size)
+    if not a.coach or not Coach.turn(scene) then
+        return
+    end
+    local pick, at = a.coach.picks[scene.index], B.eye(scene)
+    local now, old = looks[pick and pick.choice or "plain"], looks.plain
+    local since = pick and a.time - pick.time or 9
+    local u = pick and math.min(1, since / 0.25) or 1
+    local open, wide = old[1] + (now[1] - old[1]) * u, (old[2] + (now[2] - old[2]) * u) * 34 * size
+    local tall = 0.62 * wide * open
+    local color = now[3]
+    if pick and pick.choice ~= "plain" and since < 0.6 then
+        tint(color, 0.9 * (1 - since / 0.6))
+        g.setLineWidth(5)
+        g.circle("line", at[1], at[2], wide + 190 * math.sqrt(since / 0.6))
+    end
+    local lid = {}
+    for i = 0, 23 do
+        local v = 2 * pi * i / 24
+        local x = math.cos(v)
+        lid[#lid + 1] = at[1] + wide * x
+        lid[#lid + 1] = at[2] + tall * (math.sin(v) >= 0 and 1 or -1) * (1 - x * x)
+    end
+    g.setColor(0.03, 0, 0.08, 0.95 * size)
+    g.setLineWidth(9)
+    g.polygon("line", lid)
+    g.ellipse("fill", at[1], at[2], 0.95 * wide, 0.8 * tall)
+    tint(color, size)
+    g.setLineWidth(3)
+    g.polygon("line", lid)
+    -- The pupil looks at the player. The hunter has a slit.
+    local dx, dy = a.player.x - at[1], a.player.y - at[2]
+    local far = math.max(1, math.sqrt(dx * dx + dy * dy))
+    local x, y = at[1] + 0.42 * wide * dx / far, at[2] + 0.3 * tall * dy / far
+    local r = 0.62 * tall
+    if pick and pick.choice == "hunt" then
+        g.ellipse("fill", x, y, 0.35 * r, 0.95 * r)
+    else
+        g.circle("fill", x, y, r)
+    end
+end
+
 function B.draw(a, scene, size, pulse)
     body[scene.machine](a, scene, size, pulse)
     if not scene.special then
         cracks(a, scene, size, pulse)
         durability(a, scene, size)
+        eye(a, scene, size)
     end
 end
 

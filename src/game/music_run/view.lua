@@ -544,7 +544,8 @@ return function(s)
     )
     local scene = scenes and Orchestra.scene(a.chart.plan, t)
     local pick = scene and a.coach and a.coach.picks[scene.index]
-    if r.f1 and pick then
+    if r.f1 and scene and a.coach then
+        pick = pick or { choice = "", reason = "watching you" }
         -- The whole decision: the chance of a hit for every choice and the aim.
         local Coach = require("music_run.coach")
         local x, y = p.x < 480 and 836 or 80, 486

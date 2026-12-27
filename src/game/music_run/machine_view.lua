@@ -207,6 +207,34 @@ local function land(a, e)
     end
 end
 
+--- The hunter closes the place where the player waited. A ring falls onto its
+-- edge and lands on the drum, so the eye can count along.
+local function trap(a, e)
+    local x, y, r = e.disc[1], e.disc[2], e.disc[3]
+    if a.time >= e.time then
+        local u = math.min(1, (a.time - e.time) / math.max(0.01, e.stop - e.time))
+        tint(pink, 0.95 - 0.35 * u)
+        g.circle("fill", x, y, r)
+        g.setColor(1, 0.92, 0.95)
+        g.setLineWidth(5)
+        g.circle("line", x, y, r)
+        g.setLineWidth(3)
+        g.circle("line", x, y, r * (1 - u) + 1)
+        return
+    end
+    local u = 1 - math.max(0, math.min(1, (e.time - a.time) / (e.time - e.warningTime)))
+    local from = Body.eye(e.scene)
+    tint(amber, 0.5 * (1 - u))
+    g.setLineWidth(3)
+    g.line(from[1], from[2], x, y)
+    tint(amber, 0.12 + 0.22 * u)
+    g.circle("fill", x, y, r)
+    tint(amber, 0.6 + 0.4 * u)
+    g.setLineWidth(3 + 2 * u)
+    g.circle("line", x, y, r)
+    g.circle("line", x, y, r * (2.1 - 1.1 * u))
+end
+
 -- The next strike glows steadily. Later ones only blink at their call.
 local function announce(a, e, nearest)
     local t = a.time
@@ -407,13 +435,13 @@ function V.scene(a)
     g.rectangle("fill", 64, 72, 1152, 576)
     local nearest = {}
     for _, e in ipairs(a.active) do
-        if e.machine and t < e.time and e.kind ~= "disc" then
+        if e.machine and t < e.time and not e.disc then
             nearest[e.machine] = math.min(nearest[e.machine] or math.huge, e.time)
         end
     end
     for _, e in ipairs(a.active) do
         -- Shots are drawn later, on top of the scenery.
-        local mine = e.machine and not e.steps
+        local mine = e.machine and not e.steps and e.kind ~= "trap"
         if e.show and not e.steps and t < e.time then
             gather(a, e)
         elseif mine and t < e.time then
@@ -451,6 +479,11 @@ function V.scene(a)
     local size = math.min(1, (t - scene.time) / 0.7, (scene.stop - t) / 0.4)
     if size > 0 then
         Body.draw(a, scene, size, pulse)
+    end
+    for _, e in ipairs(a.active) do
+        if e.kind == "trap" then
+            trap(a, e)
+        end
     end
     -- Nothing may cover a call: not the scenery and not a change of scene.
     for pass = 1, 2 do
@@ -512,8 +545,21 @@ function V.banner(a)
         local n, need = Power.cracks(a)
         hint = n >= need and "Cracked through! It breaks on the last beat" or hint
     end
+    -- What the AI changes from here on, and why. Nothing else is written meanwhile.
+    local pick = a.coach and a.coach.picks[scene.index]
+    local told = pick and a.time - pick.time or 9
+    local title, why = nil, nil
+    if told < 2.4 then
+        title, why = Coach.text(pick)
+    end
+    if title then
+        local color = pick.choice == "calm" and mint or amber
+        local alpha = math.min(1, told * 8, (2.4 - told) * 2)
+        label(36, title, 0, 548, { color[1], color[2], color[3], alpha }, 1280)
+        label(19, why, 0, 598, { 1, 1, 1, 0.9 * alpha }, 1280)
+    end
     local mark, signing = a.chart.plan.signature, false
-    for _, q in ipairs(mark and a.memory.events or {}) do
+    for _, q in ipairs(mark and not title and a.memory.events or {}) do
         local since = q.shot == "sign" and a.time - q.warningTime or -1
         if since >= 0 and since < 2.4 and q.debut then
             -- The song signs its name when the pattern first appears and at the peak.
@@ -548,15 +594,7 @@ function V.banner(a)
             "right"
         )
     end
-    -- What the AI changed in this scene, and why.
-    local pick = a.coach and a.coach.picks[scene.index]
-    local text = pick and age < 3 and Coach.text(pick)
-    if text then
-        local color = pick.choice == "calm" and mint or amber
-        local alpha = math.min(1, age * 4, (3 - age) * 2)
-        label(16, text, 0, 630, { color[1], color[2], color[3], alpha }, 1280)
-    end
-    if age < 2.2 and not signing and (not before or before.machine ~= scene.machine) then
+    if age < 2.2 and not signing and not title and (not before or before.machine ~= scene.machine) then
         local alpha = math.min(1, age * 4, (2.2 - age) * 2)
         label(36, info.name, 0, 548, { 1, 1, 1, alpha }, 1280)
         label(19, hint, 0, 598, { mint[1], mint[2], mint[3], alpha }, 1280)

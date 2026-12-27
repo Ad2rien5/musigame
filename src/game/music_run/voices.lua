@@ -161,7 +161,7 @@ function V.bar(c, scene, b, v, emit, mute)
     end
 end
 
-local function add(e, x, y, angle, speed, kind, late)
+function V.add(e, x, y, angle, speed, kind, late)
     local dx, dy = cos(angle), sin(angle)
     local far = late and speed * late.wait or 0
     e.shots[#e.shots + 1] = {
@@ -176,6 +176,8 @@ local function add(e, x, y, angle, speed, kind, late)
         py = late and y,
     }
 end
+
+local add = V.add
 
 --- A straight row that crosses the room from one of its sides.
 local function row(e, side, gap, shift, speed, kind)
@@ -193,12 +195,14 @@ local function row(e, side, gap, shift, speed, kind)
 end
 
 --- Shots spread evenly over an arc around a point.
-local function fan(e, x, y, r, from, span, n, speed, kind)
+function V.fan(e, x, y, r, from, span, n, speed, kind)
     for i = 0, n - 1 do
         local u = from + span * (i + 0.5) / n
         add(e, x + r * cos(u), y + r * sin(u), u, speed, kind)
     end
 end
+
+local fan = V.fan
 
 -- Every machine answers the same voices from its own body.
 local play = {}
@@ -333,6 +337,8 @@ local function muzzle(q, p)
     end
     return p.x < 640 and 928 or 352, 80
 end
+
+V.muzzle = muzzle
 
 local function tempo(q)
     local mode = balance.modes[q.mode or "normal"]

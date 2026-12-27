@@ -14,8 +14,8 @@ local shades = { big = { 1, 0.2, 0.22 } }
 for _, name in ipairs({ "petal", "drop", "bead", "scale", "shard" }) do
     shades[name] = { 0.9, 0.3, 1 }
 end
--- Jumping shots: one color and one shape per instrument.
-shades.beat, shades.clap, shades.note = pink, { 1, 0.3, 0.17 }, { 0.82, 0.36, 1 }
+-- Shots meant for the player look hotter and longer than the pattern.
+shades.aim = { 1, 0.34, 0.12 }
 local sprites
 local function tint(c, alpha)
     g.setColor(c[1], c[2], c[3], alpha or 1)
@@ -56,15 +56,8 @@ local outline = {
     shard = function(grow)
         g.polygon("fill", 13 + 1.5 * grow, 0, 0, -7.6 - grow, -13 - 1.5 * grow, 0, 0, 7.6 + grow)
     end,
-    beat = function(grow)
-        g.circle("fill", 0, 0, 9.4 + grow)
-    end,
-    clap = function(grow)
-        local r = 10.4 + grow
-        g.polygon("fill", r, 0, r / 2, r * 0.87, -r / 2, r * 0.87, -r, 0, -r / 2, -r * 0.87, r / 2, -r * 0.87)
-    end,
-    note = function(grow)
-        g.circle("fill", 0, 0, 7.4 + grow)
+    aim = function(grow)
+        g.polygon("fill", 17 + 1.5 * grow, 0, 4, -7.4 - grow, -15 - grow, 0, 4, 7.4 + grow)
     end,
     turner = function(grow)
         g.polygon("fill", 11 + 1.4 * grow, 0, -7 - grow, -9 - grow, -3 - grow, 0, -7 - grow, 9 + grow)
@@ -84,7 +77,9 @@ local function load()
         tint(shades[name] or pink)
         draw(0)
         g.setColor(1, 0.97, 0.97)
-        if name == "needle" then
+        if name == "aim" then
+            g.polygon("fill", 11, 0, 3, -3, -8, 0, 3, 3)
+        elseif name == "needle" then
             g.polygon("fill", 14, 0, 4, -1.8, -10, 0, 4, 1.8)
         elseif name == "homer" then
             g.circle("fill", 3, 0, 5)
@@ -152,54 +147,27 @@ local function shots(a, e, faint)
     end
 end
 
---- Shots that jump. A short line shows the next step, and a streak shows the
--- last one while it happens. The body is drawn as large as it hits.
-local function jumping(a, e, faint)
-    local now = faint and e.stop - 0.001 or e.held or a.time
-    local rays, clock = sim.shape(a.chart, e, now, true), sim.value(a.chart, e.timer, now)
-    local past = clock - sim.value(a.chart, e.timer, now - 0.07)
-    local ahead = math.floor(clock + 1e-6) + 1.9 - clock
-    local alpha = faint or 1
-    local shade = shades[e.shots[1] and e.shots[1].kind] or pink
-    for _, b in ipairs(rays.shots) do
-        if clock < b.out and clock >= (b.from or 0) then
-            local x, y = b.x + b.dx * rays.distance, b.y + b.dy * rays.distance
-            if past > 0.2 then
-                g.setLineWidth(9)
-                g.setColor(shade[1], shade[2], shade[3], 0.5 * alpha)
-                g.line(x - b.dx * past, y - b.dy * past, x, y)
-            elseif not a.frozen then
-                local u = 0.75 * ahead
-                g.setLineWidth(2)
-                g.setColor(shade[1], shade[2], shade[3], 0.28 * alpha)
-                g.line(x, y, x + b.dx * u, y + b.dy * u)
-            end
-        end
-    end
-    if a.frozen then
-        g.setColor(0.45, 0.7, 1, 0.7)
-    else
-        g.setColor(1, 1, 1, e.held and 0.35 or alpha)
-    end
-    for _, b in ipairs(rays.shots) do
-        if clock < b.out and clock >= (b.from or 0) then
-            g.draw(sprites[b.kind], b.x + b.dx * rays.distance, b.y + b.dy * rays.distance, b.angle, 1 / 3, 1 / 3, 72, 72)
-        end
-    end
-end
-
---- The next row glows at its source, exactly where every shot will come out.
+--- A wave glows at its source just before it leaves. An aimed shot shows its
+-- line, so the player knows which place to leave.
 local function gather(a, e)
-    local w = 1 - (e.time - a.time) / 0.7
+    local w = 1 - (e.time - a.time) / (e.aim and 0.5 or 0.3)
     if w <= 0 then
         return
     end
-    tint(amber, 0.25 + 0.65 * w)
-    g.setLineWidth(2)
+    if e.aim then
+        local m, dx, dy = e.aim, math.cos(e.aim.angle), math.sin(e.aim.angle)
+        tint(amber, 0.25 + 0.55 * w)
+        g.setLineWidth(1 + 2 * w)
+        for k = 1, 60 do
+            g.line(m.x + dx * 26 * k, m.y + dy * 26 * k, m.x + dx * (26 * k + 12), m.y + dy * (26 * k + 12))
+        end
+        g.circle("line", e.target.x, e.target.y, 26 - 10 * w)
+        g.circle("fill", m.x, m.y, 4 + 8 * w)
+        return
+    end
+    tint(amber, 0.7 * w)
     for _, b in ipairs(e.shots) do
-        local x, y = b.px or b.x, b.py or b.y
-        g.circle("fill", x, y, 2 + 5 * w)
-        g.line(x, y, x + b.dx * 34 * w, y + b.dy * 34 * w)
+        g.circle("fill", b.px or b.x, b.py or b.y, 2 + 5 * w)
     end
 end
 
@@ -821,16 +789,6 @@ function body.spot(a, scene, size)
     g.circle("line", x, y, r)
 end
 
---- A dark cloud of sound hangs under the ceiling and swells with the song.
-function body.rain(a, _, size, pulse)
-    for i = 0, 31 do
-        local key = Machines.keys[1 + i % #Machines.keys]
-        local h = (8 + 26 * sim.value(a.chart, key, a.time) + 6 * pulse) * size
-        g.setColor(0.62, 0.5, 1, 0.42)
-        g.rectangle("fill", 66 + 36 * i, 72, 32, h, 6)
-    end
-end
-
 --- The room flies to the right: light streams by, faster with every beat.
 function body.rush(a, scene, size, pulse)
     local far = 540 * sim.value(a.chart, "flowClock", a.time)
@@ -1176,7 +1134,7 @@ function V.scene(a)
     for _, e in ipairs(a.active) do
         if e.swarm or e.steps then
             -- Drawn later, on top of the scenery.
-        elseif e.jump and t < e.time then
+        elseif e.show and t < e.time then
             gather(a, e)
         elseif e.machine and t < e.time then
             announce(a, e, e.gate or e.time == nearest[e.machine])
@@ -1233,9 +1191,7 @@ function V.scene(a)
     end
     minions(a, scene)
     for _, e in ipairs(a.active) do
-        if e.jump and t >= e.time then
-            jumping(a, e)
-        elseif e.machine and e.shots and t >= e.time then
+        if e.machine and e.shots and t >= e.time then
             shots(a, e)
         end
     end
@@ -1255,7 +1211,7 @@ function V.scene(a)
     local ghosts = a.faded
     if ghosts and t - ghosts.time < 0.45 then
         for _, e in ipairs(ghosts) do
-            (e.jump and jumping or shots)(a, e, 0.6 * (1 - (t - ghosts.time) / 0.45))
+            shots(a, e, 0.6 * (1 - (t - ghosts.time) / 0.45))
         end
     end
 end

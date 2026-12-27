@@ -10,14 +10,13 @@ local function clamp(x, l, h)
 end
 
 M.info = {
-    turntable = { name = "TURNTABLE", hint = "Turn with the record" },
-    drumkit = { name = "DRUM KIT", hint = "The kick walks outward, the snare cuts across" },
-    equalizer = { name = "EQUALIZER", hint = "Walk with the columns" },
-    strings = { name = "STRINGS", hint = "Slip between the plucked strings" },
-    lasers = { name = "LASER SHOW", hint = "Swing with the lights" },
+    turntable = { name = "SPIRAL", hint = "Fly around the record with its arms" },
+    drumkit = { name = "SHOCKWAVE", hint = "Slip through the rings of the kick" },
+    equalizer = { name = "CURTAIN", hint = "Sway with the falling notes" },
+    strings = { name = "WEAVE", hint = "Swing between the strings" },
+    lasers = { name = "CROSSLIGHT", hint = "Move with the room between the beams" },
     cover = { name = "SPEAKER WALL", hint = "Hide in the shadow of a block" },
     spot = { name = "SPOTLIGHT", hint = "Stay in the light" },
-    rain = { name = "BULLET RAIN", hint = "Follow the open lane" },
     rush = { name = "THE DROP", hint = "Fly through the gates" },
 }
 --- The balance of the mix casts the machines, so a song always keeps its own.

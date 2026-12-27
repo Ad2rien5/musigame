@@ -30,9 +30,6 @@ end
 function rooms.lasers(u, side)
     return u, 490 + 50 * side
 end
-function rooms.rain(u, side)
-    return u, 460 + 40 * side
-end
 function rooms.cover(u, side)
     return u, 480 + 60 * side
 end

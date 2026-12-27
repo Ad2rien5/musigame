@@ -199,6 +199,32 @@ local function walls(c, scenes)
     c.features.walls = list
 end
 
+--- One step per beat. Every wave flies exactly one step from beat to beat and
+-- most of it at once, so all waves of a pattern stand on the same lines each time
+-- the drum sounds and pass the player on the beat, not only leave on it.
+function O.lunge(plan, count, fps, still)
+    local steps, clock, j, last = plan.steps, { 0 }, 1, nil
+    local function at(t)
+        while steps and steps[j + 1] and steps[j + 1] - 0.03 <= t do
+            j = j + 1
+        end
+        local from, to = steps and steps[j], steps and steps[j + 1]
+        if not from or not to or t < from - 0.03 or to - from > 1.6 * plan.unit then
+            return nil
+        end
+        local dt = t - from + 0.03
+        local u = math.min(1, dt / 0.13)
+        return j + 0.82 * u * u * (3 - 2 * u) + 0.18 * dt / (to - from)
+    end
+    for k = 1, count do
+        local now = at((k - 1) / fps)
+        local gain = now and last and (now - last) * plan.unit or 1 / fps
+        last = now
+        clock[k] = (clock[k - 1] or 0) + (still[k] > 0 and 0 or clamp(gain, 0, plan.unit))
+    end
+    return clock
+end
+
 --- One curve drives the whole level: how hot the song is right now, compared
 -- with the rest of this level. The opening and the ending are held back.
 local function warm(c, plan)
@@ -232,6 +258,25 @@ local function warm(c, plan)
         clock[k] = clock[k - 1] + (still[k] > 0 and 0 or clamp(speed, 0.36, 1) / c.fps)
     end
     c.features.flowClock, plan.steps = clock, nil
+    -- The grid every pattern of the game stands on. Slow songs step on half beats.
+    local gaps = {}
+    for j = 2, #plan.beats do
+        gaps[#gaps + 1] = plan.beats[j] - plan.beats[j - 1]
+    end
+    table.sort(gaps)
+    plan.beat = gaps[math.ceil(#gaps / 2)] or 0.5
+    local halves = plan.beat > 0.62 and 2 or 1
+    plan.unit = plan.beat / halves
+    if not c.classic then
+        plan.steps = plan.grid and {} or nil
+        for j, t in ipairs(plan.steps and plan.beats or {}) do
+            for k = 0, plan.beats[j + 1] and halves - 1 or 0 do
+                plan.steps[#plan.steps + 1] = t + (plan.beats[math.min(#plan.beats, j + 1)] - t) * k / halves
+            end
+        end
+        c.features.flowClock = O.lunge(plan, #flow, c.fps, still)
+        return
+    end
     if not plan.grid then
         return
     end
@@ -349,7 +394,7 @@ local function hang(c, plan, scenes)
                     still[k] = 1
                 end
                 for k = 1 + math.floor(s.time * c.fps), math.floor((s.time + 0.6) * c.fps) do
-                    burst[k] = 1.6
+                    burst[k] = c.classic and 1.6 or 1
                 end
             end
         end
@@ -405,7 +450,7 @@ function O.compose(c, plan, v, design)
     plan.slots = slots
     plan.climax = climax
     plan.signature = Signature.read(c, plan.profile, list, peak, v)
-    -- `classic` levels keep the shots that flow. In the game they jump.
+    -- `classic` levels keep the older crowd of shots. The game plays patterns.
     local classic = c.classic
     if classic and not design then
         specials(plan, scenes, climax)
@@ -467,7 +512,6 @@ function O.compose(c, plan, v, design)
             scene.open = clean and scene.clear - 0.3 or scene.stop - 0.05
             scene.leave = clean and scene.clear or after.stop
             if not classic then
-                -- The next scene is a new idea and starts in an empty room.
                 scene.clear, scene.open, scene.leave = scene.stop - 0.2, scene.stop - 0.2, scene.stop
             end
         end
@@ -475,6 +519,12 @@ function O.compose(c, plan, v, design)
     hang(c, plan, scenes)
     if not classic then
         Show.cast(c, plan, v)
+        for i, scene in ipairs(scenes) do
+            -- Shots outlive their scene, so patterns flow into each other. Only
+            -- a quiet scene wants an empty room.
+            local after = scenes[i + 1]
+            scene.leave = after and not after.special and after.stop or scene.stop
+        end
     end
     plan.route = Route.compose(c, scenes, star, v, not classic and balance.show[c.mode or "normal"].drift)
     if not classic then

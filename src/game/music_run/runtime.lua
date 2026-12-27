@@ -646,7 +646,7 @@ function M.update(a, at, dx, dy)
         end
         for i = #a.active, 1, -1 do
             local e = a.active[i]
-            if e.voice and not e.jump and t >= e.time and (not e.born or e.shots[e.born]) then
+            if e.voice and t >= e.time and (not e.born or e.shots[e.born]) then
                 Voices.guard(a, e, M.value(c, "flowClock", t))
             end
             if t > e.stop then
@@ -675,7 +675,7 @@ function M.update(a, at, dx, dy)
                 if quick then
                     touched = Shots.graze(a, e, h)
                 else
-                    touched = danger(e.kind, h, p.x, p.y, c.plan and c.plan.jumps and Steps.pad or c.barrage and 4 or 7)
+                    touched = danger(e.kind, h, p.x, p.y, c.plan and c.plan.scenes and not c.classic and Steps.pad or c.barrage and 4 or 7)
                 end
                 if touched then
                     a.damage = a.damage or {}

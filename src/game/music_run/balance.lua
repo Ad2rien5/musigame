@@ -17,13 +17,20 @@ return {
         normal = { name = "Normal", room = 1, live = { 45, 60, 80, 105, 130 }, speed = 1, hunters = 2, fan = 3 },
         hell = { name = "Hell", room = 1, live = { 80, 105, 135, 170, 210 }, speed = 1.14, hunters = 3, fan = 5 },
     },
-    -- The show. `pause` is the shortest time between two strikes, `ease` stretches it for songs with few stars,
-    -- `warn` is the call before a strike. `sticks` and `rings` shape the drums, `lamps` lights only every
-    -- second lamp, `light` is half the width of a beam. The rest is for scenes of shots: their `step` per jump,
-    -- the `gap` between two, the `lane` that stays open and how far it slides. `drift` slows the gates, the
-    -- blocks and the light.
+    -- The show. `speed` of a shot in pixels per second and `gap` between the middles of two shots, `rows` the
+    -- part of that distance between two waves, `thread` is the time between two shots of a spiral arm in beats, `aim` the beats between two aimed shots and `fan` how
+    -- many of them fly side by side from three stars on.
+    -- For strikes: `pause` is the shortest time between two, `ease` stretches it for songs with few stars, `warn`
+    -- is the call before one and `hold` how long it burns. `sticks` and `rings` shape the drums, `light` is half
+    -- the width of a beam. `flight` and `drift` slow the gates, the blocks and the spotlight.
     show = {
         easy = {
+            speed = { 110, 150 },
+            gap = 138,
+            rows = 0.5,
+            thread = 0.5,
+            aim = 4,
+            fan = 1,
             pause = 1.3,
             ease = { 1.25, 1.15, 1.05, 1, 1 },
             warn = 1.4,
@@ -32,15 +39,16 @@ return {
             drift = 0.6,
             sticks = 380,
             rings = 1,
-            lamps = true,
             light = 38,
-            step = 86,
-            gap = 150,
-            lane = 242,
-            slide = 60,
             heal = true,
         },
         normal = {
+            speed = { 140, 190 },
+            gap = 110,
+            rows = 0.5,
+            thread = 0.5,
+            aim = 2,
+            fan = 1,
             pause = 0.9,
             ease = { 1.35, 1.2, 1.1, 1.05, 1 },
             warn = 1.15,
@@ -50,13 +58,14 @@ return {
             sticks = 290,
             light = 25,
             rings = 2,
-            step = 90,
-            gap = 122,
-            lane = 196,
-            slide = 90,
-            escort = true,
         },
         hell = {
+            speed = { 170, 240 },
+            gap = 88,
+            rows = 0.6,
+            thread = 0.5,
+            aim = 2,
+            fan = 3,
             pause = 0.65,
             ease = { 1.35, 1.2, 1.1, 1.05, 1 },
             warn = 0.95,
@@ -66,11 +75,6 @@ return {
             sticks = 220,
             light = 20,
             rings = 2,
-            step = 96,
-            gap = 104,
-            lane = 156,
-            slide = 105,
-            escort = true,
         },
     },
     recovery = 3,

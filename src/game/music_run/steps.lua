@@ -45,7 +45,7 @@ function S.escape(a, e, v)
             end
         end
         for _, o in ipairs(a.active) do
-            if o.jump and t >= o.time and t < o.stop then
+            if o.shots and t >= o.time and t < o.stop then
                 local h, r = Impact.shape(a.chart, o, t, v, true), o.core + S.pad
                 for _, b in ipairs(h.shots) do
                     if h.clock < b.out and h.clock >= (b.from or 0) then

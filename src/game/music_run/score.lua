@@ -11,7 +11,7 @@ end
 function S.complete(s, e)
     s.points = s.points + 100 * s.mult * (s.bonus > (e.stop or 0) and 2 or 1)
     if not e.damaged then
-        s.flow = math.min(100, s.flow + ((e.steps or e.jump) and 0 or 5 * worth(e.item and e.item.star)))
+        s.flow = math.min(100, s.flow + ((e.steps or e.show) and 0 or 5 * worth(e.item and e.item.star)))
         s.streak = s.streak + 1
         s.maximum = math.max(s.maximum, s.streak)
         s.mult = math.min(5, 1 + 0.5 * math.floor(s.streak / 5))

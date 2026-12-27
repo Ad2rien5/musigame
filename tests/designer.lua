@@ -4,6 +4,11 @@ local D = require("music_run.designer")
 local O = require("music_run.orchestra")
 local Route = require("music_run.route")
 local J = require("vendor.json")
+-- The earlier machines stay tested although the game now plays steps.
+local function classic(c)
+    c.classic = true
+    return c
+end
 local f = assert(
     io.open(
         "src/game/assets/mr-db010cec1c497f3a65218a597f66daabc3a1bf28f19999993d74c4d67da584d5-htdemucs-1.json"
@@ -14,7 +19,7 @@ f:close()
 -- Real players are slow, so most of the search is tested with made-up hits. One
 -- draft is played for real.
 local function search(report)
-    local c = M.compile(J.decode(raw))
+    local c = M.compile(classic(J.decode(raw)))
     local function play(jobs)
         local list = {}
         for i, job in ipairs(jobs) do
@@ -28,7 +33,7 @@ local function search(report)
     return c, D.search(c, report, { drafts = 40, trials = 5, repairs = 6, play = play })
 end
 do
-    local g = M.compile(J.decode(raw))
+    local g = M.compile(classic(J.decode(raw)))
     local design = { scenes = {} }
     for i, s in ipairs(g.plan.slots) do
         design.scenes[i] = { machine = g.plan.cast[1], guest = "none", mirror = i % 2 == 0 }
@@ -49,7 +54,7 @@ assert(J.encode(result.design) == J.encode(again.design) and result.value == aga
 assert(steps >= 5 and result.drafts >= 41 and result.played >= 2 and result.plays >= 2 * result.played)
 assert(result.value > 0 and result.value <= 1 and D.weights and type(result.why) == "string")
 local saved = J.decode(J.encode(result))
-local other = M.compile(J.decode(raw))
+local other = M.compile(classic(J.decode(raw)))
 local plain = other.plan.events
 assert(D.valid(other, saved))
 M.redesign(other, saved.design)
@@ -90,7 +95,7 @@ end)
 assert(count == 6, count)
 -- Any design keeps the way out open, the calm opening and the song's own climax.
 for star = 1, 5 do
-    local g = M.compile(J.decode(raw))
+    local g = M.compile(classic(J.decode(raw)))
     g.plan.profile.difficulty = star
     M.redesign(g, nil)
     local cast, guests = O.choices(g.plan)

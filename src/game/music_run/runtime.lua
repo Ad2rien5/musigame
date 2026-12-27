@@ -7,6 +7,7 @@ local Machines = require("music_run.machines")
 local Minions = require("music_run.minions")
 local Attacks = require("music_run.attacks")
 local Power = require("music_run.power")
+local Steps = require("music_run.steps")
 local Voices = require("music_run.voices")
 function M.compile(c, boss, path)
     require("music_run.timeline").attach(c, path)
@@ -418,7 +419,7 @@ local function schedule(a, item)
         end
         -- Whoever stops reading the music gets a personal visit.
         local d = a.director
-        local still = d.style == "camping" or d.style == "edge" or d.anchor and t - d.anchor.time > 5
+        local still = not item.lane and (d.style == "camping" or d.style == "edge" or d.anchor and t - d.anchor.time > 5)
         if still and not item.scene.special and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
             a.lastAim = t
             a.active[#a.active + 1] = Minions.fire(a, setmetatable({ visitor = true }, { __index = item }), M.value)
@@ -626,7 +627,9 @@ function M.update(a, at, dx, dy)
         a.frozen = c.plan and c.plan.scenes and (a.silent or M.value(c, "hush", t) > 0.5)
         Director.observe(a)
         if c.plan and c.plan.events then
-            Ribbon.update(a, dt, M.value)
+            if c.classic then
+                Ribbon.update(a, dt, M.value)
+            end
             Minions.update(a, M.value, M.shape)
         end
         local item = a.memory.events[a.index]
@@ -669,7 +672,7 @@ function M.update(a, at, dx, dy)
                 if quick then
                     touched = Shots.graze(a, e, h)
                 else
-                    touched = danger(e.kind, h, p.x, p.y, c.barrage and 4 or 7)
+                    touched = danger(e.kind, h, p.x, p.y, e.steps and Steps.pad or c.barrage and 4 or 7)
                 end
                 if touched then
                     a.damage = a.damage or {}
@@ -686,7 +689,7 @@ function M.update(a, at, dx, dy)
                         a.struck.x, a.struck.y = touch.x, touch.y
                     end
                     if not Power.absorb(a, M.shape) then
-                        a.hp, a.immune = a.hp - 1, t + (c.plan and balance.immunity or 1.5)
+                        a.hp, a.immune = a.hp - 1, t + (e.steps and Steps.immunity or c.plan and balance.immunity or 1.5)
                     end
                 end
                 if e.item and e.item.accent and e.rise and not e.close and not e.damaged and t >= e.time + e.rise then
@@ -710,6 +713,9 @@ function M.update(a, at, dx, dy)
         if c.plan and c.plan.scenes then
             Power.note(a, a.hp < hp)
             Power.land(a)
+            if not c.classic then
+                Power.bar(a, a.hp < hp)
+            end
             Power.finale(a, M.shape)
         end
         if c.plan and m.clean > clean then

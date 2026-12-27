@@ -1,4 +1,5 @@
 local balance = require("music_run.balance")
+local Steps = require("music_run.steps")
 local Machines = require("music_run.machines")
 local Route = require("music_run.route")
 local Signature = require("music_run.signature")
@@ -528,6 +529,9 @@ end
 
 function A.make(a, q, v)
     local list
+    if q.lane then
+        return { Steps.make(a, q, v) }
+    end
     if q.voice then
         list = { Voices.make(a, q, v) }
     else

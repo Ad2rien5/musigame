@@ -114,9 +114,19 @@ Measured cause: shots were erased around a hidden way, so the player only follow
 - [x] Relaxed, Normal and Hell in the menu, with their own records. The first start is Relaxed.
 - [x] Grazed shots wait for the next beat, fly back and hit the machine on the beat after it. Hits in an opening bar count twice.
 - [x] A hit clears the shots nearby and marks the shot that caused it.
-- [ ] Playtest: is it fair now? Did the shots feel meant for you? Is grazing back fun?
+- [x] Playtest: no. Shots left on the beat but passed the player at random moments, they touched the ship without hurting it, and long stretches asked for no move.
 
-## 14. Release
+## 14. One step on every beat
+
+- [x] The room is one big equalizer. Strikes are called in amber and land exactly on a drum: kicks raise columns, snares close rows, long notes ride a bar across the room, a bass drop closes half of it.
+- [x] Every strike covers the place where the player stands. Two of the same kind close each other's gaps.
+- [x] What is drawn is what hits. The ship is small, its hull is its hitbox, and it turns to glass while it is safe.
+- [x] The earlier machines, shots and enemies stay in the code (`classic`) and in the tests, but the game does not play them.
+- [ ] Playtest with sound: could you wait for the next strike by ear? Did you know why you were hit? Was any part empty or noisy?
+- [ ] Only if that works: bring back one machine at a time in the same language, then one big moment per song.
+- [ ] Remove what is no longer used.
+
+## 15. Release
 
 - [ ] Rewrite the tutorial, which still shows old attacks.
 - [ ] Ship designed campaign levels and build the missing stem maps.

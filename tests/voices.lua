@@ -3,6 +3,11 @@
 package.path = "./src/game/?.lua;" .. package.path
 local M = require("music_run.runtime")
 local J = require("vendor.json")
+-- The earlier machines stay tested although the game now plays steps.
+local function classic(c)
+    c.classic = true
+    return c
+end
 local O = require("music_run.orchestra")
 local Machines = require("music_run.machines")
 local Groove = require("music_run.groove")
@@ -45,7 +50,7 @@ local f = assert(io.open("src/game/assets/mr-db010cec1c497f3a65218a597f66daabc3a
 local raw = f:read("*a")
 f:close()
 local function level(star, mode, cast)
-    local c = M.compile(J.decode(raw))
+    local c = M.compile(classic(J.decode(raw)))
     c.plan.profile.difficulty, c.mode = star, mode
     if cast then
         local real = Machines.cast

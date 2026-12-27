@@ -193,6 +193,12 @@ function M.shape(e, t, clock)
         end
         return { rects = rects, x = x }
     end
+    if e.sweep then
+        -- One bar with one gap rides a long note from wall to wall.
+        local s = e.sweep
+        local x = s.from + (s.to - s.from) * clamp((t - e.time) / (e.stop - e.time), 0, 1)
+        return { rects = { { x - 17, top, x + 17, s.y - s.half }, { x - 17, s.y + s.half, x + 17, bottom } }, round = true, x = x }
+    end
     if e.disc then
         return { disc = e.disc }
     end
@@ -233,11 +239,17 @@ function M.shape(e, t, clock)
     end
     if u < 1 and e.rects then
         local rects = {}
-        for i, r in ipairs(e.rects) do
+        for i, r in ipairs(e.close and e.rects or {}) do
+            -- Rows close from both walls and meet in the middle.
+            local far = (r[3] - r[1]) / 2 * u
+            rects[2 * i - 1] = { r[1], r[2], r[1] + far, r[4] }
+            rects[2 * i] = { r[3] - far, r[2], r[3], r[4] }
+        end
+        for i, r in ipairs(e.close and {} or e.rects) do
             local far = (r[4] - r[2]) * math.max(0, t - e.time) / e.rise
             rects[i] = e.hang and { r[1], r[2], r[3], r[2] + far } or { r[1], r[4] - far, r[3], r[4] }
         end
-        return { rects = rects }
+        return { rects = rects, round = e.round }
     end
     return e
 end
@@ -314,7 +326,13 @@ function M.danger(h, x, y, pad)
         return false
     end
     for _, r in ipairs(h.rects) do
-        if x > r[1] - pad and x < r[3] + pad and y > r[2] - pad and y < r[4] + pad then
+        if h.round then
+            -- The drawn edge is the edge that hurts, corners included.
+            local dx, dy = x - clamp(x, r[1], r[3]), y - clamp(y, r[2], r[4])
+            if dx * dx + dy * dy < pad * pad then
+                return true
+            end
+        elseif x > r[1] - pad and x < r[3] + pad and y > r[2] - pad and y < r[4] + pad then
             return true
         end
     end

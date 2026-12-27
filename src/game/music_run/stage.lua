@@ -240,14 +240,18 @@ function S.ship(a, effects, hitAt)
     end
     g.push()
     g.translate(p.x, p.y)
+    -- In levels made of strikes the ship is exactly what can be hit. Nothing
+    -- circles it, and it turns to glass while it cannot be hurt.
+    local small = a.chart.plan and a.chart.plan.scenes and not a.chart.classic
+    local safe = a.time < a.immune
     -- Flow fills a ring around the ship, so the eyes never leave the shots.
-    local flow = a.chart.plan and a.score.flow / 100 or 0
+    local flow = not small and a.chart.plan and a.score.flow / 100 or 0
     if flow > 0.02 then
         g.setColor(mint[1], mint[2], mint[3], flow >= 1 and 1 or 0.75)
         g.setLineWidth(3)
         g.arc("line", "open", 0, 0, 26, -math.pi / 2, -math.pi / 2 + 2 * math.pi * flow, 40)
     end
-    if a.chart.plan and a.chart.plan.scenes then
+    if a.chart.plan and a.chart.plan.scenes and (not small or hitAt and a.time - hitAt < 1.2) then
         lives(a, hitAt)
     end
     -- The hull eases into turns and stretches with speed. Control stays instant.
@@ -257,8 +261,22 @@ function S.ship(a, effects, hitAt)
     a.shipAt = a.time
     local bank = (want - a.shipAngle + math.pi) % (2 * math.pi) - math.pi
     g.rotate(a.shipAngle)
-    g.setColor(0.19, 1, 0.89, 0.16)
-    g.circle("fill", 0, 0, 18)
+    if small then
+        g.scale(0.78)
+        g.translate(-1, 0)
+        if safe then
+            -- A clear blink: this ship cannot be hurt right now.
+            local on = math.floor(a.time * 12) % 2 == 0
+            g.setColor(1, 1, 1, on and 0.75 or 0.2)
+            g.setLineWidth(2)
+            g.polygon("line", 16, 0, -12, -11, -7, 0, -12, 11)
+            g.pop()
+            return
+        end
+    else
+        g.setColor(0.19, 1, 0.89, 0.16)
+        g.circle("fill", 0, 0, 18)
+    end
     g.scale(1 + 0.12 * math.abs(bank), 1 - 0.3 * math.min(1, math.abs(bank)))
     g.setColor(0.4, 0.55, 1)
     g.polygon("fill", -5, -4, -19, -0, -5, 4)

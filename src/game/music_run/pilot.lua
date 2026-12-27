@@ -69,6 +69,10 @@ return function(chart, bot, options)
             dx, dy = -1, -1
         elseif bot == "right" then
             dx = 1
+        elseif bot == "updown" then
+            dy = math.sin(3 * game.time) > 0 and 1 or -1
+        elseif bot == "sideways" then
+            dx = math.sin(3 * game.time) > 0 and 1 or -1
         elseif bot == "circle" then
             dx, dy = math.cos(game.time * 1.7), math.sin(game.time * 1.7)
         elseif bot and bot ~= "still" then

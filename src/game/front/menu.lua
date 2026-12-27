@@ -131,7 +131,7 @@ function Menu.draw(s)
         label(16,"D    /    Next track",690,585,violet,420)
 
     end
-    label(14,"WASD    /    Move       ·       Hold Shift    /    Move slowly       ·       Graze shots to send them back",560,621,dim,680)
+    label(14,"WASD    /    Move       ·       Amber warns       ·       Pink hits on the beat",560,621,dim,680)
     label(14,s.message or "Drop MP3, WAV or OGG here. Press T to learn the controls.",88,680,dim)
 end
 

@@ -51,7 +51,7 @@ end
 --- The bars in which the machine catches its breath and takes double damage.
 function P.open(a, t)
     local scene = require("music_run.orchestra").scene(a.chart.plan, t)
-    if not scene or not scene.style or scene.special then
+    if not a.chart.classic or not scene or not scene.style or scene.special then
         return false
     end
     for b, bar in ipairs(scene.bars) do
@@ -118,6 +118,27 @@ function P.deal(a, amount)
     local now = P.cracks(a)
     if math.floor(3 * math.min(now, need) / need) > math.floor(3 * math.min(before, need) / need) then
         a.cracked = a.time
+    end
+end
+
+--- Every bar played without a hit damages the machine once.
+function P.bar(a, hit)
+    local i, scene = P.at(a)
+    if not i then
+        return
+    end
+    local mine = a.memory.scenes[i]
+    if hit then
+        mine.spoiled = a.time
+    end
+    for b, bar in ipairs(scene.bars) do
+        if b > (mine.bars or 0) and a.time >= bar.stop - 0.02 then
+            mine.bars = b
+            if a.from <= bar.time + 0.1 and (mine.spoiled or -9) < bar.time then
+                a.landed = { time = a.time }
+                P.deal(a, 1)
+            end
+        end
     end
 end
 

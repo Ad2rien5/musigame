@@ -60,8 +60,8 @@ for index = 2, #arg do
                 if e.scored and not seen[e] then
                     seen[e] = true
                     births = births + 1
-                    called = called + (e.time - e.warningTime >= 0.899 and 1 or 0)
-                    onBeat = onBeat + (onGrid(e.time, e.item.voice) and 1 or 0)
+                    called = called + (e.impactTime - e.warningTime >= (e.steps and 0.749 or 0.899) and 1 or 0)
+                    onBeat = onBeat + (onGrid(e.impactTime, e.steps or e.item.voice) and 1 or 0)
                 end
             end
         end

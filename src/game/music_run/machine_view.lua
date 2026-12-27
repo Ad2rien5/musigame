@@ -187,6 +187,71 @@ local function shadow(b)
     g.polygon("fill", 640 + b.far * c1, 84 + b.far * s1, 640 + 1500 * c1, 84 + 1500 * s1, 640 + 1500 * c2, 84 + 1500 * s2, 640 + b.far * c2, 84 + b.far * s2)
 end
 
+--- A strike on the beat. Its lanes fill with amber until the drum lands, so the
+-- eye counts along with the ear. Only what is pink can hurt.
+local function call(a, e, nearest)
+    local t = a.time
+    local u = math.max(0, math.min(1, (t - e.callTime) / (e.impactTime - e.callTime)))
+    local alpha = nearest and 1 or 0.38
+    if e.sweep then
+        local s, x = e.sweep, e.sweep.from < 640 and 66 or 1200
+        tint(amber, alpha * (0.3 + 0.6 * u))
+        g.rectangle("fill", x, 72, 14, s.y - s.half - 72)
+        g.rectangle("fill", x, s.y + s.half, 14, 648 - s.y - s.half)
+        -- Chevrons say which way it will ride.
+        local d = s.from < 640 and 1 or -1
+        g.setLineWidth(4)
+        for k = 0, 2 do
+            local at = x + d * (40 + 26 * k + 20 * u)
+            for _, y in ipairs({ (72 + s.y - s.half) / 2, (648 + s.y + s.half) / 2 }) do
+                g.line(at, y - 14, at + d * 12, y, at, y + 14)
+            end
+        end
+        return
+    end
+    for _, r in ipairs(e.rects) do
+        local w, h = r[3] - r[1], r[4] - r[2]
+        tint(amber, 0.1 * alpha)
+        g.rectangle("fill", r[1], r[2], w, h)
+        tint(amber, (0.16 + 0.2 * u) * alpha)
+        if e.close then
+            g.rectangle("fill", r[1], r[2], w / 2 * u, h)
+            g.rectangle("fill", r[3] - w / 2 * u, r[2], w / 2 * u, h)
+        else
+            g.rectangle("fill", r[1], r[4] - h * u, w, h * u)
+        end
+        tint(amber, (0.45 + 0.5 * u) * alpha)
+        g.setLineWidth(nearest and 2 + 2 * u or 2)
+        g.rectangle("line", r[1] + 2, r[2] + 2, w - 4, h - 4)
+    end
+end
+
+--- The landing. Only the lane that hit the player burns brighter.
+local function land(a, e)
+    local t = a.time
+    local u = math.max(0, 1 - (t - e.time) / math.max(0.01, e.stop - e.time))
+    for _, r in ipairs(Machines.shape(e, t).rects) do
+        local w, h = r[3] - r[1], r[4] - r[2]
+        tint(pink, e.sweep and 0.85 or 0.55 + 0.4 * u)
+        g.rectangle("fill", r[1], r[2], w, h)
+        local hit = e.damaged and a.struck
+        if hit and hit.x > r[1] - 12 and hit.x < r[3] + 12 and hit.y > r[2] - 12 and hit.y < r[4] + 12 then
+            g.setColor(1, 0.95, 0.97, 0.55 * u)
+            g.rectangle("fill", r[1], r[2], w, h)
+        end
+        g.setColor(1, 0.9, 0.94)
+        if e.close then
+            g.rectangle("fill", r[1], r[2], w, 4)
+            g.rectangle("fill", r[1], r[4] - 4, w, 4)
+        elseif e.sweep then
+            g.rectangle("fill", r[1], r[2], 4, h)
+            g.rectangle("fill", r[3] - 4, r[2], 4, h)
+        else
+            g.rectangle("fill", r[1], r[2], w, 6)
+        end
+    end
+end
+
 -- The next strike glows steadily. Later ones only blink at their call.
 local function announce(a, e, nearest)
     local t = a.time
@@ -1025,8 +1090,8 @@ function V.scene(a)
         end
     end
     for _, e in ipairs(a.active) do
-        if e.swarm then
-            -- Drawn with the living enemies.
+        if e.swarm or e.steps then
+            -- Drawn later, on top of the scenery.
         elseif e.machine and t < e.time then
             announce(a, e, e.gate or e.time == nearest[e.machine])
         elseif e.machine and not e.shots then
@@ -1057,13 +1122,27 @@ function V.scene(a)
         end
     end
     room(a)
-    voice(a)
+    if a.chart.classic then
+        voice(a)
+    end
     local size = math.min(1, (t - scene.time) / 0.7, (scene.stop - t) / 0.4)
     if size > 0 then
         body[scene.machine](a, scene, size, pulse)
-        if not scene.special then
+        if not scene.special and a.chart.classic then
             cracks(a, scene, size, pulse)
             durability(a, scene, size)
+        end
+    end
+    -- Nothing may cover a call: not the scenery and not a change of scene.
+    for pass = 1, 2 do
+        for _, e in ipairs(a.active) do
+            if e.steps and (t < e.time) == (pass == 1) then
+                if pass == 1 then
+                    call(a, e, e.time == nearest[e.machine])
+                else
+                    land(a, e)
+                end
+            end
         end
     end
     minions(a, scene)
@@ -1072,10 +1151,12 @@ function V.scene(a)
             shots(a, e)
         end
     end
-    returns(a, scene)
+    if a.chart.classic then
+        returns(a, scene)
+    end
     -- Show for a moment which shot it was.
     local hit = a.struck
-    if hit and t - hit.time < 0.7 then
+    if a.chart.classic and hit and t - hit.time < 0.7 then
         local u = (t - hit.time) / 0.7
         tint(pink, 1 - u)
         g.setLineWidth(3)
@@ -1122,6 +1203,9 @@ function V.banner(a)
     end
     local info, age = Machines.info[scene.machine], a.time - scene.time
     local hint = info.hint
+    if not a.chart.classic then
+        hint = "Kicks rise: step aside.   Snares close: step up or down."
+    end
     if scene == a.chart.plan.last and not a.broken then
         local n, need = Power.cracks(a)
         hint = n >= need and "Cracked through! It breaks on the last beat" or hint
@@ -1143,7 +1227,7 @@ function V.banner(a)
     if note and a.time - note.time < 1.8 then
         label(14, note.text, 850, 676, { amber[1], amber[2], amber[3], math.min(1, (note.time + 1.8 - a.time) * 2) }, 360, "right")
     end
-    if age < 2.2 and not signing then
+    if age < 2.2 and not signing and (a.chart.classic or scene.index == 1) then
         local alpha = math.min(1, age * 4, (2.2 - age) * 2)
         label(36, scene.medley and "FINALE   /   " .. info.name or info.name, 0, 548, { 1, 1, 1, alpha }, 1280)
         label(19, hint, 0, 598, { mint[1], mint[2], mint[3], alpha }, 1280)

@@ -2,6 +2,11 @@ package.path = "./src/game/?.lua;" .. package.path
 local M = require("music_run.runtime")
 local I = require("music_run.impact")
 local J = require("vendor.json")
+-- The earlier machines stay tested although the game now plays steps.
+local function classic(c)
+    c.classic = true
+    return c
+end
 local B = require("music_run.barrage")
 local f = assert(
     io.open(
@@ -10,11 +15,11 @@ local f = assert(
 )
 local raw = f:read("*a")
 f:close()
-local c = M.compile(J.decode(raw))
+local c = M.compile(classic(J.decode(raw)))
 local plan = c.plan
 assert(plan.finish <= c.duration and plan.start >= 0 and plan.finish - plan.start > 20)
 assert(#plan.events > 6 and plan.profile.version == 18)
-local again = M.compile(J.decode(raw)).plan
+local again = M.compile(classic(J.decode(raw))).plan
 for i, q in ipairs(plan.events) do
     assert(q.pattern == again.events[i].pattern and q.impactTime == again.events[i].impactTime)
     assert(q.warningTime <= q.time - 0.899 and q.scene.machine == q.machine)
@@ -73,7 +78,7 @@ local Attacks = require("music_run.attacks")
 for star = 1, 5 do
     local paths = {}
     for take = 1, 2 do
-        local g = M.compile(J.decode(raw))
+        local g = M.compile(classic(J.decode(raw)))
         g.plan.profile.difficulty = star
         g.plan.events = O.compose(g, g.plan, M.value)
         for _, scene in ipairs(g.plan.scenes) do
@@ -198,7 +203,7 @@ c.plan.route = real
 -- plain, and no family is ever cut to show the way.
 do
     local Signature = require("music_run.signature")
-    local s, again = c.plan.signature, M.compile(J.decode(raw)).plan.signature
+    local s, again = c.plan.signature, M.compile(classic(J.decode(raw))).plan.signature
     assert(s.name == again.name and table.concat(s.contour, " ") == table.concat(again.contour, " "))
     assert(s.arms >= 3 and s.arms <= 8 and #s.spokes >= 5 and #s.spokes <= 10 and s.family ~= s.second)
     local z = { vocals = 0.2, other = 0.3, drums = 0.15, bass = 0.25, hat = 0.04 }
@@ -234,7 +239,7 @@ do
         Orchestra.kinds = function()
             return { kind }
         end
-        local s = M.compile(J.decode(raw))
+        local s = M.compile(classic(J.decode(raw)))
         local list = s.plan
         local g = M.new(s, list.start, s.duration)
         for _, scene in ipairs(list.scenes) do

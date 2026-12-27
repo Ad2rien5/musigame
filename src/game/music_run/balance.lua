@@ -17,6 +17,14 @@ return {
         normal = { name = "Normal", room = 1, live = { 45, 60, 80, 105, 130 }, speed = 1, hunters = 2, fan = 3 },
         hell = { name = "Hell", room = 1, live = { 80, 105, 135, 170, 210 }, speed = 1.14, hunters = 3, fan = 5 },
     },
+    -- Strikes on the beat. `warn` is the call before a strike, `gap` the shortest
+    -- time between two. From `wide` stars on, a chorus strike that follows no
+    -- other closes two of three lanes instead of every second one.
+    steps = {
+        easy = { warn = 1, gap = 0.74, more = -1, wide = 9, gate = 230 },
+        normal = { warn = 0.95, gap = 0.54, more = 0, wide = 9, gate = 200 },
+        hell = { warn = 0.8, gap = 0.46, more = 1, wide = 5, gate = 170 },
+    },
     recovery = 3,
     aimCooldown = 3,
     pace = {

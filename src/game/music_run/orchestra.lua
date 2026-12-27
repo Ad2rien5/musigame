@@ -5,6 +5,7 @@ local Signature = require("music_run.signature")
 local Groove = require("music_run.groove")
 local balance = require("music_run.balance")
 local Voices = require("music_run.voices")
+local Steps = require("music_run.steps")
 -- Turns a song into scenes. One machine owns the stage at a time. It calls a
 -- rhythm with harmless light, then answers with the same rhythm for real.
 local O = {}
@@ -404,10 +405,14 @@ function O.compose(c, plan, v, design)
     plan.slots = slots
     plan.climax = climax
     plan.signature = Signature.read(c, plan.profile, list, peak, v)
-    if not design then
+    -- `classic` levels keep the earlier machines. The game plays steps.
+    local classic = c.classic
+    if classic and not design then
         specials(plan, scenes, climax)
     end
-    walls(c, scenes)
+    if classic then
+        walls(c, scenes)
+    end
     local joined, bent, signed = 0, 0, 0
     for number, scene in ipairs(scenes) do
         local p = scene.phase
@@ -438,6 +443,9 @@ function O.compose(c, plan, v, design)
             scene.guest = gene.guest ~= "none" and gene.guest or nil
             scene.minions = scene.guest == "tweeter" and star > 3 and 2 or (scene.guest == "tweeter" or scene.guest == "homing") and 1 or 0
         end
+        if not classic then
+            scene.machine, scene.guest, scene.minions, scene.special = "equalizer", nil, 0, nil
+        end
         scene.slot.machine, scene.slot.guest, scene.slot.special = scene.machine, scene.guest, scene.special
         if #bends[star] > 0 and scene.machine ~= "equalizer" and not scene.special and (scene == climax or star > 3 and scene.heat > 0.75) then
             bent = bent + 1
@@ -462,7 +470,10 @@ function O.compose(c, plan, v, design)
     end
     hang(c, plan, scenes)
     plan.route = Route.compose(c, scenes, star, v)
-    for number, scene in ipairs(scenes) do
+    if not classic then
+        events = Steps.compose(c, plan, v)
+    end
+    for number, scene in ipairs(classic and scenes or {}) do
         local p = scene.phase
         local step, last = 0, scene.time - 9
         local function support(at, cue)
@@ -605,6 +616,14 @@ function O.compose(c, plan, v, design)
         count = count + (scenes[i].count or 0)
     end
     plan.toughness = math.max(4, math.ceil(balance.toughness * count))
+    if not classic then
+        -- Every bar without a hit damages the machine. Two of three break it.
+        plan.toughness = 0
+        for i = 1, last.index do
+            plan.toughness = plan.toughness + #scenes[i].bars
+        end
+        plan.toughness = math.max(4, math.ceil(0.66 * plan.toughness))
+    end
     for _, t in ipairs(plan.beats) do
         if t > last.time and t <= last.clear then
             plan.finale = t

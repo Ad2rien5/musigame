@@ -291,6 +291,10 @@ local function field(s, a)
     end
     if r.hit and t - r.hit < 0.38 then
         local u = (t - r.hit) / 0.38
+        if scenes and not a.chart.classic then
+            g.setColor(1, 0.1, 0.25, 0.3 * (1 - u))
+            g.rectangle("fill", 64, 72, 1152, 576)
+        end
         g.setColor(1, 0.35, 0.4, 1 - u)
         g.setLineWidth(4)
         g.rectangle("line", 67, 75, 1146, 570, 8)
@@ -423,8 +427,20 @@ return function(s)
     local part = m.parts[m.index]
     -- Lives. A lost one flashes, and the last one beats with the song.
     local pulse = sim.value(a.chart, "pulse", t)
-    for i = 1, scenes and 0 or a.chart.plan and balance.lives or 5 do
-        local x, full = 40 + (i - 1) * 32, i <= a.hp
+    local steps = scenes and not a.chart.classic
+    if steps then
+        -- Clean strikes charge a shield that takes one hit.
+        local full = score.flow >= 100
+        g.setColor(0.3, 0.34, 0.5, 0.5)
+        g.rectangle("fill", 34, 43, 186, 4, 2)
+        g.setColor(mint[1], mint[2], mint[3], full and 0.7 + 0.3 * pulse or 0.75)
+        g.rectangle("fill", 34, 43, 1.86 * score.flow, 4, 2)
+        if full then
+            label(14, "SHIELD", 230, 34, mint)
+        end
+    end
+    for i = 1, scenes and not steps and 0 or a.chart.plan and balance.lives or 5 do
+        local x, full = 34 + (i - 1) * 32, i <= a.hp
         local shape = { x + 8, 18, x + 28, 18, x + 20, 38, x, 38 }
         local lost = i == a.hp + 1 and r.hit and math.max(0, 1 - (t - r.hit) / 0.6) or 0
         if full then

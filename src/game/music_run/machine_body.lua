@@ -1,0 +1,401 @@
+local g = love.graphics
+local sim = require("music_run.runtime")
+local Machines = require("music_run.machines")
+local Route = require("music_run.route")
+local Power = require("music_run.power")
+-- The bodies of the machines, their damage and the scenery of the three rests.
+-- Nothing here can hurt. Danger is drawn by the machine view on top of it.
+local B = {}
+local pi = math.pi
+local pink = { 1, 0.24, 0.48 }
+local function tint(c, alpha)
+    g.setColor(c[1], c[2], c[3], alpha or 1)
+end
+
+-- The dark cone behind a block. The blast cannot reach into it.
+function B.shadow(b)
+    local a1, a2 = b.angle - b.half, b.angle + b.half
+    local c1, s1, c2, s2 = math.cos(a1), math.sin(a1), math.cos(a2), math.sin(a2)
+    g.polygon("fill", 640 + b.far * c1, 84 + b.far * s1, 640 + 1500 * c1, 84 + 1500 * s1, 640 + 1500 * c2, 84 + 1500 * s2, 640 + b.far * c2, 84 + b.far * s2)
+end
+
+local body = {}
+-- Every machine leans the way the melody pushes its shots.
+local function lean(a)
+    return a.chart.features.turn and sim.value(a.chart, "turn", a.time) or 0
+end
+-- In the second part of a scene both sides work against each other.
+local function split(a, scene)
+    local level = 1
+    for _, part in ipairs(scene.parts or {}) do
+        level = a.time >= part.time and part.level or level
+    end
+    return level == 2
+end
+function body.turntable(a, scene, size, pulse)
+    local t = a.time
+    local r = Machines.disc * size
+    -- The whole room is the record. Its slices play the mix between strikes,
+    -- and it turns the way the melody is about to lead.
+    for i = 0, Machines.slices - 1 do
+        local u = 2 * pi * (i + 0.5) / Machines.slices
+        local h = sim.value(a.chart, i % 2 == 0 and "vocals" or "other", t)
+        g.setColor(0.62, 0.5, 1, 0.1 + 0.16 * h)
+        g.arc("fill", 640, 360, (Machines.disc + 14 + 120 * h) * size, u - pi / 12 + 0.03, u + pi / 12 - 0.03, 8)
+    end
+    g.setLineWidth(1)
+    for i = 1, 9 do
+        g.setColor(0.62, 0.5, 1, 0.07 + 0.08 * pulse)
+        g.circle("line", 640, 360, (Machines.disc + 58 * i) * size)
+    end
+    g.setColor(0.03, 0.02, 0.07, 0.96)
+    g.circle("fill", 640, 360, r + 5)
+    local hot = false
+    for _, e in ipairs(a.active) do
+        hot = hot or e.disc and e.machine == "turntable" and t >= e.time
+    end
+    for i = 1, 5 do
+        g.setColor(0.62, 0.5, 1, 0.22 + 0.3 * pulse)
+        g.setLineWidth(1)
+        g.circle("line", 640, 360, r * (0.45 + 0.1 * i))
+    end
+    tint(hot and pink or { 0.62, 0.5, 1 })
+    g.setLineWidth(3)
+    g.circle("line", 640, 360, r + 2 + 5 * pulse)
+    g.push()
+    g.translate(640, 360)
+    g.rotate(sim.value(a.chart, "lead", t) / 60)
+    for i = 0, 1 do
+        g.setColor(1, 1, 1, 0.12)
+        g.arc("fill", 0, 0, r * 0.95, i * pi, i * pi + 0.35)
+    end
+    tint(hot and pink or { 0.62, 0.5, 1 }, 0.9)
+    g.circle("fill", 0, 0, r * 0.34)
+    g.setColor(1, 1, 1)
+    g.rectangle("fill", r * 0.12, -2, r * 0.16, 4)
+    g.circle("fill", 0, 0, 4)
+    g.pop()
+    -- The arm drops onto the record as the machine wakes up.
+    g.push()
+    g.translate(640 + 112, 360 - 104)
+    g.rotate(2.1 + 0.35 * size + 0.03 * pulse + 0.16 * lean(a))
+    g.setColor(0.82, 0.8, 1, 0.9 * size)
+    g.setLineWidth(5)
+    g.line(0, 0, 88, 0, 104, 12)
+    g.circle("fill", 0, 0, 10)
+    g.pop()
+end
+function body.drumkit(a, scene, size, pulse)
+    local t, hit = a.time, {}
+    for _, e in ipairs(a.active) do
+        if e.machine == "drumkit" and Machines.drums[e.kind] and t >= e.time then
+            hit[e.kind] = math.max(hit[e.kind] or 0, 1 - (t - e.time) / 0.22)
+        end
+    end
+    -- The other drums only play along.
+    for name in pairs(Machines.drums) do
+        hit[name] = math.max(hit[name] or 0, 0.45 * sim.value(a.chart, name, t))
+    end
+    g.push()
+    g.translate(12 * lean(a), 0)
+    for name, d in pairs(Machines.drums) do
+        local u = math.max(hit[name] or 0, 0)
+        local r = d[3] * size * (1 + 0.05 * pulse + 0.22 * u)
+        g.setColor(0.05 + 0.35 * u, 0.03, 0.13 + 0.1 * u, 0.96)
+        g.circle("fill", d[1], d[2], r)
+        g.setColor(0.62 + 0.38 * u, 0.5 - 0.2 * u, 1 - 0.4 * u)
+        g.setLineWidth(4)
+        g.circle("line", d[1], d[2], r)
+        g.setLineWidth(1.5)
+        if name == "hat" then
+            for k = 1, 3 do
+                g.circle("line", d[1], d[2], r * k / 4)
+            end
+        else
+            g.circle("line", d[1], d[2], r * 0.78)
+            for k = 0, 7 do
+                local c, n = math.cos(k * pi / 4), math.sin(k * pi / 4)
+                g.line(d[1] + r * 0.86 * c, d[2] + r * 0.86 * n, d[1] + r * 1.08 * c, d[2] + r * 1.08 * n)
+            end
+        end
+        if name == "kick" then
+            g.circle("fill", d[1], d[2], r * (0.18 + 0.3 * u))
+        end
+    end
+    g.pop()
+end
+function body.equalizer(a, scene, size, pulse)
+    local w = 1152 / Machines.columns
+    for i = 0, Machines.columns - 1 do
+        local x = 64 + i * w
+        local h = 46 * size * (0.15 + 0.85 * sim.value(a.chart, Machines.keys[i + 1], a.time))
+        for j = 0, math.floor(h / 8) do
+            g.setColor(0.62, 0.5, 1, 0.5 - 0.05 * j)
+            g.rectangle("fill", x + 10, 638 - 8 * j, w - 20, 5)
+        end
+        g.setColor(0.62, 0.5, 1, 0.12)
+        g.line(x, 72, x, 648)
+    end
+end
+
+--- The neck of a guitar. Strings ring with the song and swing when plucked.
+function body.strings(a, scene, size, pulse)
+    local t = a.time
+    local loud = sim.value(a.chart, "other", t)
+    for i, y in ipairs(Machines.strings) do
+        local swing = 2.5 * loud
+        for _, e in ipairs(a.active) do
+            for _, l in ipairs(e.kind == "string" and e.lines or {}) do
+                if l[2] == y then
+                    if t < e.time then
+                        local u = math.max(0, 1 - (e.time - t) / 0.9)
+                        swing = math.max(swing, 7 * u)
+                    else
+                        swing = math.max(swing, 16 * (1 - (t - e.time) / e.hold))
+                    end
+                end
+            end
+        end
+        local line = {}
+        for k = 0, 48 do
+            local u = k / 48
+            line[#line + 1] = 64 + 1152 * u * size
+            line[#line + 1] = y - 14 * lean(a) * math.sin(math.pi * u) + swing * math.sin(math.pi * u) * math.sin(3 * math.pi * u + 40 * t + i)
+        end
+        g.setColor(0.72, 0.62, 1, (0.35 + 0.3 * loud) * size)
+        g.setLineWidth(1 + 0.45 * i)
+        g.line(line)
+    end
+    g.setColor(0.62, 0.5, 1, 0.1 * size)
+    g.setLineWidth(3)
+    for i = 1, 7 do
+        g.line(64 + 1152 * (1 - 0.86 ^ i) * 1.35, 72, 64 + 1152 * (1 - 0.86 ^ i) * 1.35, 648)
+    end
+    -- The sound hole at the wall is where the signature comes from.
+    g.setColor(0.03, 0.02, 0.07, 0.96)
+    g.circle("fill", 100, 360, 30 * size)
+    g.setColor(0.72, 0.62, 1, 0.8)
+    g.setLineWidth(3)
+    g.circle("line", 100, 360, (30 + 4 * pulse) * size)
+end
+
+--- Stage lamps on a truss. Their cones follow the coming beams.
+function body.lasers(a, scene, size, pulse)
+    local t, light = a.time, sim.value(a.chart, "vocals", a.time)
+    g.setColor(0.62, 0.5, 1, 0.45 * size)
+    g.setLineWidth(3)
+    g.line(64, 76, 1216, 76)
+    g.setLineWidth(1)
+    for x = 64, 1184, 32 do
+        g.line(x, 76, x + 16, 90, x + 32, 76)
+    end
+    g.line(64, 90, 1216, 90)
+    local aim, burning = {}, {}
+    for _, e in ipairs(a.active) do
+        if e.beams and (t >= e.time or e.time - t < 0.9) then
+            for i, b in ipairs(Machines.shape(e, t).beams) do
+                aim[b[1]] = aim[b[1]] or b
+                burning[b[1]] = burning[b[1]] or t >= e.time and i
+            end
+        end
+    end
+    for i, x in ipairs(Machines.lamps) do
+        local b = aim[x] or { x, 72, 0.45 * lean(a) * (split(a, scene) and (i < 3 and -1 or i > 3 and 1 or 0) or 1), 1 }
+        g.push()
+        g.translate(x, 84)
+        g.rotate(math.atan2(b[4], b[3]))
+        g.setColor(0.62, 0.5, 1, (0.04 + 0.07 * light) * size)
+        g.polygon("fill", 0, 0, 640, -110, 640, 110)
+        g.setColor(0.1, 0.08, 0.2, size)
+        g.polygon("fill", -16, -13, 18, -18, 18, 18, -16, 13)
+        tint(burning[x] and pink or { 0.72, 0.62, 1 }, size)
+        g.setLineWidth(3)
+        g.polygon("line", -16, -13, 18, -18, 18, 18, -16, 13)
+        g.ellipse("fill", 18, 0, 4, 12 + 3 * pulse)
+        g.pop()
+    end
+end
+
+--- One huge cone fills with air before it blows. Blocks rise with the warning,
+-- stand for one blow and break under it.
+function body.cover(a, scene, size, pulse)
+    local t, charge, blow = a.time, 0, 0
+    local following
+    for _, e in ipairs(a.active) do
+        if e.blocks then
+            if t < e.time then
+                following = (not following or e.time < following.time) and e or following
+            else
+                blow = math.max(blow, 1 - (t - e.time) / e.hold)
+            end
+        end
+    end
+    charge = following and math.max(0, 1 - (following.time - t) / 0.9) or 0
+    for _, e in ipairs(a.active) do
+        if e.blocks then
+            local grow = math.min(1, (t - e.callTime) / 0.35)
+            local solid = t >= e.time or e == following
+            for _, b in ipairs(e.blocks) do
+                local c, s, wide = math.cos(b.angle), math.sin(b.angle), b.far * math.tan(b.half) * grow
+                if solid and t < e.time then
+                    g.setColor(0.72, 0.62, 1, 0.05 + 0.13 * charge)
+                    B.shadow(b)
+                end
+                g.push()
+                g.translate(640 + (b.far - 16) * c, 84 + (b.far - 16) * s)
+                g.rotate(b.angle)
+                g.setColor(0.16, 0.12, 0.32, solid and 1 or 0.35)
+                g.rectangle("fill", -16, -wide, 32, 2 * wide, 4)
+                g.setColor(0.86, 0.8, 1, solid and 1 or 0.45)
+                g.setLineWidth(3)
+                g.rectangle("line", -16, -wide, 32, 2 * wide, 4)
+                if t >= e.time then
+                    -- It cracks while it holds the blast back.
+                    g.setColor(1, 1, 1)
+                    for k = -2, 2 do
+                        local y = wide * k / 2.6
+                        g.line(-16, y, -3, y + 9 * math.sin(b.seed + k), 6, y - 6, 16, y + 5)
+                    end
+                end
+                g.pop()
+            end
+        end
+    end
+    local r = 62 * size * (1 + 0.1 * charge + 0.25 * blow + 0.04 * pulse)
+    g.setColor(0.05, 0.03, 0.13, 0.98)
+    g.circle("fill", 640, 84, r + 8)
+    tint(blow > 0 and pink or charge > 0.05 and { 0.62 + 0.38 * charge, 0.5 + 0.24 * charge, 1 - 0.74 * charge } or { 0.62, 0.5, 1 })
+    g.setLineWidth(5)
+    g.circle("line", 640, 84, r + 6)
+    g.setLineWidth(2)
+    for k = 1, 4 do
+        g.circle("line", 640, 84, r * (0.25 + 0.17 * k) * (1 - 0.08 * charge))
+    end
+    g.circle("fill", 640, 84, r * (0.2 + 0.12 * blow))
+end
+
+--- Darkness with one light. The light is the only thing that shows the stage.
+function body.spot(a, scene, size)
+    local t = a.time
+    local x, y = Route.at(a.chart.plan.route, t)
+    local r = Machines.glow(a.chart, a.chart.plan.profile.difficulty)
+    g.stencil(function()
+        g.circle("fill", x, y, r)
+    end, "replace", 1)
+    g.setStencilTest("equal", 0)
+    g.setColor(0, 0, 0.02, 0.72 * size)
+    g.rectangle("fill", 64, 72, 1152, 576)
+    g.setStencilTest()
+    g.setColor(0.85, 0.82, 1, 0.07 * size)
+    g.polygon("fill", 640 - 14, 72, 640 + 14, 72, x + r, y, x - r, y)
+    g.setColor(0.85, 0.82, 1, (0.1 + 0.07 * sim.value(a.chart, "vocals", t)) * size)
+    g.circle("fill", x, y, r)
+    g.setColor(0.9, 0.88, 1, 0.6 * size)
+    g.setLineWidth(2)
+    g.circle("line", x, y, r)
+end
+
+--- The room flies to the right: light streams by, faster with every beat.
+function body.rush(a, scene, size, pulse)
+    local far = 540 * sim.value(a.chart, "flowClock", a.time)
+    for i = 1, 70 do
+        local depth = 0.35 + 0.65 * ((i * 37) % 100) / 100
+        local x = 1216 - (far * depth * 1.5 + i * 211) % 1152
+        local y = 84 + (i * i * 53) % 552
+        local long = (40 + 110 * depth) * (0.6 + 0.8 * pulse) * size
+        g.setColor(0.62, 0.55, 1, 0.1 + 0.24 * depth * size)
+        g.setLineWidth(1 + 1.6 * depth)
+        g.line(x, y, math.min(1216, x + long), y)
+    end
+    for k = 0, 8 do
+        -- Pylons on the floor and ceiling give the speed a scale.
+        local x = 1216 - (far + 144 * k) % 1296
+        if x > 64 then
+            g.setColor(0.62, 0.5, 1, 0.5 * size)
+            g.rectangle("fill", x, 72, 8, 16 + 10 * pulse)
+            g.rectangle("fill", x, 632 - 10 * pulse, 8, 16 + 10 * pulse)
+        end
+    end
+end
+
+-- Where cracks spread from, and how far they reach.
+local hearts = {
+    turntable = { 640, 360, 88 },
+    equalizer = { 640, 640, 150 },
+    strings = { 100, 360, 150 },
+    lasers = { 640, 84, 130 },
+}
+function B.heart(scene)
+    if scene.machine == "drumkit" then
+        local d = Machines.drums.kick
+        return { d[1], d[2], 1.35 * d[3] }
+    end
+    return hearts[scene.machine] or { 640, 84, 110 }
+end
+
+--- A thin ring on the machine empties as it takes damage.
+local function durability(a, scene, size)
+    local n, need = Power.cracks(a)
+    local h = B.heart(scene)
+    local r = scene.machine == "turntable" and Machines.disc + 14 or scene.machine == "drumkit" and h[3] / 1.35 + 12 or 46
+    -- Machines on the edge only have half a ring inside the room.
+    local from, span = -pi / 2, 2 * pi
+    if scene.machine == "lasers" then
+        from, span = 0, pi
+    elseif scene.machine == "equalizer" then
+        from, span = pi, pi
+    end
+    local left, y = math.max(0, 1 - n / need), math.min(636, h[2])
+    g.setLineWidth(3)
+    g.setColor(0.5, 0.45, 0.8, 0.25 * size)
+    g.arc("line", "open", h[1], y, r, from, from + span, 48)
+    g.setColor(0.86, 0.8, 1, 0.8 * size)
+    if left > 0 then
+        g.arc("line", "open", h[1], y, r, from, from + span * left, 48)
+    end
+end
+
+--- The machine cracks at one third, two thirds and when it is beaten.
+local function cracks(a, scene, size, pulse)
+    local n, need = Power.cracks(a)
+    local stage = math.floor(3 * math.min(n, need) / need)
+    if stage < 1 then
+        return
+    end
+    local h, full = B.heart(scene), n >= need
+    local new = a.cracked and math.max(0, 1 - (a.time - a.cracked) / 0.6) or 0
+    local count = 3 * stage
+    -- Wide machines crack in several places along their body.
+    local spots = scene.machine == "equalizer" and { 640, 208, 1072, 424, 856 } or scene.machine == "lasers" and Machines.lamps
+    for i = 1, count do
+        local u = 2.4 * i + 0.7
+        if spots then
+            h = { spots[1 + (i - 1) % #spots], h[2], 62 }
+        elseif scene.machine == "strings" then
+            h = { 92, Machines.strings[1 + (i - 1) % #Machines.strings], 55 }
+        end
+        local x, y = h[1] + 0.12 * h[3] * math.cos(u), h[2] + 0.12 * h[3] * math.sin(u)
+        local line = { x, y }
+        for k = 1, 4 do
+            local bend = u + 0.5 * math.sin(5 * i + 2.3 * k)
+            x, y = x + 0.22 * h[3] * math.cos(bend), y + 0.22 * h[3] * math.sin(bend)
+            line[#line + 1], line[#line + 2] = x, y
+        end
+        g.setColor(0.03, 0, 0.08, 0.9 * size)
+        g.setLineWidth(7)
+        g.line(line)
+        g.setColor(1, 1, 1, size * math.min(1, (full and 0.65 + 0.35 * pulse or 0.5) + new))
+        g.setLineWidth(full and 3 or 2)
+        g.line(line)
+    end
+end
+
+function B.draw(a, scene, size, pulse)
+    body[scene.machine](a, scene, size, pulse)
+    if not scene.special then
+        cracks(a, scene, size, pulse)
+        durability(a, scene, size)
+    end
+end
+
+return B

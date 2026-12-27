@@ -143,15 +143,4 @@ function G.pick(g, bar, count, space)
     return picked
 end
 
---- When the song really plays one hit of the pattern in this bar, or nil.
-function G.time(c, g, bar, hit, v)
-    local t = G.grid(bar)[hit.slot]
-    if not t then
-        return nil
-    elseif not g.keys[hit.voice] then
-        return t
-    end
-    local x, at = onset(c, g.keys[hit.voice], t, v)
-    return x > 0.2 and at or nil
-end
 return G

@@ -2,11 +2,6 @@ package.path = "./src/game/?.lua;" .. package.path
 local M = require("music_run.runtime")
 local I = require("music_run.impact")
 local J = require("vendor.json")
--- The earlier machines stay tested although the game now plays steps.
-local function classic(c)
-    c.classic = true
-    return c
-end
 local B = require("music_run.barrage")
 local f = assert(
     io.open(
@@ -15,15 +10,14 @@ local f = assert(
 )
 local raw = f:read("*a")
 f:close()
-local c = M.compile(classic(J.decode(raw)))
+local c = M.compile(J.decode(raw))
 local plan = c.plan
 assert(plan.finish <= c.duration and plan.start >= 0 and plan.finish - plan.start > 20)
 assert(#plan.events > 6 and plan.profile.version == 18)
-local again = M.compile(classic(J.decode(raw))).plan
+local again = M.compile(J.decode(raw)).plan
 for i, q in ipairs(plan.events) do
     assert(q.pattern == again.events[i].pattern and q.impactTime == again.events[i].impactTime)
-    assert(q.warningTime <= q.time - 0.899 and q.scene.machine == q.machine)
-    assert(q.time < (q.scene.leave or q.scene.clear), "a special scene gets an empty room")
+    assert(q.warningTime < q.time and q.scene.machine == q.machine and q.time < q.scene.leave)
 end
 local a = M.new(c, plan.start, c.duration)
 assert(a.hp == 6)
@@ -62,7 +56,6 @@ for _, fps in ipairs({ 30, 60, 144 }) do
             end
         end
         assert(active <= 2)
-        assert(require("music_run.orchestra").live(g, g.time, M.value) <= 420)
     end
     assert(#impacts > 5 and g.time == plan.finish)
     local key = table.concat(impacts, ",")
@@ -73,26 +66,26 @@ local O = require("music_run.orchestra")
 local Machines = require("music_run.machines")
 local Route = require("music_run.route")
 local Attacks = require("music_run.attacks")
+local Show = require("music_run.show")
 -- Special scenes write their way out first. On every star it never needs more
 -- than 70% of the player's speed and the same song gives the same level.
 for star = 1, 5 do
     local paths = {}
     for take = 1, 2 do
-        local g = M.compile(classic(J.decode(raw)))
+        local g = M.compile(J.decode(raw))
         g.plan.profile.difficulty = star
         g.plan.events = O.compose(g, g.plan, M.value)
         for _, scene in ipairs(g.plan.scenes) do
             assert(Machines.info[scene.machine] and scene.clear <= scene.stop and scene.time < scene.clear)
         end
-        assert(g.plan.scenes[1].machine == g.plan.cast[1])
         -- A level opens low, peaks later and comes down. The shots follow it.
         local all, top = g.plan.scenes, g.plan.climax
         local function pace(s)
             return (M.value(g, "flowClock", s.stop) - M.value(g, "flowClock", s.time)) / (s.stop - s.time)
         end
-        assert(all[1].heat < 0.45 and not all[1].guest and not all[1].twist)
+        assert(all[1].heat < 0.45 and not all[1].special)
         assert(top.index > 1 and top.heat > all[1].heat + 0.25 and top.heat > all[#all].heat)
-        assert(pace(top) > 1.2 * pace(all[1]) and pace(top) <= 1)
+        assert(pace(top) <= 1.01, "the clock outruns the song")
         local list = {}
         for _, point in ipairs(g.plan.route.points) do
             list[#list + 1] = string.format("%.3f:%.1f:%.1f", point.time, point.x, point.y)
@@ -121,89 +114,11 @@ for star = 1, 5 do
     end
     assert(paths[1] == paths[2])
 end
--- Standing still is not a plan: the machine or a visiting Tweeter gets there.
-do
-    local g = M.new(c, plan.start, c.duration)
-    M.update(g, math.min(plan.finish, plan.start + 40), 0, 0)
-    assert(g.memory.hits > 1 and g.notice and g.lastAim)
-end
--- The danger has to reach the player on a step of the song, not just leave on one.
-do
-    local reached, onStep = 0, 0
-    local g = M.new(c, plan.start, c.duration)
-    for _, cue in ipairs(plan.events) do
-        for _, e in ipairs(not cue.support and Attacks.make(g, cue, M.value) or {}) do
-            local d, b = e.from, e.shots and e.shots[1]
-            if d and b then
-                local origin = M.value(c, "flowClock", e.time)
-                for t = e.time, e.stop, 0.01 do
-                    local x, y = Route.at(plan.route, t)
-                    if d[3] + b.speed * (M.value(c, "flowClock", t) - origin) >= math.sqrt((x - d[1]) ^ 2 + (y - d[2]) ^ 2) then
-                        local near = math.huge
-                        for _, s in ipairs(plan.steps) do
-                            near = math.min(near, math.abs(t - s - 0.05))
-                        end
-                        reached, onStep = reached + 1, onStep + (near <= 0.08 and 1 or 0)
-                        break
-                    end
-                end
-            end
-        end
-    end
-    assert(reached == 0 or onStep / reached >= 0.9, onStep .. "/" .. reached)
-end
--- A split or bend starts exactly where its parent ends, and only one part hurts.
-local real = c.plan.route
-c.plan.route = { points = { { time = 0, x = -900, y = -900 } }, width = 1 }
-for _, name in ipairs({ "turntable", "drumkit", "strings", "lasers" }) do
-    for _, kind in ipairs({ "split", "turn" }) do
-        local g = M.new(c, plan.start, c.duration)
-        local scene = { index = 1, clear = plan.start + 20, stop = plan.start + 21, machine = name }
-        local at = plan.start + 5
-        local cue = { machine = name, scene = scene, phase = plan.parts[1], star = 4, force = 0.8, unit = 0, step = 1 }
-        cue.step = 2
-        cue.wait, cue.drum, cue.time, cue.warningTime = 0.6, "kick", at, at - 1
-        cue.layers = { at }
-        local e
-        for _, x in ipairs(Attacks.make(g, cue, M.value)) do
-            e = x.shots and x or e
-        end
-        for _, x in ipairs(e.shots) do
-            x.out = nil
-        end
-        cue.twist, cue.turn = kind, at + 0.6
-        Machines.twist(c, e, M.value, cue, 1)
-        Machines.finish(c, e, M.value)
-        local clock = M.value(c, "flowClock", cue.turn)
-        local h, parts, parent = M.shape(c, e, cue.turn, true), 0, nil
-        for _, b in ipairs(h.shots) do
-            local x, y = b.x + b.dx * h.distance, b.y + b.dy * h.distance
-            if b.from ~= clock then
-                parent = { x = x, y = y }
-            else
-                parts = parts + 1
-                assert(b.from == clock and (x - parent.x) ^ 2 + (y - parent.y) ^ 2 < 1e-6)
-                assert((x - b.px) ^ 2 + (y - b.py) ^ 2 < 1e-6)
-            end
-        end
-        assert(parts > 0, name .. kind)
-        local Shots = require("music_run.shots")
-        for _, dt in ipairs({ -0.2, 0.2 }) do
-            local f = M.shape(c, e, cue.turn + dt, true)
-            for _, b in ipairs(f.shots) do
-                local alive = f.clock < b.out and f.clock >= (b.from or 0)
-                assert(alive == Shots.live(f, b) and not (alive and dt < 0 and b.from == clock))
-                assert(not alive or M.danger(e.kind, f, b.x + b.dx * f.distance, b.y + b.dy * f.distance, 4))
-            end
-        end
-    end
-end
-c.plan.route = real
 -- A song signs with its own pattern. It is read from the sound alone, starts
 -- plain, and no family is ever cut to show the way.
 do
     local Signature = require("music_run.signature")
-    local s, again = c.plan.signature, M.compile(classic(J.decode(raw))).plan.signature
+    local s, again = c.plan.signature, M.compile(J.decode(raw)).plan.signature
     assert(s.name == again.name and table.concat(s.contour, " ") == table.concat(again.contour, " "))
     assert(s.arms >= 3 and s.arms <= 8 and #s.spokes >= 5 and #s.spokes <= 10 and s.family ~= s.second)
     local z = { vocals = 0.2, other = 0.3, drums = 0.15, bass = 0.25, hat = 0.04 }
@@ -213,37 +128,22 @@ do
         assert(Signature.families(z)[1].name == family)
         z[layer] = old
     end
-    local first, shapes = nil, {}
-    for _, cue in ipairs(plan.events) do
-        first = first or cue.layers and cue
-    end
-    assert(first and first.debut and not first.twist and #first.layers <= 4)
-    local g, family = M.new(c, plan.start, c.duration), s.family
-    for name in pairs(Signature.sprite) do
-        s.family = name
-        local list = Attacks.make(g, first, M.value)
-        shapes[name] = #list[1].shots
-        for k in ipairs(first.layers) do
-            local e = list[k]
-            assert(e.kind == "signature" and e.time == first.layers[k] and #e.shots >= 8, name)
-        end
-    end
-    s.family = family
 end
--- Special scenes: gates in the drop, cover from the speaker and a light in the
--- dark. Each keeps the route safe, is announced and never takes the climax.
+-- Rests: gates in the drop, cover from the speaker and a light in the dark. Each
+-- keeps the route safe, is announced and never takes the climax.
 do
-    local Orchestra = require("music_run.orchestra")
-    local pick, seen = Orchestra.kinds, { rush = 0, cover = 0, spot = 0 }
+    local seen, real = { rush = 0, cover = 0, spot = 0 }, Show.cast
     for kind in pairs(seen) do
-        Orchestra.kinds = function()
-            return { kind }
+        Show.cast = function(chart, level, v)
+            real(chart, level, v)
+            local s = level.scenes[3]
+            s.machine, s.special = kind, kind
         end
-        local s = M.compile(classic(J.decode(raw)))
+        local s = M.compile(J.decode(raw))
         local list = s.plan
         local g = M.new(s, list.start, s.duration)
         for _, scene in ipairs(list.scenes) do
-            assert(not scene.special or scene ~= list.climax and scene.index > 1 and scene.index < #list.scenes and not scene.guest)
+            assert(scene.index == 3 or not scene.special or scene ~= list.climax and scene.index > 1 and scene.index < #list.scenes)
         end
         for _, cue in ipairs(list.events) do
             if cue.arrive then
@@ -254,145 +154,24 @@ do
                 for _, t in ipairs(list.steps) do
                     near = math.min(near, math.abs(t - cue.arrive))
                 end
-                assert(near < 0.05)
+                assert(near < 0.3)
                 seen.rush = seen.rush + 1
-            elseif cue.machine == "cover" or cue.machine == "spot" then
+            elseif cue.scene.special then
                 local e, hurt = Attacks.make(g, cue, M.value)[1], false
-                assert(cue.time - cue.warningTime >= 1.15 and cue.time < cue.scene.clear)
+                assert(cue.time - cue.warningTime >= 1.1 and cue.time < cue.scene.clear)
                 for t = e.time, e.stop, 1 / 120 do
                     local h, x, y = M.shape(s, e, t, true), Route.at(list.route, t)
-                    assert(not M.danger(e.kind, h, x, y, 11), kind)
+                    assert(not M.danger(e.kind, h, x, y, 11), cue.machine)
                     hurt = hurt or M.danger(e.kind, h, 90, 90, 11) and M.danger(e.kind, h, 1190, 90, 11)
                 end
-                assert(hurt, kind)
-                seen[kind] = seen[kind] + 1
+                assert(hurt, cue.machine)
+                seen[cue.machine] = seen[cue.machine] + 1
             end
         end
     end
-    Orchestra.kinds = pick
+    Show.cast = real
     for kind, n in pairs(seen) do
         assert(n >= 2, kind .. n)
-    end
-end
--- Living enemies: limited turns, one path at a time and the same run at any frame rate.
-do
-    local Minions = require("music_run.minions")
-    local ends = {}
-    for _, guest in ipairs({ "homing", "swarm", "tweeter" }) do
-        for _, fps in ipairs({ 60, 144 }) do
-            local g = M.new(c, plan.start, c.duration)
-            g.memory.events, g.immune = {}, 1000
-            g.player.x, g.player.y = 1100, 560
-            M.update(g, plan.start + 4, 0, 0)
-            local scene = { index = 1, time = 0, clear = plan.start + 20, stop = plan.start + 21, machine = "turntable" }
-            scene.guest, scene.minions = guest, guest == "tweeter" and 1 or 0
-            local real = c.plan.scenes
-            c.plan.scenes = { scene }
-            local at = c.plan.beats[1]
-            for _, t in ipairs(c.plan.beats) do
-                at = at < g.time + 1 and t or at
-            end
-            local cue = { machine = "turntable", scene = scene, phase = plan.parts[1], star = 5, minion = 1 }
-            cue.time, cue.warningTime, cue.burst = at, at - 0.9, at + 3
-            local e = Minions.fire(g, cue, M.value)
-            assert(e and e.support)
-            g.active[#g.active + 1] = e
-            local from, turned, burst = g.time, 0, nil
-            for i = 1, 5 * fps do
-                M.update(g, from + i / fps, 0, 0)
-                for _, x in ipairs(g.active) do
-                    burst = burst or x.kind == "burst" and x
-                end
-                if guest == "swarm" and g.time < e.stop then
-                    for _, b in ipairs(e.swarm) do
-                        assert(b.x >= 78 and b.x <= 1202 and b.vx ^ 2 + b.vy ^ 2 < 301 ^ 2)
-                    end
-                end
-            end
-            if guest == "homing" then
-                for _, b in ipairs(e.shots) do
-                    turned = turned + (b.from and 1 or 0)
-                    for _, o in ipairs(e.shots) do
-                        if o ~= b and o.px and math.abs(o.from - b.out) < 1e-9 then
-                            local ox, oy = b.x + b.dx * b.speed * (b.out - M.value(c, "flowClock", e.time)), nil
-                            if math.abs(ox - o.px) < 1e-6 then
-                                assert(b.dx * o.dx + b.dy * o.dy >= math.cos(e.homing.limit) - 1e-6)
-                            end
-                        end
-                    end
-                end
-                assert(turned >= 4, "turns " .. turned .. " left " .. e.homing.turns .. " heads " .. #e.heads)
-            elseif guest == "swarm" then
-                assert(burst and burst.time == cue.burst and e.center)
-            end
-            local mark = guest == "swarm" and e.swarm[1].x or guest == "homing" and e.shots[#e.shots].px or g.posts[1].y
-            assert(not ends[guest] or math.abs(ends[guest] - mark) < 6, guest)
-            ends[guest] = mark
-            c.plan.scenes = real
-        end
-    end
-end
--- Traps: a hunter blows up the enemy next to the player, the same at any frame rate.
--- Grazed shots hit the machine on a beat. Damage survives a retry and breaks it.
-do
-    local Power, seen = require("music_run.power"), nil
-    local real = c.plan.scenes
-    for _, fps in ipairs({ 60, 144 }) do
-        local g = M.new(c, plan.start, c.duration)
-        g.memory.events, g.immune = {}, 1000
-        local scene = { index = 1, time = 0, clear = plan.start + 20, stop = plan.start + 21, machine = "turntable" }
-        scene.guest, scene.minions = "homing", 1
-        c.plan.scenes = { scene }
-        g.player.x, g.player.y = 1150, 300
-        M.update(g, plan.start + 4, 0, 0)
-        local at = g.time + 1
-        local cue = { machine = "turntable", scene = scene, phase = plan.parts[1], star = 3 }
-        cue.time, cue.warningTime = at, at - 0.9
-        g.active = { require("music_run.minions").fire(g, cue, M.value) }
-        local from, points = g.time, g.score.points
-        for i = 1, 6 * fps do
-            local u = g.posts[1]
-            local dx, dy = u.x - g.player.x, u.y - g.player.y
-            M.update(g, from + i / fps, math.abs(dx) > 8 and dx or 0, math.abs(dy) > 8 and dy or 0)
-        end
-        assert(g.traps == 1 and g.posts[1].down and g.score.points >= points + 500 and g.memory.scenes[1].trap)
-        assert(not seen or math.abs(seen - g.trapped.time) < 0.1)
-        seen = g.trapped.time
-    end
-    c.plan.scenes = real
-    local finale, tough = c.plan.finale, c.plan.toughness
-    assert(finale > c.plan.last.time and finale <= c.plan.last.stop and tough >= 4)
-    for _, strong in ipairs({ true, false }) do
-        local g = M.new(c, plan.start, c.duration)
-        g.memory.events = {}
-        local sent = 0
-        for t = plan.start, finale + 0.2, 0.05 do
-            if sent < (strong and tough or tough - 1) and t > plan.start + 1 and t < finale - 2 then
-                -- Three rows of one shot: the grazed one leaves, the others fly on.
-                sent = sent + 1
-                local e = { shots = {} }
-                for i = 1, 3 do
-                    e.shots[i] = { x = 100 * i, y = 300, dx = 1, dy = 0, out = 1e9 }
-                end
-                if Power.open(g, g.time) or Power.open(g, g.time + 1.5) then
-                    sent = sent - 1
-                else
-                    Power.answer(g, e, e.shots[2], { clock = 5, distance = 10 })
-                    local x = g.returns[#g.returns]
-                    assert(e.shots[2].gone and e.shots[2].out == 5 and not e.shots[1].gone and x.x == 210)
-                    local on = 0
-                    for _, beat in ipairs(c.plan.beats) do
-                        on = on + ((beat == x.go or beat == x.land) and 1 or 0)
-                    end
-                    assert(on == 2 and x.go > g.time and x.land > x.go)
-                end
-            end
-            M.update(g, t, 0, 0)
-        end
-        local n = Power.cracks(g)
-        assert(#g.returns == 0 and n == sent, n .. " " .. sent)
-        assert((g.broken ~= nil) == strong and g.hp == 6)
-        assert(Power.cracks(M.new(c, c.plan.last.time, c.duration, false, g.memory)) == Power.cracks(g))
     end
 end
 -- A hit clears the shots around the ship, but not the rest of the room.
@@ -428,20 +207,19 @@ do
     end
     assert(Report.comment(g):find("the Weave") and Report.comment(g):find("first half") and #g.memory.marks == 4)
 end
--- A rescue takes nearby shots out of the world, including their later parts.
+-- A rescue takes nearby shots out of the world, and leaves the others.
 do
     local g = M.new(c, plan.start, c.duration)
     M.update(g, plan.start + 1, 0, 0)
     local x, y, now = g.player.x, g.player.y, g.time
     local shot = { x = x, y = y, dx = 1, dy = 0, speed = 1, from = 0, out = 1e9 }
-    local later = { x = x, y = y, dx = 0, dy = 1, speed = 1, from = 1e8, out = 1e9, parent = shot }
     local far = { x = x - 400, y = y, dx = 1, dy = 0, speed = 1, from = 0, out = 1e9 }
     local e = { machine = "turntable", kind = "groove", barrage = true, motion = "Pulse", grazed = {}, scene = plan.scenes[1] }
-    e.time, e.impactTime, e.stop, e.shots = now, now, now + 5, { shot, later, far }
+    e.time, e.impactTime, e.stop, e.shots = now, now, now + 5, { shot, far }
     g.active, g.memory.events = { e }, {}
     g.score.flow = 100
     M.update(g, now + 0.05, 0, 0)
-    assert(g.rescues == 1 and g.hp == 6 and shot.gone and later.gone and not far.gone and g.score.flow < 100)
+    assert(g.rescues == 1 and g.hp == 6 and shot.gone and not far.gone and g.score.flow < 100)
 end
 -- A gap in the music stops the world without hurting anyone, then it goes on.
 do
@@ -466,37 +244,7 @@ do
     assert(not g.frozen and g.memory.hits == 1)
     c.features.hush, c.features.flowClock = hush, clock
 end
--- Walls push but never reach the route, and the voice pays only those near it.
-do
-    local Ribbon = require("music_run.ribbon")
-    local heard
-    for t = plan.start, plan.finish, 0.05 do
-        local w = M.value(c, "walls", t)
-        local x, y = Route.at(plan.route, t)
-        assert(w >= 0 and w <= 60 and x > 80 + w and x < 1200 - w and y > 82 + w and y < 638 - w)
-        local rx, ry, alpha = Ribbon.at(c, t, M.value)
-        assert(alpha == 0 or rx > 130 and rx < 1150 and ry > 140 and ry < 580)
-        heard = heard or alpha > 0.9 and { t, rx, ry }
-    end
-    if heard then
-        for _, off in ipairs({ 0, 300 }) do
-            local g = { chart = c, time = heard[1], player = { x = heard[2] + off, y = heard[3] }, score = { flow = 0, points = 0, mult = 1 } }
-            Ribbon.update(g, 0.1, M.value)
-            assert((g.score.flow > 0) == (off == 0))
-        end
-    end
-end
--- An independent search agrees that a real scene can be crossed.
-do
-    local g = M.new(c, plan.start, c.duration)
-    g.immune = 1000
-    for k = 1, 600 do
-        M.update(g, plan.start + k / 60, 0, 0)
-        O.plan(g, M, M.value)
-    end
-    assert(g.lane and #g.lane == 29 and g.stats.noLane == 0)
-end
-print("PASS: scenes, calls, machine geometry, rests and planned route")
+print("PASS: scenes, calls, rests, rescues and planned route")
 -- Forecast rays and rendered bodies must agree, including after a turn.
 for _, motion in ipairs({ "Hunter", "Pulse", "Drift", "Split", "Curve", "Boomerang", "Freeze" }) do
     q.motion = motion

@@ -4,7 +4,6 @@ local Route = require("music_run.route")
 local M = {}
 local sin, cos, pi = math.sin, math.cos, math.pi
 local atan = math.atan2 or math.atan
-local left, right, top, bottom = 64, 1216, 72, 648
 local function clamp(x, l, h)
     return math.max(l, math.min(h, x))
 end
@@ -47,25 +46,8 @@ function M.glow(c, star)
     return M.light[star] * balance.modes[c.mode or "normal"].room
 end
 M.lamps = { 160, 400, 640, 880, 1120 }
--- Sources at a wall open the whole circle as a fan: { first angle, span }.
-M.fans = {
-    equalizer = { 0.05 * math.pi, 0.9 * math.pi },
-    lasers = { 0.05 * math.pi, 0.9 * math.pi },
-    strings = { -0.45 * math.pi, 0.9 * math.pi },
-}
 M.keys = { "bass", "kick", "bass", "snare", "vocals", "other", "snare", "hat" }
 M.drums = { kick = { 640, 150, 58 }, snare = { 390, 122, 38 }, hat = { 890, 122, 40 } }
-
-function M.origin(name)
-    if name == "turntable" then
-        return 640, 360, M.disc
-    elseif name == "drumkit" then
-        return M.drums.kick[1], M.drums.kick[2], M.drums.kick[3]
-    elseif name == "strings" then
-        return 100, 360, 30
-    end
-    return 640, 84, 20
-end
 
 function M.event(q, kind)
     return {
@@ -98,55 +80,9 @@ local function exit(b)
     return math.max(0, s) / b.speed
 end
 
-local fans = { split = { -0.55, 0, 0.55 }, burst = { -0.9, -0.45, 0, 0.45, 0.9 } }
--- A bent path is two straight ones. The second starts on a beat and is stored
--- as a ray from the launch, so drawing, damage and planning need no new math.
-function M.twist(c, e, v, q, spin)
-    local kind = q.twist
-    if kind == "needle" then
-        local kept = {}
-        for i = 1, #e.shots, 2 do
-            local b = e.shots[i]
-            b.kind, b.speed = "needle", math.min(balance.speed, 1.35 * b.speed)
-            kept[#kept + 1] = b
-        end
-        e.shots = kept
-    elseif q.turn and (kind == "split" or kind == "turn") then
-        local origin, at = v(c, "flowClock", q.time), v(c, "flowClock", q.turn)
-        local d, list = at - origin, {}
-        e.turn = q.turn
-        for i, b in ipairs(e.shots) do
-            list[#list + 1] = b
-            local x, y = b.x + b.dx * b.speed * d, b.y + b.dy * b.speed * d
-            local flying = (b.from or 0) < at
-            local fan = flying and kind == "turn" and { spin * 0.85 }
-                or flying and i % 4 == 2 and (q.star == 5 and fans.burst or fans.split)
-            if fan and x > left and x < right and y > top and y < bottom then
-                b.out, b.kind = at, kind == "split" and "big" or "turner"
-                for _, u in ipairs(fan) do
-                    local dx, dy = b.dx * cos(u) - b.dy * sin(u), b.dy * cos(u) + b.dx * sin(u)
-                    list[#list + 1] = {
-                        x = x - dx * b.speed * d,
-                        y = y - dy * b.speed * d,
-                        dx = dx,
-                        dy = dy,
-                        speed = b.speed,
-                        from = at,
-                        px = x,
-                        py = y,
-                        parent = b,
-                    }
-                end
-            end
-        end
-        e.shots = list
-    end
-end
-
 function M.finish(c, e, v)
-    local timer = e.timer or "flowClock"
-    local clock, far = c.features[timer], 0
-    local origin = v(c, timer, e.time)
+    local clock, far = c.features.flowClock, 0
+    local origin = v(c, "flowClock", e.time)
     for _, b in ipairs(e.shots) do
         b.out = b.out or (b.from or origin) + exit(b)
         far = math.max(far, b.out)
@@ -159,31 +95,6 @@ function M.finish(c, e, v)
     e.stop = math.min(i / c.fps, e.voice and e.scene.leave or e.scene.clear)
     e.motion, e.endTime, e.life = "Pulse", e.stop, e.stop - e.time
     return e
-end
-
---- Pick the speed that brings a shot to its target exactly on a step of the
--- song. `far(t)` is the distance it has to cover by then.
-function M.arrive(c, v, from, want, far)
-    local origin, best, speed = v(c, "flowClock", from), math.huge, want
-    for _, t in ipairs(c.plan and c.plan.steps or {}) do
-        if t > from + 4.5 then
-            break
-        elseif t > from + 0.3 then
-            local flown = v(c, "flowClock", t + 0.05) - origin
-            local need = flown > 0 and far(t + 0.05) / flown or 0
-            if need >= 90 and need <= balance.speed and math.abs(need - want) < best then
-                best, speed = math.abs(need - want), need
-            end
-        end
-    end
-    return speed
-end
-
-function M.shoot(p, e, x, y, angle, speed)
-    if (x - p.x) ^ 2 + (y - p.y) ^ 2 > 150 ^ 2 then
-        e.shots[#e.shots + 1] =
-            { x = x, y = y, dx = cos(angle), dy = sin(angle), speed = math.min(speed, balance.speed) }
-    end
 end
 
 function M.shape(e, t, clock)
@@ -224,9 +135,6 @@ function M.shape(e, t, clock)
             wedges[i] = { w[1], M.disc + (w[2] - M.disc) * u }
         end
         return { wedges = wedges }
-    elseif u < 1 and e.band then
-        local b = e.band
-        return { band = { b[1], b[2], b[3], b[3] + (b[4] - b[3]) * u, b[5], b[6] } }
     elseif u < 1 and e.arcs then
         local arcs = {}
         for i, b in ipairs(e.arcs) do
@@ -244,7 +152,7 @@ function M.shape(e, t, clock)
             rects[2 * i - 1] = { r[1], r[2], r[1] + far, r[4] }
             rects[2 * i] = { r[3] - far, r[2], r[3], r[4] }
         end
-        for i, r in ipairs(e.close and {} or e.rects) do
+        for i, r in ipairs(e.rects) do
             local far = (r[4] - r[2]) * math.max(0, t - e.time) / e.rise
             rects[i] = e.hang and { r[1], r[2], r[3], r[2] + far } or { r[1], r[4] - far, r[3], r[4] }
         end
@@ -256,13 +164,6 @@ end
 function M.danger(h, x, y, pad)
     if h.disc then
         return (x - h.disc[1]) ^ 2 + (y - h.disc[2]) ^ 2 < (h.disc[3] + pad) ^ 2
-    end
-    if h.band then
-        local b = h.band
-        local dx, dy = x - b[1], y - b[2]
-        local r = math.sqrt(dx * dx + dy * dy)
-        local off = math.abs((atan(dy, dx) - b[5] + pi) % (2 * pi) - pi)
-        return r > b[3] - pad and r < b[4] + pad and off > b[6] - pad / math.max(1, r)
     end
     if h.arcs then
         for _, b in ipairs(h.arcs) do
@@ -337,5 +238,4 @@ function M.danger(h, x, y, pad)
     end
     return false
 end
-M.exit = exit
 return M

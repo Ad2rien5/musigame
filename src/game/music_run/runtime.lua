@@ -4,7 +4,6 @@ local M = {}
 local Level = require("music_run.level")
 local Impact = require("music_run.impact")
 local Machines = require("music_run.machines")
-local Minions = require("music_run.minions")
 local Attacks = require("music_run.attacks")
 local Power = require("music_run.power")
 local Steps = require("music_run.steps")
@@ -15,14 +14,7 @@ function M.compile(c, boss, path)
     Level.install(c, M.value, boss)
     return c
 end
---- Rebuild the level of a compiled chart from a design.
-function M.redesign(c, design)
-    c.plan.events = require("music_run.orchestra").compose(c, c.plan, M.value, design)
-    c.plan.design = design
-    return c
-end
 local B = require("music_run.barrage")
-local Ribbon = require("music_run.ribbon")
 local Risk = require("music_run.risk")
 local Hunters = require("music_run.hunters")
 local Director = require("music_run.director")
@@ -147,9 +139,6 @@ end
 
 -- One geometry definition for previews, the route filter and contact tests.
 function M.shape(c, e, t, forecast)
-    if e.swarm then
-        return Minions.shape(e, t)
-    end
     if e.machine and not e.shots then
         return Machines.shape(e, t, e.gate and M.value(c, "flowClock", t))
     end
@@ -195,7 +184,7 @@ local function danger(kind, h, x, y, pad)
     if h.waiting then
         return false
     end
-    if h.disc or h.band or h.rects or h.wedges or h.lines or h.beams or h.spot or h.blocks or h.arcs then
+    if h.disc or h.rects or h.wedges or h.lines or h.beams or h.spot or h.blocks or h.arcs then
         return Machines.danger(h, x, y, pad)
     end
     if h.shots then
@@ -363,7 +352,6 @@ local function accept(a, item, e)
                 orbit = "bass",
                 intercept = "snare",
                 echo = "vocals",
-                swarm = "hat",
                 sentinel = "accent",
                 fan = "snare",
                 pulse = "kick",
@@ -409,27 +397,12 @@ local function schedule(a, item)
     end
     local level = Director.level(a.memory, t)
     if item.machine then
-        if a.broken and item.step and item.step % 2 == 0 and not item.support and item.scene.index <= a.chart.plan.last.index + 1 then
+        if a.broken and item.step and item.step % 2 == 0 and item.scene.index <= a.chart.plan.last.index + 1 then
             -- The song breathes out for one scene after the machine fell apart.
             return
         end
         if item.show and t < (a.mercy or 0) + (a.chart.mode == "easy" and 1 or 0) then
             return
-        end
-        if item.support then
-            a.active[#a.active + 1] = Minions.fire(a, item, M.value)
-            return
-        end
-        -- Whoever stops reading the music gets a personal visit.
-        local d = a.director
-        local still = a.chart.classic and (d.style == "camping" or d.style == "edge" or d.anchor and t - d.anchor.time > 5)
-        if still and not item.scene.special and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
-            a.lastAim = t
-            a.active[#a.active + 1] = Minions.fire(a, setmetatable({ visitor = true }, { __index = item }), M.value)
-            a.notice = {
-                time = a.time,
-                text = (d.style == "edge" and "YOU HUG THE EDGE" or "YOU STAND STILL") .. "   >   TWEETER",
-            }
         end
         for _, e in ipairs(Attacks.make(a, item, M.value)) do
             a.active[#a.active + 1] = e
@@ -602,9 +575,8 @@ function M.update(a, at, dx, dy)
         a.time = a.time + dt
         local t, p = a.time, a.player
         local step = 430 * dt / math.max(1, math.sqrt(dx * dx + dy * dy))
-        local inset = c.features.walls and M.value(c, "walls", t) or 0
-        p.x = limit(p.x + dx * step, 72 + inset, 1208 - inset)
-        p.y = limit(p.y + dy * step, 80 + inset, 640 - inset)
+        p.x = limit(p.x + dx * step, 72, 1208)
+        p.y = limit(p.y + dy * step, 80, 640)
         if dx ~= 0 or dy ~= 0 then
             local k = math.max(1e-6, math.sqrt(dx * dx + dy * dy))
             p.fx, p.fy = dx / k, dy / k
@@ -629,12 +601,6 @@ function M.update(a, at, dx, dy)
         -- In a scene a gap in the music freezes everything instead of ending it.
         a.frozen = c.plan and c.plan.scenes and (a.silent or M.value(c, "hush", t) > 0.5)
         Director.observe(a)
-        if c.plan and c.plan.events then
-            if c.classic then
-                Ribbon.update(a, dt, M.value)
-            end
-            Minions.update(a, M.value, M.shape)
-        end
         local item = a.memory.events[a.index]
         if not c.barrage then
             Hunters.track(a, item, dt, M.value)
@@ -670,16 +636,16 @@ function M.update(a, at, dx, dy)
                 table.remove(a.active, i)
             elseif not a.frozen and t >= e.time and t >= a.immune then
                 local h = M.shape(c, e, t, e.machine ~= nil)
-                local quick = e.machine and e.shots and not e.swarm and not h.waiting
+                local quick = e.machine and e.shots and not h.waiting
                 local touched
                 if quick then
                     touched = Shots.graze(a, e, h)
                 else
-                    touched = danger(e.kind, h, p.x, p.y, c.plan and c.plan.scenes and not c.classic and Steps.pad or c.barrage and 4 or 7)
+                    touched = danger(e.kind, h, p.x, p.y, c.plan and c.plan.scenes and Steps.pad or c.barrage and 4 or 7)
                 end
                 if touched then
                     a.damage = a.damage or {}
-                    local source = e.aim and "aimed shots" or e.support and (e.swarm and "swarm" or e.homing and "hunters" or "aimed shots") or e.machine or e.kind
+                    local source = e.aim and "aimed shots" or e.machine or e.kind
                     a.damage[source] = (a.damage[source] or 0) + 1
                     if a.damage[source] > (a.damage[a.worst] or 0) then
                         a.worst = source
@@ -697,14 +663,7 @@ function M.update(a, at, dx, dy)
                         a.mercy = t + 1.2
                     end
                 end
-                if e.item and e.item.accent and e.rise and not e.close and not e.damaged and t >= e.time + e.rise then
-                    -- Standing right beside a strike is a choice, and it pays.
-                    e.close = true
-                    if danger(e.kind, h, p.x, p.y, 40) then
-                        Score.close(a)
-                    end
-                end
-                if not quick and (e.shots or e.swarm) and not h.waiting then
+                if not quick and e.shots and not h.waiting then
                     Shots.graze(a, e, h)
                 end
             end
@@ -717,11 +676,8 @@ function M.update(a, at, dx, dy)
         Memory.advance(a.memory, t, a.hp < hp)
         if c.plan and c.plan.scenes then
             Power.note(a, a.hp < hp)
-            Power.land(a)
-            if not c.classic then
-                Power.bar(a, a.hp < hp)
-                Power.blast(a, M.shape)
-            end
+            Power.bar(a, a.hp < hp)
+            Power.blast(a, M.shape)
             Power.finale(a, M.shape)
         end
         if c.plan and m.clean > clean then

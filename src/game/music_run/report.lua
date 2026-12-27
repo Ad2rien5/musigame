@@ -9,8 +9,6 @@ local names = {
     cover = "the Speaker Wall",
     spot = "the Spotlight",
     rush = "the Drop gates",
-    swarm = "the swarm",
-    hunters = "hunters",
     ["aimed shots"] = "aimed shots",
 }
 R.names = names
@@ -24,7 +22,7 @@ end
 
 function R.comment(a)
     local m = a.memory
-    local count, worst, late, hits, traps = {}, nil, 0, 0, 0
+    local count, worst, late, hits = {}, nil, 0, 0
     local middle = (a.chart.plan.start + a.finish) / 2
     for _, x in ipairs(m.marks or {}) do
         if x.kind == "hit" then
@@ -34,13 +32,10 @@ function R.comment(a)
             if not worst or count[x.source] > count[worst] then
                 worst = x.source
             end
-        elseif x.kind == "trap" then
-            traps = traps + 1
         end
     end
     if hits == 0 then
-        return traps > 0 and "Nothing touched you, and you turned the enemies against each other."
-            or a.broken and "Nothing touched you, and the machine is scrap."
+        return a.broken and "Nothing touched you, and the machine is scrap."
             or "Nothing touched you. Fly closer to the shots and the machine will break too."
     end
     local name = names[worst] or worst

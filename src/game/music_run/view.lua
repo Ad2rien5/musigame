@@ -46,41 +46,10 @@ local function card(x, y, w, h)
     g.setColor(0.075, 0.085, 0.16)
     g.rectangle("fill", x, y, w, h, 10)
 end
---- Every bar is a draft that simulated players finished. The best one glows.
-local function drafting(s, r)
-    local b = r.board
-    label(36, "AI is designing your level", 0, 190, mint, 1280)
-    label(19, s.track.name or "", 0, 240, dim, 1280)
-    if r.reason then
-        label(16, r.reason, 0, 268, gold, 1280)
-    end
-    local n = 15
-    for i = 1, n do
-        local v, x = b.played[i], 640 + (i - 0.5 - n / 2) * 44
-        g.setColor(0.075, 0.085, 0.16)
-        g.rectangle("fill", x - 15, 300, 30, 160, 5)
-        if v then
-            local best = v >= math.max(unpack(b.played))
-            g.setColor(best and mint or { 0.62, 0.5, 1, 0.75 })
-            g.rectangle("fill", x - 15, 460 - 160 * v, 30, 160 * v, 5)
-        elseif i == #b.played + 1 then
-            g.setColor(0.62, 0.5, 1, 0.25 + 0.2 * math.sin(6 * b.wait))
-            g.rectangle("fill", x - 15, 300, 30, 160, 5)
-        end
-    end
-    local stage = b.finals and "   /   finalist " .. b.finals .. " of 3 confirmed" or ""
-    local text = b.drafts > 0 and b.drafts .. " drafts written   /   " .. #b.played .. " tested   /   " or ""
-    label(19, text .. (b.plays or 0) .. " runs by simulated players" .. stage, 0, 482, dim, 1280)
-    label(16, "Judged on music fit, difficulty, build-up, variety and returning phrases", 0, 516, dim, 1280)
-    label(16, "Enter   Play the default level now        Esc   Menu", 0, 566, dim, 1280)
-end
 local function selection(s, r)
     -- Prepare every picture now, so the first bar never stutters.
     MachineView.warm()
     Glow.warm()
-    if r.mode == "designing" then
-        return drafting(s, r)
-    end
     label(36, "Preparing your run", 0, 257, mint, 1280)
     label(
         19,
@@ -244,7 +213,6 @@ local function jolt(s, a)
         end
     end
     kick(s.run.hit, 0.35, 13, 0.012)
-    kick(a.trapped and a.trapped.time, 0.3, 8, 0.012)
     kick(a.rescued and a.rescued.time, 0.3, 6, 0.02)
     kick(a.broken, 0.8, 18, 0.05)
     local scene = require("music_run.orchestra").scene(a.chart.plan, t)
@@ -291,7 +259,7 @@ local function field(s, a)
     end
     if r.hit and t - r.hit < 0.38 then
         local u = (t - r.hit) / 0.38
-        if scenes and not a.chart.classic then
+        if scenes then
             g.setColor(1, 0.1, 0.25, 0.3 * (1 - u))
             g.rectangle("fill", 64, 72, 1152, 576)
         end
@@ -323,7 +291,7 @@ local function field(s, a)
                 )
             end
         end
-        if not scenes or a.chart.classic then
+        if not scenes then
             label(14, a.perfect == a.spark and "ON BEAT" or "GRAZE", p.x - 45, p.y - 38, mint, 90)
         end
     end
@@ -379,7 +347,7 @@ local function result(s, r, a)
         g.setColor(tone[1], tone[2], tone[3], seen and 0.35 + 0.5 * h / high or 0.13)
         g.rectangle("fill", at(t), floor - h, wide / 142 - 1.5, h)
     end
-    local colors = { hit = pink, trap = mint, rescue = mint, ["break"] = { 1, 1, 1 }, blast = gold }
+    local colors = { hit = pink, rescue = mint, ["break"] = { 1, 1, 1 }, blast = gold }
     for _, x in ipairs(m.marks or {}) do
         local y = floor - high - 12
         g.setColor(colors[x.kind])
@@ -438,8 +406,7 @@ return function(s)
     local part = m.parts[m.index]
     -- Lives. A lost one flashes, and the last one beats with the song.
     local pulse = sim.value(a.chart, "pulse", t)
-    local steps = scenes and not a.chart.classic
-    if steps then
+    if scenes then
         -- Close shots and clean bars charge the power. Full power also takes one hit.
         local full = score.flow >= 100
         g.setColor(0.3, 0.34, 0.5, 0.5)
@@ -450,7 +417,7 @@ return function(s)
             label(14, "FULL POWER", 230, 34, mint)
         end
     end
-    for i = 1, scenes and not steps and 0 or a.chart.plan and balance.lives or 5 do
+    for i = 1, a.chart.plan and balance.lives or 5 do
         local x, full = 34 + (i - 1) * 32, i <= a.hp
         local shape = { x + 8, 18, x + 28, 18, x + 20, 38, x, 38 }
         local lost = i == a.hp + 1 and r.hit and math.max(0, 1 - (t - r.hit) / 0.6) or 0
@@ -532,11 +499,8 @@ return function(s)
         label(
             14,
             a.decision
-                .. (r.design and string.format("   ·   Level %.2f, default %.2f", r.design.value, r.design.first) or "")
                 .. "   ·   "
                 .. a.director.style
-                .. "   ·   "
-                .. require("music_run.minions").moods(a)
                 .. (a.risk and string.format("   Risk %.0f%%", 100 * a.risk) or ""),
             70,
             5,
@@ -664,11 +628,6 @@ return function(s)
         g.circle("line", 640, 360, 77 + 9 * k)
         label(74, tostring(math.ceil(r.count)), 520, 312, mint, 240)
         label(16, "WASD    /    MOVE", 440, 466, mint, 400)
-        local d = r.design
-        if d then
-            local text = "AI level   /   best of " .. d.drafts .. " drafts, " .. d.played .. " played   /   " .. d.why
-            label(16, text, 0, 520, { 0.72, 0.62, 1 }, 1280)
-        end
     elseif scenes and (r.mode == "won" or r.mode == "lost") then
         result(s, r, a)
     elseif r.mode ~= "play" then

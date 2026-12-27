@@ -79,7 +79,6 @@ function S.cast(c, plan, v)
         end
         scene.machine, scene.visit = best, used[best]
         scene.special = special[best] and best or nil
-        scene.slot.machine, scene.slot.special = best, scene.special
     end
 end
 
@@ -397,7 +396,6 @@ end
 -- It reaches that place exactly on a beat. One step to the side is enough.
 local function aim(a, e, q, mode)
     local p, unit = a.player, a.chart.plan.unit
-    q.voice, q.nth, q.bar = "fan", q.step, q.step
     local x, y = Voices.muzzle(q, p)
     local far = max(120, math.sqrt((p.x - x) ^ 2 + (p.y - y) ^ 2))
     local beats = max(2, floor(far / (1.35 * q.speed * unit) + 0.5))

@@ -34,7 +34,7 @@ function S.graze(a)
         s.rhythm = s.rhythm + 1
         a.perfect = a.time
     end
-    if a.chart.plan and a.chart.plan.scenes and not a.chart.classic then
+    if a.chart.plan and a.chart.plan.scenes then
         local duel = balance.duel
         if s.grazes == 1 and not a.notice then
             a.notice = { time = a.time, text = "CLOSE SHOTS GIVE POWER. IT FIRES AT THE DROP" }
@@ -45,14 +45,6 @@ function S.graze(a)
     end
     s.flow = math.min(100, s.flow + (perfect and 18 or 8) * worth(a.chart.plan and a.chart.plan.profile.difficulty))
     s.points = s.points + (perfect and 60 or 25) * s.mult * (s.bonus > a.time and 2 or 1)
-end
---- A strike missed the player by a hair. Riskier ways score faster.
-function S.close(a)
-    local s = a.score
-    a.close = { time = a.time, x = a.player.x, y = a.player.y }
-    a.narrow = (a.narrow or 0) + 1
-    s.points = s.points + 40 * s.mult
-    s.flow = math.min(100, s.flow + 3 * worth(a.chart.plan and a.chart.plan.profile.difficulty))
 end
 function S.rank(a)
     local m = a.memory
@@ -90,7 +82,6 @@ function S.key(track, r)
         r.chart.version or (r.chart.basic and "basic" or "stems"),
         r.full and "full" or r.chart.plan and r.chart.plan.bossStage and "boss" or "level",
         math.floor(r.start * 1000 + 0.5),
-        r.design and r.design.mark,
     }, "|")
 end
 return S

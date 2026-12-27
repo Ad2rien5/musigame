@@ -20,7 +20,7 @@ local star = { 0.3, 0.65, 1, 1.1, 2.2 }
 -- The prior weighs as much as this many expected hits.
 local prior, memory = 2.5, 0.93
 local log, abs = math.log, math.abs
-local living = { ["aimed shots"] = true, hunters = true, swarm = true }
+local living = { ["aimed shots"] = true }
 
 function H.source(name)
     return living[name] and "enemies" or name
@@ -73,9 +73,6 @@ function H.observe(p, a)
         local name = s.special or s.machine
         if long > 0 and usual[name] then
             add(name, 0, long * scale * usual[name])
-            if s.guest then
-                add("enemies", 0, long * scale * usual.enemies)
-            end
         end
     end
     for _, x in ipairs(a.memory.marks or {}) do

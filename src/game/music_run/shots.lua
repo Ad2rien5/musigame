@@ -149,9 +149,6 @@ function S.graze(a, e, h)
                     s.grazes = s.grazes + 1
                     if a.chart and a.chart.plan then
                         require("music_run.score").graze(a)
-                        if own and a.chart.plan.scenes and a.chart.classic then
-                            require("music_run.power").answer(a, e, own[i], h)
-                        end
                     else
                         s.points = s.points + 25 * s.mult
                     end

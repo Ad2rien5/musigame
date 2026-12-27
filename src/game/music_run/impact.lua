@@ -74,17 +74,16 @@ function I.shape(c, e, t, v, forecast)
     local mode = e.motion
     local clock = age
     -- Jumping shots follow the clock of their own instrument.
-    local timer = e.timer or "flowClock"
-    h.clock = v(c, timer, t)
+    h.clock = v(c, "flowClock", t)
     if mode == "Freeze" then
         h.waiting = t < e.impactTime
         clock = after
     elseif mode == "Boomerang" then
         clock = math.min(age, flight) - after
     elseif mode == "Pulse" or mode == "Drift" then
-        local last = (#c.features[timer] - 1) / c.fps
+        local last = (#c.features.flowClock - 1) / c.fps
         local function at(u)
-            return v(c, timer, math.min(u, last)) + math.max(0, u - last)
+            return v(c, "flowClock", math.min(u, last)) + math.max(0, u - last)
         end
         clock = at(t) - at(e.time)
         if mode == "Drift" then

@@ -79,10 +79,7 @@ function D.observe(a)
     if h[1] and t < h[#h].time + 0.09999 then
         return
     end
-    -- Moving walls shift the edge, so remember how close the player hugs them.
-    local walls = a.chart and a.chart.features and a.chart.features.walls
-    local inset = walls and walls[1 + math.floor(t * a.chart.fps)] or 0
-    h[#h + 1] = { time = t, x = p.x, y = p.y, hits = a.memory.hits, edge = 90 + inset }
+    h[#h + 1] = { time = t, x = p.x, y = p.y, hits = a.memory.hits, edge = 90 }
     while t - h[1].time > 15 do
         table.remove(h, 1)
     end

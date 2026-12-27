@@ -1,7 +1,7 @@
 local g = love.graphics
 -- One shared particle system. It only watches the arena and never changes it.
 local S = {}
-local dust, last, arena, rescues, hit, traps, broken
+local dust, last, arena, rescues, hit, broken
 
 local function load()
     local image = g.newCanvas(16, 16)
@@ -30,7 +30,7 @@ function S.draw(a, hitAt)
     end
     local now, p = love.timer.getTime(), a.player
     if arena ~= a then
-        arena, rescues, hit, traps, broken = a, a.rescues or 0, hitAt, a.traps or 0, a.broken
+        arena, rescues, hit, broken = a, a.rescues or 0, hitAt, a.broken
         dust:reset()
     end
     dust:update(math.min(0.05, now - (last or now)))
@@ -41,13 +41,10 @@ function S.draw(a, hitAt)
     if hitAt and hitAt ~= hit then
         burst(p.x, p.y, 45, 420, 1, 0.3, 0.45)
     end
-    if (a.traps or 0) > traps then
-        burst(a.trapped.x, a.trapped.y, 80, 620, 0.35, 1, 0.85)
-    end
     if a.broken and not broken then
         burst(640, 360, 220, 1100, 0.8, 0.7, 1)
     end
-    rescues, hit, traps, broken = a.rescues or 0, hitAt, a.traps or 0, a.broken
+    rescues, hit, broken = a.rescues or 0, hitAt, a.broken
     g.push("all")
     g.setBlendMode("add")
     g.setColor(1, 1, 1)

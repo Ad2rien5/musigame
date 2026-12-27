@@ -31,58 +31,17 @@ local function respond(s, r, a)
         FX.play(s, "boost")
     end
     r.blasts = a.blasts or 0
-    if (a.traps or 0) > (r.traps or 0) or a.broken and not r.broken then
+    if a.broken and not r.broken then
         FX.play(s, "boost")
     end
-    r.rescues, r.traps, r.broken = a.rescues or 0, a.traps or 0, a.broken
+    r.rescues, r.broken = a.rescues or 0, a.broken
 end
 
 local function stop(s)
     muffle(s.track.source, 0)
     s.track.source:stop()
 end
-local designer
---- The designer works on its own copy. The running chart changes only here,
--- before the count, and never during play.
-local function adopt(s, any)
-    local r = s.run
-    local Habits = require("music_run.habits")
-    local Designer = require("music_run.designer")
-    local ok, saved = pcall(json.decode, love.filesystem.read(Designer.file(r.chart)) or "")
-    if ok and Designer.valid(r.chart, saved) then
-        -- A personal level is only replaced when the player clearly changed.
-        local old, new = type(saved.person) == "table" and saved.person or {}, r.person or {}
-        if not any and Habits.drift(old, new) > 0.4 then
-            return false
-        end
-        r.chart = Runtime.redesign(r.chart, saved.design)
-        r.design = saved
-        return true
-    end
-end
-local function design(s, c, bytes)
-    if require("music_run.designer").paused or not bytes or s.director == false or not c.plan.slots or #c.plan.slots < 3 then
-        return false
-    end
-    local Habits = require("music_run.habits")
-    local known = s.habits and Habits.load()
-    s.run.person = known and known.runs >= 3 and Habits.ratios(known) or nil
-    s.run.reason = s.run.person and Habits.reason(known, c.plan.cast)
-    if adopt(s) then
-        return false
-    end
-    if designer and designer.thread:isRunning() then
-        -- Leave a search for another song. It can start again next time.
-        designer.stop:push(true)
-        return false
-    end
-    designer = { channel = love.thread.newChannel(), stop = love.thread.newChannel() }
-    designer.thread = love.thread.newThread("music_run/design_worker.lua")
-    designer.thread:start("lead", bytes, s.track.duration, s.track.bossStage, designer.channel, designer.stop, nil, s.run.person and json.encode(s.run.person))
-    s.run.mode, s.run.board = "designing", { drafts = 0, played = {}, wait = 0 }
-    return true
-end
-local function ready(s, c, bytes)
+local function ready(s, c)
     local r = s.run
     c.duration = math.min(s.track.duration, c.duration)
     c.audioId = s.track.audioId or c.audioId
@@ -100,9 +59,7 @@ local function ready(s, c, bytes)
         end
         require("profile").save(s)
     end
-    if not design(s, c, bytes) then
-        begin(s)
-    end
+    begin(s)
 end
 
 local function valid(c)
@@ -184,8 +141,7 @@ local function accept(s, bytes, spectral)
         s.run.mode = "error"
         return
     end
-    -- A quick estimate is replaced by the full analysis soon. Design only that.
-    ready(s, c, not spectral and bytes or nil)
+    ready(s, c)
 end
 
 function Run.open(s)
@@ -299,18 +255,6 @@ function Run.key(s, key)
     local r = s.run
     local source = s.track.source
     key = ({ ["1"] = "f1", ["2"] = "f2", ["3"] = "f3", ["4"] = "f4", ["0"] = "home" })[key] or key
-    if r.mode == "designing" then
-        if key == "escape" then
-            designer.stop:push(true)
-            s.run, s.state = nil, "menu"
-        elseif key == "return" then
-            -- Play the last level of this song now, or its default one.
-            designer.stop:push(true)
-            adopt(s, true)
-            begin(s)
-        end
-        return
-    end
     if key == "escape" then
         if r.mode == "play" or r.mode == "count" then
             Run.pause(s)
@@ -343,32 +287,6 @@ function Run.update(s, dt)
             ready(s, Runtime.basic(s.track))
             return
         end
-    end
-    if r.mode == "designing" then
-        local board = r.board
-        board.wait = board.wait + dt
-        local v = designer.channel:pop()
-        while v do
-            if v.done then
-                adopt(s)
-                begin(s)
-                return
-            end
-            board.drafts = v.drafts or board.drafts
-            if v.plays then
-                board.plays = v.plays
-            elseif v.final then
-                board.finals = (board.finals or 0) + 1
-            else
-                board.played[#board.played + 1] = v.value
-            end
-            v = designer.channel:pop()
-        end
-        if designer.thread:getError() or board.wait > 30 then
-            designer.stop:push(true)
-            begin(s)
-        end
-        return
     end
     if r.mode == "loading" then
         local v = job.channel:pop()

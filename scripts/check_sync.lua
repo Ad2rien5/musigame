@@ -10,9 +10,8 @@ local function bytes(path)
 end
 local model = assert(require("music_run.risk").decode(bytes(arg[1])))
 local births, onBeat, called = 0, 0, 0
-local turns, turnsOnBeat, minions, minionsOnBeat = 0, 0, 0, 0
 local frames, quiet, peak, external = 0, 0, 0, 0
-local Orchestra = require("music_run.orchestra")
+local Shots = require("music_run.shots")
 local Steps = require("music_run.steps")
 for index = 2, #arg do
     local c = M.compile(J.decode(bytes(arg[index])), nil, arg[index])
@@ -21,7 +20,7 @@ for index = 2, #arg do
     if c.beatModel then
         external = external + 1
     end
-    local seen, extra = {}, {}
+    local seen = {}
     local function onGrid(t, fine)
         local beats = c.plan.beats
         for i, x in ipairs(beats) do
@@ -44,19 +43,9 @@ for index = 2, #arg do
             if a.time >= e.time and not e.held then
                 active = active + 1
                 -- Shots of the last scene may still fly, but blocks never overlap.
-                if not e.shots and not e.swarm then
+                if not e.shots then
                     assert(not owner or owner == e.machine, "two machines share the stage")
                     owner = e.machine
-                end
-                if not extra[e] then
-                    extra[e] = true
-                    if e.support then
-                        minions, minionsOnBeat = minions + 1, minionsOnBeat + (onGrid(e.time) and 1 or 0)
-                    end
-                end
-                if e.turn and extra[e] ~= e.turn then
-                    extra[e] = e.turn
-                    turns, turnsOnBeat = turns + 1, turnsOnBeat + (onGrid(e.turn) and 1 or 0)
                 end
                 if e.scored and not seen[e] then
                     seen[e] = true
@@ -66,7 +55,13 @@ for index = 2, #arg do
                 end
             end
         end
-        local live = Orchestra.live(a, a.time, M.value)
+        local live = 0
+        for _, e in ipairs(a.active) do
+            local clock = { clock = M.value(c, "flowClock", a.time) }
+            for _, b in ipairs(e.time <= a.time and e.shots or {}) do
+                live = live + (Shots.live(clock, b) and 1 or 0)
+            end
+        end
         assert(live <= 480, live)
         peak = math.max(live, peak)
         frames = frames + 1
@@ -76,6 +71,4 @@ for index = 2, #arg do
 end
 print("Songs, external grids, idle frame share, peak live shots", #arg - 1, external, quiet / math.max(frames, 1), peak)
 print("Strikes, on the beat or half beat, announced", births, onBeat, called)
-print("Bends or splits, on beat, small enemy strikes, on beat", turns, turnsOnBeat, minions, minionsOnBeat)
-assert(turns == turnsOnBeat and minions == minionsOnBeat)
 assert(births > 0 and onBeat / births >= 0.95 and called == births)

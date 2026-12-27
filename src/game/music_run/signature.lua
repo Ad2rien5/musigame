@@ -17,7 +17,6 @@ local usual = {
     { "weave", "hat", 0.043, 0.015 },
 }
 local words = { "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN" }
-S.sprite = { flower = "petal", spiral = "drop", wheel = "bead", wave = "scale", weave = "shard" }
 
 function S.families(z)
     local sum, list = 1e-6, {}
@@ -197,15 +196,4 @@ function S.layer(s, family, star, number)
     return list
 end
 
---- The wave as a curtain: { x, delay }. Its lower edge is the melody.
-function S.curtain(s, space, number)
-    local list, n = {}, math.floor(1152 / space)
-    for i = 0, n do
-        local u = i / n
-        local low = 110 * (1 - S.outline(s, u * (s.arms - 1) + 0.5 * (number % 2)))
-        list[#list + 1] = { 64 + 1152 * u, low }
-        list[#list + 1] = { 64 + 1152 * u, low + 27 }
-    end
-    return list
-end
 return S

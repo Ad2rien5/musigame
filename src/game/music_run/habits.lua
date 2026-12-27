@@ -16,6 +16,8 @@ local usual = {
     rush = 1.2,
     enemies = 0.15,
 }
+-- Hits of the same players on the other modes, compared with Normal.
+local strain = { easy = 0.7, normal = 1, hell = 1.5 }
 local star = { 0.3, 0.65, 1, 1.1, 2.2 }
 -- The prior weighs as much as this many expected hits.
 local prior, memory = 2.5, 0.93
@@ -72,7 +74,7 @@ function H.observe(p, a)
     if not plan or not plan.scenes or a.time - a.from < 8 then
         return p
     end
-    local scale = star[plan.profile.difficulty]
+    local scale = star[plan.profile.difficulty] * strain[a.chart.mode or "normal"]
     p.runs = p.runs + 1
     for _, m in pairs(p.machines) do
         m.hits, m.expected = memory * m.hits, memory * m.expected

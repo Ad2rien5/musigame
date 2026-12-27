@@ -14,7 +14,7 @@ return function(chart, bot, options)
     -- Living enemies change their mind, so they are never remembered.
     local known, rescues = setmetatable({}, { __mode = "k" }), 0
     local function forecast(e, t)
-        if e.swarm or e.homing or e.muzzle or not e.machine then
+        if e.swarm or e.homing or e.hunter or e.muzzle or not e.machine then
             return M.shape(chart, e, t, true)
         end
         local list, k = known[e], math.floor((t - chart.selectedStart) * 1000 + 0.5)
@@ -107,7 +107,7 @@ return function(chart, bot, options)
                                 >= (e.warningTime or e.time - 0.95) + delay + (bot == "human" and 0.18 or 0)
                         )
                     then
-                        if bot == "human" and e.machine and e.shots and not e.homing and not e.swarm and not e.muzzle then
+                        if bot == "human" and e.machine and e.shots and not e.homing and not e.hunter and not e.swarm and not e.muzzle then
                             frame.cells = map(e, t)
                         else
                             frame[#frame + 1] = { kind = e.kind, h = forecast(e, t) }

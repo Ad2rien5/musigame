@@ -135,6 +135,8 @@ function P.bar(a, hit)
         if b > (mine.bars or 0) and a.time >= bar.stop - 0.02 then
             mine.bars = b
             if a.from <= bar.time + 0.1 and (mine.spoiled or -9) < bar.time then
+                -- Clean time fills the shield.
+                a.score.flow = math.min(100, a.score.flow + 2 * (bar.stop - bar.time))
                 a.landed = { time = a.time }
                 P.deal(a, 1)
             end

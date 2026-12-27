@@ -23,7 +23,7 @@ function F.measure(a, sim, make)
     while t < plan.finish do
         while events[index] and events[index].warningTime <= t do
             local q = events[index]
-            if q.scene.style and not q.support and q.voice ~= "stream" and q.time > plan.start then
+            if q.scene.style and not q.support and q.jump ~= "hunter" and q.voice ~= "stream" and q.time > plan.start then
                 for _, e in ipairs(make(a, q, sim.value)) do
                     if e.kind ~= "disc" then
                         live[#live + 1] = e
@@ -41,7 +41,7 @@ function F.measure(a, sim, make)
             elseif t >= e.time and not calm then
                 local h = sim.shape(c, e, t, true)
                 if e.shots then
-                    local r = (h.core or 7) + 6
+                    local r = (h.core or 7) + (e.jump and 11 or 6)
                     for _, b in ipairs(h.shots) do
                         if Shots.live(h, b) then
                             local x, y = b.x + b.dx * h.distance - 64, b.y + b.dy * h.distance - 72
@@ -57,7 +57,7 @@ function F.measure(a, sim, make)
                 else
                     for cell = 0, count - 1 do
                         local x, y = 64 + (cell % wide + 0.5) * size, 72 + (floor(cell / wide) + 0.5) * size
-                        if not blocked[cell] and sim.danger(e.kind, h, x, y, 6) then
+                        if not blocked[cell] and sim.danger(e.kind, h, x, y, e.steps and 11 or 6) then
                             blocked[cell] = true
                         end
                     end

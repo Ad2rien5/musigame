@@ -13,8 +13,8 @@ M.info = {
     turntable = { name = "TURNTABLE", hint = "Kicks open rings, snares spin sickles" },
     drumkit = { name = "DRUM KIT", hint = "Every drum fires its own shots" },
     equalizer = { name = "EQUALIZER", hint = "Kicks rise, snares fall" },
-    strings = { name = "STRINGS", hint = "The melody picks the string" },
-    lasers = { name = "LASER SHOW", hint = "Lamps open and swing with the tune" },
+    strings = { name = "STRINGS", hint = "Kicks fly right, snares fly left" },
+    lasers = { name = "LASER SHOW", hint = "Kicks and snares cross each other" },
     cover = { name = "SPEAKER WALL", hint = "Hide in the shadow of a block" },
     spot = { name = "SPOTLIGHT", hint = "Stay in the light" },
     rush = { name = "THE DROP", hint = "Fly through the gates" },
@@ -140,8 +140,9 @@ function M.twist(c, e, v, q, spin)
 end
 
 function M.finish(c, e, v)
-    local clock, far = c.features.flowClock, 0
-    local origin = v(c, "flowClock", e.time)
+    local timer = e.timer or "flowClock"
+    local clock, far = c.features[timer], 0
+    local origin = v(c, timer, e.time)
     for _, b in ipairs(e.shots) do
         b.out = b.out or (b.from or origin) + exit(b)
         far = math.max(far, b.out)
@@ -192,12 +193,6 @@ function M.shape(e, t, clock)
             rects[i] = { x - d.half, y[1], x + d.half, y[2] }
         end
         return { rects = rects, x = x }
-    end
-    if e.sweep then
-        -- One bar with one gap rides a long note from wall to wall.
-        local s = e.sweep
-        local x = s.from + (s.to - s.from) * clamp((t - e.time) / (e.stop - e.time), 0, 1)
-        return { rects = { { x - 17, top, x + 17, s.y - s.half }, { x - 17, s.y + s.half, x + 17, bottom } }, round = true, x = x }
     end
     if e.disc then
         return { disc = e.disc }

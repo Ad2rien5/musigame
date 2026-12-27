@@ -14,7 +14,7 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           version: v2.7.0
-          args: --check src/game/ai/behavior_tracker.lua src/game/ai/path_safety.lua src/game/ai/utility.lua src/game/config src/game/gameplay src/game/audio/spectrum.lua src/game/tutorial.lua tests/bots.lua tests/survival.lua tests/tutorial.lua src/game/music_run tests/music_run.lua tests/adaptive_run.lua scripts/run_bot.lua scripts/report.lua scripts/simulate.lua tests/risk.lua tests/hunters.lua tests/barrage.lua tests/level.lua tests/voices.lua tests/steps.lua tests/timeline.lua scripts/check_sync.lua
+          args: --check src/game/ai/behavior_tracker.lua src/game/ai/path_safety.lua src/game/ai/utility.lua src/game/config src/game/gameplay src/game/audio/spectrum.lua src/game/tutorial.lua tests/bots.lua tests/survival.lua tests/tutorial.lua src/game/music_run tests/music_run.lua tests/adaptive_run.lua scripts/run_bot.lua scripts/report.lua scripts/simulate.lua tests/risk.lua tests/hunters.lua tests/barrage.lua tests/level.lua tests/voices.lua tests/steps.lua tests/jumps.lua tests/timeline.lua scripts/check_sync.lua
       - name: Lua simulation suite
         run: |
           set -e

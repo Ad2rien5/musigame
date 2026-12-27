@@ -13,6 +13,7 @@ local births, onBeat, called = 0, 0, 0
 local turns, turnsOnBeat, minions, minionsOnBeat = 0, 0, 0, 0
 local frames, quiet, peak, external = 0, 0, 0, 0
 local Orchestra = require("music_run.orchestra")
+local Steps = require("music_run.steps")
 for index = 2, #arg do
     local c = M.compile(J.decode(bytes(arg[index])), nil, arg[index])
     local a = M.new(c, c.plan.start, c.duration, false, nil, model)
@@ -61,7 +62,7 @@ for index = 2, #arg do
                     seen[e] = true
                     births = births + 1
                     called = called + (e.impactTime - e.warningTime >= (e.steps and 0.749 or 0.899) and 1 or 0)
-                    onBeat = onBeat + (onGrid(e.impactTime, e.steps or e.item.voice) and 1 or 0)
+                    onBeat = onBeat + ((onGrid(e.impactTime, e.item.voice) or e.item.scene.style and Steps.heard(c, e.impactTime, M.value)) and 1 or 0)
                 end
             end
         end

@@ -5,7 +5,7 @@ local Signature = require("music_run.signature")
 local Groove = require("music_run.groove")
 local balance = require("music_run.balance")
 local Voices = require("music_run.voices")
-local Steps = require("music_run.steps")
+local Jumps = require("music_run.jumps")
 -- Turns a song into scenes. One machine owns the stage at a time. It calls a
 -- rhythm with harmless light, then answers with the same rhythm for real.
 local O = {}
@@ -405,7 +405,7 @@ function O.compose(c, plan, v, design)
     plan.slots = slots
     plan.climax = climax
     plan.signature = Signature.read(c, plan.profile, list, peak, v)
-    -- `classic` levels keep the earlier machines. The game plays steps.
+    -- `classic` levels keep the shots that flow. In the game they jump.
     local classic = c.classic
     if classic and not design then
         specials(plan, scenes, climax)
@@ -444,7 +444,7 @@ function O.compose(c, plan, v, design)
             scene.minions = scene.guest == "tweeter" and star > 3 and 2 or (scene.guest == "tweeter" or scene.guest == "homing") and 1 or 0
         end
         if not classic then
-            scene.machine, scene.guest, scene.minions, scene.special = "equalizer", nil, 0, nil
+            scene.guest, scene.minions, scene.special = nil, 0, nil
         end
         scene.slot.machine, scene.slot.guest, scene.slot.special = scene.machine, scene.guest, scene.special
         if #bends[star] > 0 and scene.machine ~= "equalizer" and not scene.special and (scene == climax or star > 3 and scene.heat > 0.75) then
@@ -466,12 +466,16 @@ function O.compose(c, plan, v, design)
             local clean = not after or after.special
             scene.open = clean and scene.clear - 0.3 or scene.stop - 0.05
             scene.leave = clean and scene.clear or after.stop
+            if not classic then
+                -- Old shots leave before the next pattern has filled the room.
+                scene.leave = math.min(plan.finish, scene.stop + (scene.style.name == "chorus" and 0.7 or 1.5))
+            end
         end
     end
     hang(c, plan, scenes)
     plan.route = Route.compose(c, scenes, star, v)
     if not classic then
-        events = Steps.compose(c, plan, v)
+        events = Jumps.compose(c, plan, v)
     end
     for number, scene in ipairs(classic and scenes or {}) do
         local p = scene.phase
@@ -663,9 +667,10 @@ function O.scene(plan, t)
 end
 
 function O.live(a, t, v)
-    local n, clock = 0, v(a.chart, "flowClock", t)
+    local n = 0
     for _, e in ipairs(a.active) do
         if e.shots and e.time <= t then
+            local clock = v(a.chart, e.timer or "flowClock", t)
             for _, b in ipairs(e.shots) do
                 if not b.out or clock < b.out and clock >= (b.from or 0) then
                     n = n + 1

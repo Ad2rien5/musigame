@@ -7,6 +7,7 @@ local Machines = require("music_run.machines")
 local Minions = require("music_run.minions")
 local Attacks = require("music_run.attacks")
 local Power = require("music_run.power")
+local Jumps = require("music_run.jumps")
 local Steps = require("music_run.steps")
 local Voices = require("music_run.voices")
 function M.compile(c, boss, path)
@@ -419,7 +420,7 @@ local function schedule(a, item)
         end
         -- Whoever stops reading the music gets a personal visit.
         local d = a.director
-        local still = not item.lane and (d.style == "camping" or d.style == "edge" or d.anchor and t - d.anchor.time > 5)
+        local still = a.chart.classic and (d.style == "camping" or d.style == "edge" or d.anchor and t - d.anchor.time > 5)
         if still and not item.scene.special and (not a.lastAim or t - a.lastAim > balance.aimCooldown) then
             a.lastAim = t
             a.active[#a.active + 1] = Minions.fire(a, setmetatable({ visitor = true }, { __index = item }), M.value)
@@ -631,6 +632,9 @@ function M.update(a, at, dx, dy)
                 Ribbon.update(a, dt, M.value)
             end
             Minions.update(a, M.value, M.shape)
+            if not c.classic then
+                Jumps.track(a, M.value)
+            end
         end
         local item = a.memory.events[a.index]
         if not c.barrage then
@@ -643,7 +647,7 @@ function M.update(a, at, dx, dy)
         end
         for i = #a.active, 1, -1 do
             local e = a.active[i]
-            if e.voice and t >= e.time and (not e.born or e.shots[e.born]) then
+            if e.voice and not e.jump and t >= e.time and (not e.born or e.shots[e.born]) then
                 Voices.guard(a, e, M.value(c, "flowClock", t))
             end
             if t > e.stop then
@@ -672,7 +676,7 @@ function M.update(a, at, dx, dy)
                 if quick then
                     touched = Shots.graze(a, e, h)
                 else
-                    touched = danger(e.kind, h, p.x, p.y, e.steps and Steps.pad or c.barrage and 4 or 7)
+                    touched = danger(e.kind, h, p.x, p.y, c.plan and c.plan.jumps and Steps.pad or c.barrage and 4 or 7)
                 end
                 if touched then
                     a.damage = a.damage or {}
@@ -689,7 +693,7 @@ function M.update(a, at, dx, dy)
                         a.struck.x, a.struck.y = touch.x, touch.y
                     end
                     if not Power.absorb(a, M.shape) then
-                        a.hp, a.immune = a.hp - 1, t + (e.steps and Steps.immunity or c.plan and balance.immunity or 1.5)
+                        a.hp, a.immune = a.hp - 1, t + (c.plan and c.plan.jumps and Steps.immunity or c.plan and balance.immunity or 1.5)
                     end
                 end
                 if e.item and e.item.accent and e.rise and not e.close and not e.damaged and t >= e.time + e.rise then

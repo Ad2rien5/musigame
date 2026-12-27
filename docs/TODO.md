@@ -122,11 +122,20 @@ Measured cause: shots were erased around a hidden way, so the player only follow
 - [x] Every strike covers the place where the player stands. Two of the same kind close each other's gaps.
 - [x] What is drawn is what hits. The ship is small, its hull is its hitbox, and it turns to glass while it is safe.
 - [x] The earlier machines, shots and enemies stay in the code (`classic`) and in the tests, but the game does not play them.
-- [ ] Playtest with sound: could you wait for the next strike by ear? Did you know why you were hit? Was any part empty or noisy?
-- [ ] Only if that works: bring back one machine at a time in the same language, then one big moment per song.
+- [x] Playtest: no. The feeling was meant, not the columns. The game has to stay a bullet hell.
+
+## 15. Shots that jump with the music
+
+- [x] Kick, snare and melody each have a clock that moves only when they sound. Their shots jump one step and hang until the next hit. A silent instrument borrows the strongest sound after 1.2 seconds.
+- [x] All five machines are back with their own patterns. A verse is one instrument, a chorus is two at a time.
+- [x] The first row flies through the player, the next one through the gaps it left. A hunter hops after the player in the chorus.
+- [x] Big strikes are accents only. Every machine has its own, on fills, chorus entries and every second or fourth bar.
+- [x] Shots hit exactly as large as they are drawn. Clean bars fill the shield, near misses do nothing.
+- [ ] Playtest with sound: is it a bullet hell? Did you hear the shots jump with the drum? Was any part empty or noisy? Which machine was best and which was worst?
+- [ ] Only if that works: drop gates, cover and spotlight scenes, then one big moment per song.
 - [ ] Remove what is no longer used.
 
-## 15. Release
+## 16. Release
 
 - [ ] Rewrite the tutorial, which still shows old attacks.
 - [ ] Ship designed campaign levels and build the missing stem maps.

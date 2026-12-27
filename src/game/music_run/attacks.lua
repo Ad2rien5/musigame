@@ -1,4 +1,5 @@
 local balance = require("music_run.balance")
+local Jumps = require("music_run.jumps")
 local Steps = require("music_run.steps")
 local Machines = require("music_run.machines")
 local Route = require("music_run.route")
@@ -532,7 +533,9 @@ function A.make(a, q, v)
     if q.lane then
         return { Steps.make(a, q, v) }
     end
-    if q.voice then
+    if q.jump then
+        list = { Jumps.make(a, q, v) }
+    elseif q.voice then
         list = { Voices.make(a, q, v) }
     else
         list = (q.layers and signature or q.accent and accent or build[q.machine])(a.chart, q, v)

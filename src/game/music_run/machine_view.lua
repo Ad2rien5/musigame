@@ -14,6 +14,8 @@ local shades = { big = { 1, 0.2, 0.22 } }
 for _, name in ipairs({ "petal", "drop", "bead", "scale", "shard" }) do
     shades[name] = { 0.9, 0.3, 1 }
 end
+-- Jumping shots: one color and one shape per instrument.
+shades.beat, shades.clap, shades.note = pink, { 1, 0.3, 0.17 }, { 0.82, 0.36, 1 }
 local sprites
 local function tint(c, alpha)
     g.setColor(c[1], c[2], c[3], alpha or 1)
@@ -53,6 +55,16 @@ local outline = {
     end,
     shard = function(grow)
         g.polygon("fill", 13 + 1.5 * grow, 0, 0, -7.6 - grow, -13 - 1.5 * grow, 0, 0, 7.6 + grow)
+    end,
+    beat = function(grow)
+        g.circle("fill", 0, 0, 9.4 + grow)
+    end,
+    clap = function(grow)
+        local r = 10.4 + grow
+        g.polygon("fill", r, 0, r / 2, r * 0.87, -r / 2, r * 0.87, -r, 0, -r / 2, -r * 0.87, r / 2, -r * 0.87)
+    end,
+    note = function(grow)
+        g.circle("fill", 0, 0, 7.4 + grow)
     end,
     turner = function(grow)
         g.polygon("fill", 11 + 1.4 * grow, 0, -7 - grow, -9 - grow, -3 - grow, 0, -7 - grow, 9 + grow)
@@ -140,6 +152,63 @@ local function shots(a, e, faint)
     end
 end
 
+--- Shots that jump. A short line shows the next step, and a streak shows the
+-- last one while it happens. The body is drawn as large as it hits.
+local function jumping(a, e, faint)
+    local now = faint and e.stop - 0.001 or e.held or a.time
+    local rays, clock = sim.shape(a.chart, e, now, true), sim.value(a.chart, e.timer, now)
+    local past = clock - sim.value(a.chart, e.timer, now - 0.07)
+    local ahead = math.floor(clock + 1e-6) + 1.9 - clock
+    local alpha = faint or 1
+    local shade = shades[e.shots[1] and e.shots[1].kind] or pink
+    for _, b in ipairs(rays.shots) do
+        if clock < b.out and clock >= (b.from or 0) then
+            local x, y = b.x + b.dx * rays.distance, b.y + b.dy * rays.distance
+            if past > 0.2 then
+                g.setLineWidth(9)
+                g.setColor(shade[1], shade[2], shade[3], 0.5 * alpha)
+                g.line(x - b.dx * past, y - b.dy * past, x, y)
+            elseif not a.frozen then
+                -- A hunter that has locked its hop points where it will really go.
+                local dx, dy = b.dx, b.dy
+                local child = e.hunter and e.head ~= b and b.out < math.huge and e.head
+                if child and child.from and child.from == b.out then
+                    dx, dy = child.dx * child.speed, child.dy * child.speed
+                end
+                local u = 0.75 * ahead
+                g.setLineWidth(e.hunter and 3 or 2)
+                g.setColor(shade[1], shade[2], shade[3], (e.hunter and 0.75 or 0.28) * alpha)
+                g.line(x, y, x + dx * u, y + dy * u)
+            end
+        end
+    end
+    if a.frozen then
+        g.setColor(0.45, 0.7, 1, 0.7)
+    else
+        g.setColor(1, 1, 1, e.held and 0.35 or alpha)
+    end
+    for _, b in ipairs(rays.shots) do
+        if clock < b.out and clock >= (b.from or 0) then
+            g.draw(sprites[b.kind], b.x + b.dx * rays.distance, b.y + b.dy * rays.distance, b.angle, 1 / 3, 1 / 3, 72, 72)
+        end
+    end
+end
+
+--- The next row glows at its source, exactly where every shot will come out.
+local function gather(a, e)
+    local w = 1 - (e.time - a.time) / 0.7
+    if w <= 0 then
+        return
+    end
+    tint(amber, 0.25 + 0.65 * w)
+    g.setLineWidth(2)
+    for _, b in ipairs(e.shots) do
+        local x, y = b.px or b.x, b.py or b.y
+        g.circle("fill", x, y, 2 + 5 * w)
+        g.line(x, y, x + b.dx * 34 * w, y + b.dy * 34 * w)
+    end
+end
+
 -- Slices of the record and drum sticks. Both fill the room like the columns do.
 function V.slab(h, mode, grow)
     grow = grow or 0
@@ -193,20 +262,26 @@ local function call(a, e, nearest)
     local t = a.time
     local u = math.max(0, math.min(1, (t - e.callTime) / (e.impactTime - e.callTime)))
     local alpha = nearest and 1 or 0.38
-    if e.sweep then
-        local s, x = e.sweep, e.sweep.from < 640 and 66 or 1200
-        tint(amber, alpha * (0.3 + 0.6 * u))
-        g.rectangle("fill", x, 72, 14, s.y - s.half - 72)
-        g.rectangle("fill", x, s.y + s.half, 14, 648 - s.y - s.half)
-        -- Chevrons say which way it will ride.
-        local d = s.from < 640 and 1 or -1
-        g.setLineWidth(4)
-        for k = 0, 2 do
-            local at = x + d * (40 + 26 * k + 20 * u)
-            for _, y in ipairs({ (72 + s.y - s.half) / 2, (648 + s.y + s.half) / 2 }) do
-                g.line(at, y - 14, at + d * 12, y, at, y + 14)
-            end
+    if not e.rects then
+        -- Slices, sticks, strings and light get thicker until the drum.
+        local h = { wedges = {}, lines = e.lines, beams = {}, thick = (e.thick or 0) * u }
+        for i, w in ipairs(e.wedges or {}) do
+            h.wedges[i] = { w[1], Machines.disc + (w[2] - Machines.disc) * u }
         end
+        for i, b in ipairs(e.beams or {}) do
+            h.beams[i] = { b[1], b[2], math.cos(b[3]), math.sin(b[3]) }
+        end
+        tint(amber, (0.16 + 0.2 * u) * alpha)
+        V.slab(h, "fill")
+        if e.wedges then
+            h.wedges = e.wedges
+        end
+        h.thick = e.thick
+        tint(amber, 0.1 * alpha)
+        V.slab(h, "fill")
+        tint(amber, (0.45 + 0.5 * u) * alpha)
+        g.setLineWidth(2 + 2 * u)
+        V.slab(h, "line")
         return
     end
     for _, r in ipairs(e.rects) do
@@ -230,9 +305,18 @@ end
 local function land(a, e)
     local t = a.time
     local u = math.max(0, 1 - (t - e.time) / math.max(0.01, e.stop - e.time))
-    for _, r in ipairs(Machines.shape(e, t).rects) do
+    local shape = Machines.shape(e, t)
+    if not e.rects then
+        tint(pink, 0.55 + 0.4 * u)
+        V.slab(shape, "fill")
+        g.setColor(1, 0.9, 0.94)
+        g.setLineWidth(3)
+        V.slab(shape, "line")
+        return
+    end
+    for _, r in ipairs(shape.rects) do
         local w, h = r[3] - r[1], r[4] - r[2]
-        tint(pink, e.sweep and 0.85 or 0.55 + 0.4 * u)
+        tint(pink, 0.55 + 0.4 * u)
         g.rectangle("fill", r[1], r[2], w, h)
         local hit = e.damaged and a.struck
         if hit and hit.x > r[1] - 12 and hit.x < r[3] + 12 and hit.y > r[2] - 12 and hit.y < r[4] + 12 then
@@ -243,9 +327,6 @@ local function land(a, e)
         if e.close then
             g.rectangle("fill", r[1], r[2], w, 4)
             g.rectangle("fill", r[1], r[4] - 4, w, 4)
-        elseif e.sweep then
-            g.rectangle("fill", r[1], r[2], 4, h)
-            g.rectangle("fill", r[3] - 4, r[2], 4, h)
         else
             g.rectangle("fill", r[1], r[2], w, 6)
         end
@@ -1092,6 +1173,8 @@ function V.scene(a)
     for _, e in ipairs(a.active) do
         if e.swarm or e.steps then
             -- Drawn later, on top of the scenery.
+        elseif e.jump and t < e.time then
+            gather(a, e)
         elseif e.machine and t < e.time then
             announce(a, e, e.gate or e.time == nearest[e.machine])
         elseif e.machine and not e.shots then
@@ -1147,7 +1230,9 @@ function V.scene(a)
     end
     minions(a, scene)
     for _, e in ipairs(a.active) do
-        if e.machine and e.shots and t >= e.time then
+        if e.jump and t >= e.time then
+            jumping(a, e)
+        elseif e.machine and e.shots and t >= e.time then
             shots(a, e)
         end
     end
@@ -1167,7 +1252,7 @@ function V.scene(a)
     local ghosts = a.faded
     if ghosts and t - ghosts.time < 0.45 then
         for _, e in ipairs(ghosts) do
-            shots(a, e, 0.6 * (1 - (t - ghosts.time) / 0.45))
+            (e.jump and jumping or shots)(a, e, 0.6 * (1 - (t - ghosts.time) / 0.45))
         end
     end
 end
@@ -1202,10 +1287,7 @@ function V.banner(a)
         return
     end
     local info, age = Machines.info[scene.machine], a.time - scene.time
-    local hint = info.hint
-    if not a.chart.classic then
-        hint = "Kicks rise: step aside.   Snares close: step up or down."
-    end
+    local hint, before = info.hint, a.chart.plan.scenes[scene.index - 1]
     if scene == a.chart.plan.last and not a.broken then
         local n, need = Power.cracks(a)
         hint = n >= need and "Cracked through! It breaks on the last beat" or hint
@@ -1227,7 +1309,7 @@ function V.banner(a)
     if note and a.time - note.time < 1.8 then
         label(14, note.text, 850, 676, { amber[1], amber[2], amber[3], math.min(1, (note.time + 1.8 - a.time) * 2) }, 360, "right")
     end
-    if age < 2.2 and not signing and (a.chart.classic or scene.index == 1) then
+    if age < 2.2 and not signing and (a.chart.classic or not before or before.machine ~= scene.machine) then
         local alpha = math.min(1, age * 4, (2.2 - age) * 2)
         label(36, scene.medley and "FINALE   /   " .. info.name or info.name, 0, 548, { 1, 1, 1, alpha }, 1280)
         label(19, hint, 0, 598, { mint[1], mint[2], mint[3], alpha }, 1280)

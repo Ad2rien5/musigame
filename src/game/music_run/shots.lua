@@ -122,7 +122,7 @@ end
 function S.graze(a, e, h)
     local s, grazed, own, list = a.score, e.grazed, e.shots, e.barrage and h.shots or e.shots
     local px, py, d, clock = a.player.x, a.player.y, h.distance, h.clock
-    local core, touched = ((h.core or 7) + (e.barrage and 4 or 7)) ^ 2, false
+    local core, touched = ((h.core or 7) + (e.jump and 11 or e.barrage and 4 or 7)) ^ 2, false
     for i = 1, #list do
         local state = grazed[i]
         -- A shot that touched the player or already paid is finished.
@@ -135,7 +135,7 @@ function S.graze(a, e, h)
             if r < core then
                 grazed[i], touched = true, true
                 a.touch = { x = b.x + b.dx * d, y = b.y + b.dy * d, time = a.time }
-            elseif r <= 1024 then
+            elseif r <= 1024 and not e.jump then
                 grazed[i] = "near"
             elseif state then
                 if own and own[i].gone then

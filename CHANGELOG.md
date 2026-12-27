@@ -5,6 +5,7 @@
 - Every song is a fight against one machine. Its scenes are named bullet patterns that step on the beat: Spiral, Shockwave, Curtain, Weave and Crosslight. Gates, cover and a spotlight give a rest.
 - The melody steers the patterns, scenes grow in parts at bar lines, and a chorus is faster and fuller than a verse.
 - Close shots charge power. At a drop it strikes the machine and clears the room. Enough of it breaks the machine.
+- The AI Director acts again. Before every scene it can make the pattern calmer or fuller or aim more, and it says why. A tree trained on simulated players and a memory of earlier runs decide.
 - Three modes, Relaxed, Normal and Hell, with their own records. Hold Shift to move slowly.
 - Each song gets its own colours, a figure drawn by its melody and a result screen with the map of the run.
 - All 14 bundled songs come with full maps. Nobody needs Python to play them.

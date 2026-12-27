@@ -4,13 +4,13 @@
 
 | Check | Command | Shows |
 | --- | --- | --- |
-| Rules | `for test in tests/*.lua; do lua "$test" \|\| break; done` | Patterns, contact, fairness, modes, drops, checkpoints, bundled songs |
+| Rules | `for test in tests/*.lua; do lua "$test" \|\| break; done` | Patterns, contact, fairness, modes, the choices of the AI, drops, checkpoints, bundled songs |
 | Analysis | `python -m unittest discover -s tests -p 'test_*.py'` in the analyzer's environment | Features and training on made-up sound |
 | Real game | `love src/game --smoke` | Opens every bundled song and an unknown file, looks at all scenes, plays one to the result, exits with 0 or 1. Uses its own save folder |
-| Timing | `lua scripts/check_sync.lua src/game/assets/risk17.json src/game/assets/mr-*.json` | Every strike is announced and lands on a sound |
+| Timing | `lua scripts/check_sync.lua src/game/assets/mr-*.json` | Every strike is announced and lands on a sound |
 | Style | `luacheck src/game` and `stylua --check` with the list in the workflow | |
 
-Lua 5.4 or newer is needed for the first and the fourth line. `lua scripts/simulate.lua <map>` prints what every simulated player reaches on one song.
+Lua 5.4 or newer is needed for the first and the fourth line. `lua scripts/coach_runs.lua <map> <model>` prints what every simulated player reaches on one song, without and with the AI.
 
 ## Version 18 on 32 local songs
 
@@ -21,6 +21,16 @@ One delayed, human-like bot per song and mode, with the usual six lives:
 | Relaxed | 32 of 32 |
 | Normal | 22 of 32 |
 | Hell | 11 of 32 |
+
+The table above is without the Director. Four human-like players with reaction times from 0.17 to 0.42 seconds, each on all 32 songs, compared without and with it:
+
+| Mode | Runs finished without | With | What the Director chose besides plain |
+| --- | ---: | ---: | --- |
+| Relaxed | 125 of 128 | 127 | 241 hunt, 191 calm, 28 grow |
+| Normal | 90 of 128 | 93 | 296 calm, 162 hunt, 24 grow |
+| Hell | 54 of 128 | 50 | 80 hunt, 66 grow |
+
+The slowest player is hit half as often on Relaxed, 0.33 instead of 0.67 lives per minute. The other differences are small, some may be chance. Most of these songs also trained the tree. With the Director switched off, every shot of all 32 songs is the same as before it was added.
 
 - Players that stand still or hide in a corner never finish.
 - No level has a moment without a way out.

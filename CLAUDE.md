@@ -44,7 +44,7 @@ The self test is `love src/game --smoke`. It plays every bundled song with its o
 
 ## Where to start in the code
 
-`level.lua` (which part, how hard), `tempo.lua` (curves of the song), `orchestra.lua` (scenes), `show.lua` (patterns), `attacks.lua` (rests), `runtime.lua` (simulation), `power.lua` (drops and damage), `machine_view.lua` and `machine_body.lua` (drawing), `balance.lua` (all numbers). They are in `src/game/music_run`. `system.lua` is the only place for differences between Windows, macOS and Linux.
+`level.lua` (which part, how hard), `tempo.lua` (curves of the song), `orchestra.lua` (scenes), `show.lua` (patterns), `attacks.lua` (rests), `coach.lua` (what the AI changes and why), `runtime.lua` (simulation), `power.lua` (drops and damage), `machine_view.lua` and `machine_body.lua` (drawing), `balance.lua` (all numbers). They are in `src/game/music_run`. `system.lua` is the only place for differences between Windows, macOS and Linux.
 
 ## Local data
 
@@ -56,7 +56,7 @@ Before heavy work run `df -h .` and keep 2 GiB free. Never run two heavy models 
 
 ```sh
 ls tests/*.lua | xargs -n 1 -P 5 lua
-lua scripts/check_sync.lua src/game/assets/risk17.json src/game/assets/mr-*.json
+lua scripts/check_sync.lua src/game/assets/mr-*.json
 git diff --check
 love src/game --smoke
 ```
@@ -67,7 +67,7 @@ When a change must not touch the gameplay, compare all events, shots and bot run
 
 ## Known gaps
 
-- In version 18 fights the Director, the risk tree and the player memory only watch. This is the most important open point for the course.
+- The Director was only tested with simulated players.
 - The tutorial still shows attacks of version 17.
 - Sound and full analysis on Windows and Linux were never tried by hand.
 - Nobody has played version 18 without knowing the project. Bots cannot tell whether it is fun.

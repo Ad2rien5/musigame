@@ -50,12 +50,12 @@ Never add commercial recordings or their maps. The repository is public.
 | `scripts/setup_analyzer.py` | Install the full analysis |
 | `scripts/map_songs.py`, `scripts/cards.lua` | Maps and cards of the bundled songs |
 | `scripts/check_sync.lua` | Are all strikes announced and on a sound? |
-| `scripts/simulate.lua`, `scripts/report.lua` | Simulated players on one map |
+| `scripts/coach_runs.lua`, `scripts/report.lua` | Simulated players on one map. The first compares playing with and without the AI when it gets a model |
 | `scripts/run_bot.lua`, `scripts/fair.lua` | The simulated players and the proof of a way out, used by tests |
 | `scripts/music_lab.py` | Analyse a folder of songs one by one and test each. `--linked` takes the songs opened in the game |
-| `scripts/refresh_training.py` | Index `~/Music/Musigame`, analyse what is new, fit the risk tree |
+| `scripts/refresh_training.py` | Index `~/Music/Musigame`, analyse what is new, train the Director |
 | `scripts/check_timing.py` | Beat This! on an artificial click track |
 
-## The risk tree
+## Training the Director
 
-`analysis/train.py` orders the songs by their hash and splits them into 62 percent training, 19 percent validation and 19 percent test. Eight simulated players start three times per song. Every attack is one example with 55 inputs that were known at warning time, and the label says whether it hit. The depth from 3 to 6 with the smallest error on the validation songs wins. After the report the tree is fitted again on all songs. A tree in the save folder replaces the bundled one. The bundled tree is from version 17. In version 18 fights nothing asks it, so there is no reason to train it again before that changes.
+`analysis/train.py` lets simulated players play all local songs, about 10 minutes for 32 songs, and keeps every round in the save folder until the game code changes. It orders the songs by their hash and splits them into 62 percent training, 19 percent validation and 19 percent test. The depth from 3 to 6 with the smallest error on the validation songs wins. The report also compares the game with and without the AI on songs the tree has not seen. Then the tree is fitted again on all songs and written to `coach18.json` in the save folder, where it replaces the bundled one. Copy it to `src/game/assets` to ship it. A tree that is no better than guessing is not written.

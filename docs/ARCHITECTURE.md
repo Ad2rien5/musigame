@@ -39,7 +39,8 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | `runtime.lua`, `machines.lua`, `impact.lua`, `shots.lua` | Move, collide, count close shots |
 | `power.lua`, `score.lua`, `memory.lua`, `report.lua` | Power, blows, checkpoints, points, the sentence on the result screen |
 | `view.lua`, `machine_view.lua`, `machine_body.lua`, `stage.lua` | Draw the run. None of them changes it |
-| `director.lua`, `risk.lua`, `habits.lua` | Watch the player, see [AI](AI_SYSTEM.md) |
+| `director.lua`, `habits.lua` | Watch the player, in a run and across runs |
+| `coach.lua`, `risk.lua` | Choose how a scene answers the player and why, see [AI](AI_SYSTEM.md) |
 | `barrage.lua`, `barrage_view.lua`, `guide.lua` | The tutorial, which still uses shots of version 17 |
 | `smoke.lua` | The self test, `love src/game --smoke` |
 
@@ -49,7 +50,7 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 
 - `warningTime` is when an attack is shown, `launchTime` when it starts to move and `impactTime` the moment in the music it belongs to. All are seconds from the start of the song.
 - Shots are straight rays on `flowClock`, a clock that jumps on every beat. Position = start + direction × speed × clock. Drawing, contact and forecasts share this formula.
-- The same song, mode and version always give the same level. Nothing reads the title, the artist or the file name.
+- The same song, mode and version always give the same plan. Nothing reads the title, the artist or the file name. The Director may play a scene of it calmer, fuller or with more aimed shots, on copies, and only `coach.lua` does that.
 - Only the main thread makes sound sources. Workers send progress numbers and one result.
 - A map never changes during a run. A better one is used the next time the song is opened.
 - Constants for balancing are in `balance.lua`.

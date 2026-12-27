@@ -48,6 +48,10 @@ The song sets the rhythm and one to five stars. The mode sets how much flies.
 
 The player flies at 430 pixels per second, 215 with Shift. Relaxed is the default.
 
+## The machine answers
+
+Before every scene the AI looks at the player and may change one thing: calmer after trouble, fuller after clean scenes, more aimed shots for somebody who waits. It says so in one line. The song keeps its rhythm, and Hell never gets easier. See [AI](AI_SYSTEM.md).
+
 ## Power and score
 
 A shot that passes within 44 pixels gives power, more on the beat, and clean time gives a little. At a drop all of it hits the machine. About 60 percent of all the power a song offers breaks it, on the last beat of its last hot scene, for a bonus. Full power also takes one hit. Rank and stars come from clean parts, hits, rhythm and retries. The result screen shows the heat of the song, every hit and every clean pattern. Each mode has its own records.

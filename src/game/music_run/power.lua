@@ -8,15 +8,17 @@ local balance = require("music_run.balance")
 local P = { reach = 210, mercy = 150 }
 
 --- Take every live shot near a point out of the world, with its later parts.
-function P.clear(a, shape, x, y, reach)
-    local t = a.time
+function P.clear(a, shape, x, y, reach, before)
+    local t, list = a.time, {}
     a.cleared = (a.cleared or 0) + 1
     for _, e in ipairs(a.active) do
-        if e.shots and t >= e.time and not e.held then
+        if e.shots and t >= e.time and not e.held and (not before or e.time < before) then
             local h = shape(a.chart, e, t, true)
             for i, b in ipairs(e.shots) do
                 if Shots.live(h, h.shots[i]) and Shots.distance(h, h.shots[i], x, y) < reach * reach then
                     b.out, b.gone = h.clock, true
+                    local r = h.shots[i]
+                    list[#list + 1] = { x = r.x + r.dx * h.distance, y = r.y + r.dy * h.distance }
                 end
             end
             for _, b in ipairs(e.shots) do
@@ -27,6 +29,7 @@ function P.clear(a, shape, x, y, reach)
             e.projectedFrom = nil
         end
     end
+    return list
 end
 
 --- The scene playing now, with its notes in the run's memory.
@@ -129,7 +132,8 @@ function P.heal(a)
     end
 end
 
---- Every bar played without a hit damages the machine once.
+--- Every bar played without a hit gives a little power. A scene without one is
+-- clean, which the song line and the result screen remember.
 function P.bar(a, hit)
     local i, scene = P.at(a)
     if not i then
@@ -144,15 +148,44 @@ function P.bar(a, hit)
             mine.bars = b
             if a.from <= bar.time + 0.1 and (mine.spoiled or -9) < bar.time then
                 -- Clean time fills the shield.
-                a.score.flow = math.min(100, a.score.flow + 2 * (bar.stop - bar.time))
-                a.landed = { time = a.time }
-                P.deal(a, 1)
+                a.score.flow = math.min(100, a.score.flow + balance.duel.calm * (bar.stop - bar.time))
                 if b == #scene.bars and (mine.spoiled or -9) < scene.time and a.from <= scene.time + 0.1 then
+                    mine.clean = true
                     P.heal(a)
                 end
             end
         end
     end
+end
+
+--- When the song opens up, all collected power hits the machine at once and every
+-- shot in the air turns into points.
+function P.blast(a, shape)
+    local list = a.chart.plan.blasts
+    local i = a.blastIndex or 1
+    while list and list[i] and list[i] <= a.time do
+        if a.from <= list[i] + 0.01 then
+            local power, p = a.score.flow, a.player
+            local shots = P.clear(a, shape, p.x, p.y, 5000, list[i] - 0.05)
+            a.score.points = a.score.points + (20 * #shots + 10 * power) * a.score.mult
+            a.score.flow = 0
+            P.deal(a, power / 100)
+            Report.mark(a, "blast")
+            a.blasts = (a.blasts or 0) + 1
+            a.blast = { time = a.time, x = p.x, y = p.y, power = power, shots = shots }
+        end
+        i = i + 1
+    end
+    a.blastIndex = i
+end
+
+--- How many patterns were survived without a hit, and how many there were.
+function P.clean(a)
+    local n, scenes = 0, a.chart.plan.scenes or {}
+    for i in ipairs(scenes) do
+        n = n + (a.memory.scenes and a.memory.scenes[i] and a.memory.scenes[i].clean and 1 or 0)
+    end
+    return n, #scenes
 end
 
 function P.land(a)
@@ -171,6 +204,10 @@ end
 function P.rescue(a, shape)
     local p, t = a.player, a.time
     a.score.flow = 0
+    local i = P.at(a)
+    if i then
+        a.memory.scenes[i].spoiled = t
+    end
     Report.mark(a, "rescue", a.source)
     a.rescues, a.rescued = (a.rescues or 0) + 1, { x = p.x, y = p.y, time = t }
     a.immune = t + 1.2
@@ -227,6 +264,11 @@ function P.finale(a, shape)
     if a.from >= plan.finale then
         a.broken = m.broken and plan.finale
         return
+    end
+    if not a.chart.classic then
+        -- The last blow takes all the power that is left.
+        P.deal(a, a.score.flow / 100)
+        a.score.flow = 0
     end
     local n, need = P.cracks(a)
     if n < need then

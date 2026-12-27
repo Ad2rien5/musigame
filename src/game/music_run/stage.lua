@@ -2,6 +2,7 @@ local g = love.graphics
 local S = {}
 local sim = require("music_run.runtime")
 local Palette = require("music_run.palette")
+local balance = require("music_run.balance")
 local mint = { 0.29, 1, 0.86 }
 local function line(x, y, r, angle)
     g.line(x, y, x + r * math.cos(angle), y + r * math.sin(angle))
@@ -197,6 +198,28 @@ local function lives(a, hitAt)
     end
 end
 
+--- The ring a shot has to cross to give power. It fills up, brightens with every
+-- close shot and beats while the song is about to open up.
+function S.halo(a)
+    local p, t, full = a.player, a.time, a.score.flow >= 100
+    local r = balance.duel.reach - 6
+    local near = a.spark and math.max(0, 1 - (t - a.spark) / 0.25) or 0
+    local soon = 0
+    for _, at in ipairs(a.chart.plan.blasts or {}) do
+        if at > t and at - t < 2 then
+            soon = 0.5 + 0.5 * math.sin(16 * t)
+        end
+    end
+    g.setLineWidth(1.5)
+    g.setColor(mint[1], mint[2], mint[3], 0.16 + 0.3 * near)
+    g.circle("line", p.x, p.y, r)
+    if a.score.flow > 1 then
+        g.setLineWidth(2.5 + 2 * near + 2 * soon)
+        g.setColor(mint[1], mint[2], mint[3], (full and 0.95 or 0.6) + 0.35 * math.max(near, soon))
+        g.arc("line", "open", p.x, p.y, r, -math.pi / 2, -math.pi / 2 + 2 * math.pi * a.score.flow / 100, 40)
+    end
+end
+
 function S.ship(a, effects, hitAt)
     local p = a.player
     if effects then
@@ -237,6 +260,9 @@ function S.ship(a, effects, hitAt)
                 line(a.close.x + (30 + 34 * near) * math.cos(angle), a.close.y + (30 + 34 * near) * math.sin(angle), 9 * (1 - near), angle)
             end
         end
+    end
+    if a.chart.plan and a.chart.plan.scenes and not a.chart.classic then
+        S.halo(a)
     end
     g.push()
     g.translate(p.x, p.y)

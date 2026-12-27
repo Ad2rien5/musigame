@@ -1097,9 +1097,55 @@ local function wreck(a)
     end
 end
 
+--- The song opens up: a wave of light leaves the ship, breaks on the machine and
+-- carries every shot away to the score.
+local function blast(a)
+    local b = a.blast
+    local t = b and a.time - b.time or 9
+    if t > 1.3 then
+        return
+    end
+    local scene = require("music_run.orchestra").scene(a.chart.plan, b.time)
+    local h, k = heart(scene), b.power / 100
+    if t < 0.5 then
+        local u = t / 0.5
+        g.setColor(0.8, 1, 0.95, (0.08 + 0.18 * k) * (1 - u) ^ 2)
+        g.rectangle("fill", 64, 72, 1152, 576)
+        for i = 0, 2 do
+            tint(mint, (0.35 + 0.6 * k) * (1 - u) * (1 - 0.3 * i))
+            g.setLineWidth((4 + 10 * k) * (1 - 0.25 * i))
+            g.circle("line", b.x, b.y, 20 + (1100 - 140 * i) * u)
+        end
+        if k > 0.05 then
+            -- The power itself, as thick as the player made it.
+            local from = math.max(0, 3 * u - 2)
+            local to = math.min(1, 3 * u)
+            tint(mint, 0.9 * (1 - u))
+            g.setLineWidth(4 + 26 * k)
+            g.line(b.x + (h[1] - b.x) * from, b.y + (h[2] - b.y) * from, b.x + (h[1] - b.x) * to, b.y + (h[2] - b.y) * to)
+        end
+    end
+    for i, s in ipairs(b.shots) do
+        -- Each one blinks on its place and then flies to the score.
+        local u = math.max(0, math.min(1, (t - 0.1 - 0.25 * (i % 7) / 7) / 0.7))
+        if u < 1 then
+            local w = u * u
+            local x, y = s.x + (1190 - s.x) * w, s.y + (60 - s.y) * w
+            tint(mint, 0.95 - 0.4 * u)
+            g.circle("fill", x, y, 7 - 3.5 * u)
+            tint(mint, 0.3 * (1 - u))
+            g.circle("line", s.x, s.y, 9 + 26 * u)
+        end
+    end
+    if k > 0.05 then
+        label(24, string.format("POWER  %d%%", b.power), 440, 300, { mint[1], mint[2], mint[3], math.min(1, 2.6 - 2 * t) }, 400)
+    end
+end
+
 --- A full Flow ring paid for one hit. The shield bursts outward.
 function V.power(a)
     wreck(a)
+    blast(a)
     local w = a.rescued
     if w and a.time - w.time < 0.5 then
         local u = (a.time - w.time) / 0.5
@@ -1172,7 +1218,7 @@ function V.scene(a)
     local size = math.min(1, (t - scene.time) / 0.7, (scene.stop - t) / 0.4)
     if size > 0 then
         body[scene.machine](a, scene, size, pulse)
-        if not scene.special and a.chart.classic then
+        if not scene.special then
             cracks(a, scene, size, pulse)
             durability(a, scene, size)
         end

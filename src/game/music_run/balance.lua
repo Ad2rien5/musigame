@@ -17,19 +17,21 @@ return {
         normal = { name = "Normal", room = 1, live = { 45, 60, 80, 105, 130 }, speed = 1, hunters = 2, fan = 3 },
         hell = { name = "Hell", room = 1, live = { 80, 105, 135, 170, 210 }, speed = 1.14, hunters = 3, fan = 5 },
     },
+    -- The duel. A shot that passes within `reach` of the ship gives `graze` power, more on the beat, and a clean
+    -- second gives `calm`. Full power is 100. `toughness` is the share of all power that breaks the machine.
+    duel = { reach = 44, graze = 2.5, beat = 4, calm = 0.5, toughness = 0.6, share = { easy = 1.2, normal = 0.8, hell = 0.6 } },
     -- The show. `speed` of a shot in pixels per second and `gap` between the middles of two shots, `rows` the
-    -- part of that distance between two waves, `thread` is the time between two shots of a spiral arm in beats, `aim` the beats between two aimed shots and `fan` how
+    -- part of that distance between two waves, `aim` the beats between two aimed shots and `fan` how
     -- many of them fly side by side from three stars on.
     -- For strikes: `pause` is the shortest time between two, `ease` stretches it for songs with few stars, `warn`
     -- is the call before one and `hold` how long it burns. `sticks` and `rings` shape the drums, `light` is half
     -- the width of a beam. `flight` and `drift` slow the gates, the blocks and the spotlight.
     show = {
         easy = {
-            speed = { 110, 150 },
-            gap = 138,
-            rows = 0.5,
-            thread = 0.5,
-            aim = 4,
+            speed = { 105, 138 },
+            gap = 152,
+            rows = 0.34,
+            aim = 8,
             fan = 1,
             pause = 1.3,
             ease = { 1.25, 1.15, 1.05, 1, 1 },
@@ -43,11 +45,10 @@ return {
             heal = true,
         },
         normal = {
-            speed = { 140, 190 },
-            gap = 110,
-            rows = 0.5,
-            thread = 0.5,
-            aim = 2,
+            speed = { 128, 170 },
+            gap = 126,
+            rows = 0.34,
+            aim = 5,
             fan = 1,
             pause = 0.9,
             ease = { 1.35, 1.2, 1.1, 1.05, 1 },
@@ -60,11 +61,10 @@ return {
             rings = 2,
         },
         hell = {
-            speed = { 170, 240 },
-            gap = 88,
-            rows = 0.6,
-            thread = 0.5,
-            aim = 2,
+            speed = { 160, 220 },
+            gap = 92,
+            rows = 0.45,
+            aim = 3,
             fan = 3,
             pause = 0.65,
             ease = { 1.35, 1.2, 1.1, 1.05, 1 },

@@ -56,6 +56,8 @@ function S.cast(c, plan, v)
             local free = not before or before.machine ~= idea
             if special[idea] then
                 free = free and i > 1 and i < #plan.scenes and #scene.bars >= 3 and not used[idea] and not before.special
+                -- Shots have to be in the air when the player strikes back.
+                free = free and not plan.scenes[i + 1].blast
                 free = free and 4 * (rests + 1) <= #plan.scenes and scene ~= plan.climax
                 free = free and (idea == "rush" or not loud) and not (idea == "spot" and scene.heat > 0.75)
             elseif loud then
@@ -110,44 +112,36 @@ local function moments(c, scene, v, space, from, to, only)
     return list
 end
 
---- The waves of a pattern. The drum pattern comes first, and steps that sound
--- fill the time it leaves open, so the flow of shots never runs dry.
+--- The waves of a pattern leave on the steps of the song, because that is when all
+-- shots move. A step with a drum sends a full wave and a softer one a thin wave,
+-- so the pattern shows the rhythm of the song. Silence sends nothing.
 local function flow(c, plan, scene, v, space, from, to)
-    local list = moments(c, scene, v, space, from, to)
-    local own = #list
-    for _, bar in ipairs(scene.bars) do
-        for k, t in ipairs(Groove.grid(bar)) do
-            local free = (k % 4 == 1 or k % 2 == 1 and (space < 0.9 * plan.unit or plan.unit < 0.9 * plan.beat)) and t >= from and t < to
-            for i = 1, free and #list or 0 do
-                free = free and abs(list[i].time - t) >= space - 0.03
-            end
-            if free and v(c, "hush", t + 0.05) < 0.1 and Steps.heard(c, t, v) then
-                list[#list + 1] = { time = t, voice = "kick" }
-            end
-        end
-    end
-    -- A soft passage without a clear hit still breathes on its beats. Where even
-    -- the beats are lost, it goes on in the tempo of the song.
-    for _, bar in ipairs(scene.bars) do
-        for i, beat in ipairs(bar.beats) do
-            local long = (bar.beats[i + 1] or bar.stop) - beat
-            local parts = max(1, floor(long / plan.beat + 0.5))
-            for k = 0, parts - 1 do
-                local t = beat + long * k / parts
-                local free = t >= from and t < to and v(c, "hush", t + 0.05) < 0.1 and v(c, "energy", t) > 0.03
-                for n = 1, free and #list or 0 do
-                    free = free and abs(list[n].time - t) >= 1.6 * space
-                end
-                if free then
-                    list[#list + 1] = { time = t, voice = "kick" }
+    local list, last, strong = {}, -9, 0
+    local function add(t, soft)
+        if t >= from and t < to and t - last >= space - 0.05 and v(c, "hush", t + 0.05) < 0.1 and v(c, "energy", t) > 0.03 and (soft or Steps.heard(c, t, v)) then
+            local loud = 0
+            for k = -1, 1 do
+                for _, key in ipairs({ "kick", "snare" }) do
+                    local x = v(c, key, t + 0.04 * k)
+                    loud = x - v(c, key, t + 0.04 * k - 0.1) > 0.05 and max(loud, x) or loud
                 end
             end
+            list[#list + 1], last = { time = t, thin = loud < 0.2 }, t
+            strong = strong + (loud < 0.2 and 0 or 1)
         end
     end
-    if #list > own then
-        table.sort(list, function(x, y)
-            return x.time < y.time
-        end)
+    local steps = plan.steps or plan.beats
+    for i, t in ipairs(steps) do
+        local long = (steps[i + 1] or t) - t
+        -- Where the beats are lost, the flow goes on in the tempo of the song.
+        local parts = max(1, floor(long / plan.unit + 0.5))
+        for k = 0, parts - 1 do
+            add(t + long * k / parts, t - last > 1.9 * max(space, plan.beat) or parts > 1)
+        end
+    end
+    -- A song without drums has no strong steps. Then every wave is a full one.
+    for _, h in ipairs(list) do
+        h.thin = h.thin and 4 * strong > #list
     end
     return list
 end
@@ -197,23 +191,22 @@ function S.compose(c, plan, v)
         else
             local speed, gap = tune(scene, mode)
             local from, last = scene.time - 0.01, scene.bars[#scene.bars]
-            -- The last bar belongs to the big strike.
+            -- The last bar belongs to the big strike, or to the shots that are about
+            -- to be blown away.
             local strike
-            for _, h in ipairs(#scene.bars > 2 and idea ~= "lasers" and moments(c, scene, v, 0.3, last.time + 0.2, to) or {}) do
+            for _, h in ipairs(#scene.bars > 2 and idea ~= "lasers" and not (after and after.blast) and moments(c, scene, v, 0.3, last.time + 0.2, to) or {}) do
                 strike = strike or h
             end
-            local stop = strike and strike.time - 0.55 * mode.warn or after and after.special and to - 0.8 or to
+            local stop = strike and strike.time - 0.55 * mode.warn or after and after.special and to - 0.8 or after and after.blast and scene.stop or to
             -- The ways through lead along the flight, so waves may follow closer
             -- than the shots stand side by side.
-            local wait = max(unit / 2, unit / 2 * ceil(2 * mode.rows * gap / speed / unit - 0.4))
+            local wait = unit * max(1, ceil(mode.rows * gap / speed / unit - 0.4))
             if idea == "turntable" then
-                wait = unit * mode.thread
-            elseif idea == "lasers" then
-                wait = max(wait, unit)
+                wait = unit
             end
             local list = flow(c, plan, scene, v, wait, from, stop)
             for i, h in ipairs(list) do
-                emit({ shot = "shape", step = i, speed = speed, gap = gap }, h.time, 0.9)
+                emit({ shot = "shape", step = i, thin = h.thin, speed = speed, gap = gap }, h.time, 0.9)
             end
             local n = 0
             for _, h in ipairs(moments(c, scene, v, max(unit, mode.aim * plan.beat), scene.time + 0.9, stop - 0.3, "snare")) do
@@ -226,7 +219,7 @@ function S.compose(c, plan, v)
                     local at = b == 1 and scene.bars[1].beats[3] or scene.bars[b].time
                     local stay = (scene.bars[b + 1] or scene.bars[b]).stop - 0.3 - (at or 0)
                     if at and stay > 1.2 and Steps.heard(c, at, v) then
-                        emit({ beam = true, step = b, hold = min(stay, scene.stop - 0.4 - at) }, at, min(mode.warn, at - scene.time + 0.5))
+                        emit({ beam = true, step = b, hold = min(stay, scene.stop - 0.4 - at) }, at, min(mode.warn, max(0.95, at - scene.time + 0.5)))
                     end
                 end
             end
@@ -252,7 +245,7 @@ end
 local waves = {}
 function waves.turntable(e, q, beat)
     -- Arms of a spiral. Fly around the record together with them.
-    local arms = max(3, floor(2 * pi * 250 / (1.55 * q.gap) + 0.5))
+    local arms = max(3, floor(2 * pi * 250 / (1.3 * q.gap) + 0.5))
     local dir = q.scene.index % 2 == 0 and 1 or -1
     Voices.fan(e, 640, 360, Machines.disc, dir * 0.3 * beat + q.scene.index, 2 * pi, arms, q.speed, "orb")
 end
@@ -287,7 +280,7 @@ end
 function waves.lasers(e, q, beat)
     -- A thin rain from the lamps between the beams.
     for i, x in ipairs(Machines.lamps) do
-        Voices.fan(e, x, 72, 14, pi / 2 - 0.42 + 0.42 * sin(0.4 * beat + 0.12 * i), 0.84, q.gap < 85 and 3 or q.gap < 112 and 2 or 1, q.speed, "orb")
+        Voices.fan(e, x, 72, 14, pi / 2 - 0.42 + 0.42 * sin(0.4 * beat + 0.12 * i), 0.84, q.gap < 85 and 3 or q.gap < 135 and 2 or 1, q.speed, "orb")
     end
 end
 
@@ -298,8 +291,8 @@ local function aim(a, e, q, mode)
     q.voice, q.nth, q.bar = "fan", q.step, q.step
     local x, y = Voices.muzzle(q, p)
     local far = max(120, math.sqrt((p.x - x) ^ 2 + (p.y - y) ^ 2))
-    local beats = max(2, floor(far / (1.5 * q.speed * unit) + 0.5))
-    local speed = min(1.7 * q.speed, far / (beats * unit))
+    local beats = max(2, floor(far / (1.35 * q.speed * unit) + 0.5))
+    local speed = min(1.6 * q.speed, far / (beats * unit))
     local u = (math.atan2 or math.atan)(p.y - y, p.x - x)
     local n = q.star >= 3 and mode.fan or 1
     for depth = 0, 1 do
@@ -320,6 +313,11 @@ function S.shoot(a, q, v)
         aim(a, e, q, balance.show[c.mode or "normal"])
     else
         waves[q.machine](e, q, e.origin / c.plan.unit)
+        for i = #e.shots, 1, -1 do
+            if q.thin and q.machine ~= "turntable" and (i + q.step) % 2 == 0 then
+                table.remove(e.shots, i)
+            end
+        end
     end
     return Machines.finish(c, e, v)
 end
@@ -330,7 +328,7 @@ S.core = 8
 function S.beam(q, mode)
     local e = Machines.event(q, "step")
     local side = q.step % 2 == 0 and 1 or -1
-    e.steps, e.rise, e.hold, e.thick, e.beams = true, 0.12, q.hold, 0.6 * mode.light, {}
+    e.steps, e.rise, e.hold, e.thick, e.beams = true, 0.12, q.hold, 0.4 * mode.light, {}
     local lean = 0.36
     for _, x in ipairs({ Machines.lamps[2], Machines.lamps[4] }) do
         e.beams[#e.beams + 1] = { x, 72, pi / 2 + side * lean, -2 * side * lean / q.hold }

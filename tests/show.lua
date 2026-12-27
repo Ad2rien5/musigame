@@ -31,7 +31,7 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
         assert(not scene.special or not ideas[scene.machine], "a rest came twice")
         count, ideas[scene.machine] = count + (ideas[scene.machine] and 0 or 1), true
     end
-    assert(count >= math.min(4, #plan.scenes - 1) and 4 * rests <= #plan.scenes)
+    assert(count >= math.min(4, #plan.scenes - 2) and 4 * rests <= #plan.scenes)
     local again, heard, waves = level(mode).plan, 0, 0
     assert(#again.events == #plan.events and #again.scenes == #plan.scenes)
     local big = {}

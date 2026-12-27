@@ -27,6 +27,10 @@ local function respond(s, r, a)
     if (a.rescues or 0) > (r.rescues or 0) then
         FX.play(s, "boost")
     end
+    if (a.blasts or 0) > (r.blasts or 0) and a.blast.power > 5 then
+        FX.play(s, "boost")
+    end
+    r.blasts = a.blasts or 0
     if (a.traps or 0) > (r.traps or 0) or a.broken and not r.broken then
         FX.play(s, "boost")
     end
@@ -270,9 +274,10 @@ begin = function(s, retry)
     r.arena.noAssist = s.adaptive == false
     r.key = Score.key(s.track, r)
     r.best = s.records[r.key] or 0
+    r.cleanBest = s.records[r.key .. "|clean"] or 0
     r.unsaved = nil
     r.mode, r.count, r.hit = "count", 3, nil
-    r.tick, r.rescues, r.dull = nil, nil, nil
+    r.tick, r.rescues, r.dull, r.blasts = nil, nil, nil, nil
     muffle(s.track.source, 0)
     s.track.source:setVolume(s.volume / 100)
     s.track.source:seek(start)
@@ -320,6 +325,8 @@ function Run.key(s, key)
         begin(s, true)
     elseif key == "r" and r.chart then
         begin(s)
+        -- Another try starts almost at once.
+        r.count = 1.5
     elseif r.mode == "paused" and key == "return" then
         source:play()
         r.mode = "play"
@@ -456,9 +463,18 @@ function Run.update(s, dt)
                 end
                 require("profile").save(s)
             end
+            -- Clean patterns count in lost runs too, so every try can set a record.
+            local clean = a.chart.plan.scenes and require("music_run.power").clean(a) or 0
+            local better = clean > (r.cleanBest or 0)
+            if better then
+                s.records[r.key .. "|clean"] = clean
+            end
             if r.mode == "won" and a.score.points > r.best then
                 r.best = a.score.points
                 s.records[r.key] = r.best
+                better = true
+            end
+            if better then
                 r.unsaved = not love.filesystem.write("scores.json", json.encode(s.records))
             end
         end

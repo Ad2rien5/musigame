@@ -518,12 +518,25 @@ function O.compose(c, plan, v, design)
     end
     hang(c, plan, scenes)
     if not classic then
+        local last
+        for i = 2, #scenes do
+            -- A chorus, or any place where the song clearly opens up.
+            local s, before = scenes[i], scenes[i - 1]
+            local opens = s.style.name == "chorus" and before.style.name ~= "chorus" or s.heat - before.heat > 0.15
+            local far = s.time - (last or plan.start - 10)
+            if far > 18 and (opens or far > 30 and s.style.name == "chorus") then
+                s.blast, last = true, s.time
+            end
+        end
+        if not last and climax.index > 1 then
+            climax.blast = true
+        end
         Show.cast(c, plan, v)
         for i, scene in ipairs(scenes) do
             -- Shots outlive their scene, so patterns flow into each other. Only
             -- a quiet scene wants an empty room.
             local after = scenes[i + 1]
-            scene.leave = after and not after.special and after.stop or scene.stop
+            scene.leave = after and not after.special and after.stop or after and after.blast and scene.stop + 0.1 or scene.stop
         end
     end
     plan.route = Route.compose(c, scenes, star, v, not classic and balance.show[c.mode or "normal"].drift)
@@ -674,8 +687,13 @@ function O.compose(c, plan, v, design)
     end
     plan.toughness = math.max(4, math.ceil(balance.toughness * count))
     if not classic then
-        -- Breaking the machine rests while the scenes are tried out.
-        plan.toughness = math.huge
+        -- The player strikes back whenever the song opens up, and once more at the
+        -- end. More than half of that power breaks the machine.
+        plan.blasts = {}
+        for _, scene in ipairs(scenes) do
+            plan.blasts[#plan.blasts + 1] = scene.blast and scene.time or nil
+        end
+        plan.toughness = balance.duel.toughness * (#plan.blasts + 1)
     end
     for _, t in ipairs(plan.beats) do
         if t > last.time and t <= last.clear then

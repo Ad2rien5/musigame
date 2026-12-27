@@ -123,19 +123,23 @@ function S.graze(a, e, h)
     local s, grazed, own, list = a.score, e.grazed, e.shots, e.barrage and h.shots or e.shots
     local px, py, d, clock = a.player.x, a.player.y, h.distance, h.clock
     local core, touched = ((h.core or 7) + (e.show and 11 or e.barrage and 4 or 7)) ^ 2, false
+    -- The ring around the ship is as wide as it is drawn.
+    local zone = e.show and require("music_run.balance").duel.reach or 32
+    local wide = zone + 1
+    zone = zone * zone
     for i = 1, #list do
         local state = grazed[i]
         -- A shot that touched the player or already paid is finished.
         if state ~= true then
             local b = list[i]
             local u = px - b.x - b.dx * d
-            local v = u < 33 and u > -33 and py - b.y - b.dy * d or 99
-            local r = v < 33 and v > -33 and (not b.out or clock < b.out and clock >= (b.from or 0)) and u * u + v * v or math.huge
+            local v = u < wide and u > -wide and py - b.y - b.dy * d or 999
+            local r = v < wide and v > -wide and (not b.out or clock < b.out and clock >= (b.from or 0)) and u * u + v * v or math.huge
             -- Wait for the shot to leave the near zone. Direct hits never award a graze.
             if r < core then
                 grazed[i], touched = true, true
                 a.touch = { x = b.x + b.dx * d, y = b.y + b.dy * d, time = a.time }
-            elseif r <= 1024 then
+            elseif r <= zone then
                 grazed[i] = "near"
             elseif state then
                 if own and own[i].gone then
@@ -145,7 +149,7 @@ function S.graze(a, e, h)
                     s.grazes = s.grazes + 1
                     if a.chart and a.chart.plan then
                         require("music_run.score").graze(a)
-                        if own and a.chart.plan.scenes then
+                        if own and a.chart.plan.scenes and a.chart.classic then
                             require("music_run.power").answer(a, e, own[i], h)
                         end
                     else

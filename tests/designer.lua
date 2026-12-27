@@ -146,7 +146,7 @@ do
     end
     local cast, ratios = { "turntable", "drumkit", "equalizer" }, Habits.ratios(p)
     assert(p.runs == 6 and Habits.weakest(ratios, cast) == "drumkit" and ratios.turntable < 1)
-    assert(Habits.reason(p, cast):find("Drum Kit") and Habits.reason(p, cast):find("left"))
+    assert(Habits.reason(p, cast):find("Shockwave") and Habits.reason(p, cast):find("left"))
     assert(Habits.drift(ratios, ratios) == 0 and Habits.drift({}, ratios) > 0.4)
     for _, bad in ipairs({ 1, {}, { version = 1, runs = 2, machines = { ghost = {} } }, { version = 1, runs = 2, machines = {} } }) do
         assert(Habits.check(bad).runs == 0)

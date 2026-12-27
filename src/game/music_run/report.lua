@@ -1,11 +1,11 @@
 -- What the AI saw in one run, told in one sentence. It only reads the arena.
 local R = {}
 local names = {
-    turntable = "the Turntable",
-    drumkit = "the Drum Kit",
-    equalizer = "the Equalizer",
-    strings = "the Strings",
-    lasers = "the Laser Show",
+    turntable = "the Spiral",
+    drumkit = "the Shockwave",
+    equalizer = "the Curtain",
+    strings = "the Weave",
+    lasers = "the Crosslight",
     cover = "the Speaker Wall",
     spot = "the Spotlight",
     rush = "the Drop gates",
@@ -40,7 +40,8 @@ function R.comment(a)
     end
     if hits == 0 then
         return traps > 0 and "Nothing touched you, and you turned the enemies against each other."
-            or "Nothing touched you. The hunters are still waiting for a trap."
+            or a.broken and "Nothing touched you, and the machine is scrap."
+            or "Nothing touched you. Fly closer to the shots and the machine will break too."
     end
     local name = names[worst] or worst
     if count[worst] == 1 and hits > 2 then

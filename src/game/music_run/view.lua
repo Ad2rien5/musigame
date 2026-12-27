@@ -323,7 +323,9 @@ local function field(s, a)
                 )
             end
         end
-        label(14, a.perfect == a.spark and "ON BEAT" or "GRAZE", p.x - 45, p.y - 38, mint, 90)
+        if not scenes or a.chart.classic then
+            label(14, a.perfect == a.spark and "ON BEAT" or "GRAZE", p.x - 45, p.y - 38, mint, 90)
+        end
     end
     g.pop()
 end
@@ -354,6 +356,9 @@ local function result(s, r, a)
     g.rectangle("fill", 0, 0, 1280, 720)
     card(170, 104, 940, 500)
     local title = ({ won = a.broken and "MACHINE BROKEN" or "SONG SURVIVED", lost = "THE MACHINE WINS" })[r.mode]
+    if r.mode == "lost" then
+        title = string.format("%s  AT %d%%", title, math.floor(100 * (a.time - plan.start) / (a.finish - plan.start)))
+    end
     label(36, title, 170, 130, r.mode == "won" and mint or pink, 940)
     label(52, string.format("%d", math.floor(score.points)), 170, 176, nil, 940)
     local rank, stars = require("music_run.score").rank(a)
@@ -367,10 +372,14 @@ local function result(s, r, a)
         local t = plan.start + (a.finish - plan.start) * i / 142
         local h = 8 + (high - 8) * sim.value(a.chart, "heat", t)
         local seen = t <= a.time
-        g.setColor(0.62, 0.53, 1, seen and 0.35 + 0.5 * h / high or 0.13)
+        local scene = require("music_run.orchestra").scene(plan, t)
+        local note = scene and m.scenes and m.scenes[scene.index]
+        -- A pattern survived without a hit stays green.
+        local tone = note and note.clean and mint or { 0.62, 0.53, 1 }
+        g.setColor(tone[1], tone[2], tone[3], seen and 0.35 + 0.5 * h / high or 0.13)
         g.rectangle("fill", at(t), floor - h, wide / 142 - 1.5, h)
     end
-    local colors = { hit = pink, trap = mint, rescue = mint, ["break"] = { 1, 1, 1 } }
+    local colors = { hit = pink, trap = mint, rescue = mint, ["break"] = { 1, 1, 1 }, blast = gold }
     for _, x in ipairs(m.marks or {}) do
         local y = floor - high - 12
         g.setColor(colors[x.kind])
@@ -384,13 +393,15 @@ local function result(s, r, a)
             g.polygon("fill", at(x.time), y - 9, at(x.time) + 9, y, at(x.time), y + 9, at(x.time) - 9, y)
         end
     end
-    local n, need = require("music_run.power").cracks(a)
+    local Power = require("music_run.power")
+    local n, need = Power.cracks(a)
+    local clean, all = Power.clean(a)
     local list = {
-        { "Hits", m.hits, pink },
-        { "Saved by Flow", a.rescues or 0, mint },
-        { "Traps", a.traps or 0, mint },
+        { "Clean patterns", clean .. " / " .. all, mint },
+        { "Your best", math.max(r.cleanBest or 0, clean) .. " / " .. all, gold },
         { "Machine damage", math.floor(100 * math.min(1, n / need)) .. "%", { 1, 1, 1 } },
-        { "On beat", score.rhythm, gold },
+        { "Close shots", score.grazes, mint },
+        { "Hits", m.hits, pink },
     }
     for i, x in ipairs(list) do
         local px = 214 + (i - 1) * 170
@@ -429,14 +440,14 @@ return function(s)
     local pulse = sim.value(a.chart, "pulse", t)
     local steps = scenes and not a.chart.classic
     if steps then
-        -- Clean strikes charge a shield that takes one hit.
+        -- Close shots and clean bars charge the power. Full power also takes one hit.
         local full = score.flow >= 100
         g.setColor(0.3, 0.34, 0.5, 0.5)
         g.rectangle("fill", 34, 43, 186, 4, 2)
         g.setColor(mint[1], mint[2], mint[3], full and 0.7 + 0.3 * pulse or 0.75)
         g.rectangle("fill", 34, 43, 1.86 * score.flow, 4, 2)
         if full then
-            label(14, "SHIELD", 230, 34, mint)
+            label(14, "FULL POWER", 230, 34, mint)
         end
     end
     for i = 1, scenes and not steps and 0 or a.chart.plan and balance.lives or 5 do

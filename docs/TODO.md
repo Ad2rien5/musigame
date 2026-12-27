@@ -140,11 +140,22 @@ Measured cause: shots were erased around a hidden way, so the player only follow
 - [x] A strike leaves about half the room and a second way out. Relaxed calls it 1.4 seconds early and strikes at most every 1.3 seconds.
 - [x] Bullet rain uses one instrument and keeps one wide, sliding lane open. It is at most a third of the scenes.
 - [x] After a hit the next strikes stay away. On Relaxed a clean scene gives one life back.
-- [ ] Playtest: which scene was best and which was worst? Did anything still look random? Did you see the end of the song on Relaxed? Should the rain stay?
-- [ ] Only if that works: enemies, breaking the machine and one big moment per song come back.
-- [ ] Remove what is no longer used.
+- [x] Playtest: no. Bullets were left in one scene out of eight, so it was no bullet hell any more.
 
-## 17. Release
+## 17. The song is a boss fight
+
+Every round so far answered the last complaint by turning the whole game around. From here on the kind of game stays, and each round changes only the one thing that hurts most.
+
+- [x] Four of five scenes are a named bullet pattern: Spiral, Shockwave, Curtain, Weave and Crosslight. Gates, cover and spotlight are rests and come once at most.
+- [x] A pattern is one shape and one needle aimed at the place where the player stood. A drum sends a full wave, a soft step a thin one.
+- [x] All shots fly one step per beat, most of it on the beat, so they also pass the player on the beat.
+- [x] Close shots fill the ring around the ship. When the song opens up, the power hits the machine and every shot turns into points.
+- [x] The result screen counts clean patterns and keeps the best try, also for lost runs. R starts again at once.
+- [ ] Playtest: is it a bullet hell? Did the shots move with the music? Was the strike at the drop satisfying? Did you want another run at once?
+- [ ] Only if that works: small enemies and one special moment per song.
+- [ ] Remove what is no longer used (`classic` levels, single returned shots, traps).
+
+## 18. Release
 
 - [ ] Rewrite the tutorial, which still shows old attacks.
 - [ ] Ship designed campaign levels and build the missing stem maps.

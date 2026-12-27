@@ -34,6 +34,15 @@ function S.graze(a)
         s.rhythm = s.rhythm + 1
         a.perfect = a.time
     end
+    if a.chart.plan and a.chart.plan.scenes and not a.chart.classic then
+        local duel = balance.duel
+        if s.grazes == 1 and not a.notice then
+            a.notice = { time = a.time, text = "CLOSE SHOTS GIVE POWER. IT FIRES AT THE DROP" }
+        end
+        s.flow = math.min(100, s.flow + (perfect and duel.beat or duel.graze) * duel.share[a.chart.mode or "normal"])
+        s.points = s.points + (perfect and 60 or 25) * s.mult
+        return
+    end
     s.flow = math.min(100, s.flow + (perfect and 18 or 8) * worth(a.chart.plan and a.chart.plan.profile.difficulty))
     s.points = s.points + (perfect and 60 or 25) * s.mult * (s.bonus > a.time and 2 or 1)
 end

@@ -426,7 +426,7 @@ do
         g.time = k
         Report.mark(g, "hit", "strings")
     end
-    assert(Report.comment(g):find("the Strings") and Report.comment(g):find("first half") and #g.memory.marks == 4)
+    assert(Report.comment(g):find("the Weave") and Report.comment(g):find("first half") and #g.memory.marks == 4)
 end
 -- A rescue takes nearby shots out of the world, including their later parts.
 do

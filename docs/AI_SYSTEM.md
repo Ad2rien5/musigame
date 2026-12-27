@@ -9,7 +9,7 @@ What decides something here, how, and what it does not do.
 | Keeping a way out | Search through space and time | For every big strike, while playing | Yes |
 | Simulated players | Look-ahead search with reaction time and mistakes | During development | Yes, through balancing |
 | Director | Watches the last 15 seconds of movement by rules, then picks one of four choices per scene | While playing | Yes |
-| Risk model | Decision tree trained on simulated players, plus the measured effect of every choice | Before every scene | Yes |
+| Risk model | Decision tree trained on simulated players, plus the measured effect of every choice | Once in every scene | Yes |
 | Player memory | Running estimate per machine across runs, on the player's computer | Between runs | Yes |
 | Steering | Seek, flee, pursuit, flocking and others | AI Lab in the menu | Demonstration |
 
@@ -29,23 +29,23 @@ Before a big strike appears, `steps.lua` floods a grid of 48 × 24 cells through
 
 ## The Director answers the player
 
-`coach.lua` decides once, just before a scene starts, and keeps to it until the scene is over.
+`coach.lua` watches the first part of a scene, which always plays as the song wrote it. About a second before the pattern turns for the first time, on a bar line, it decides once. So the player sees the pattern before and after the answer. It keeps to it until the scene is over. Scenes last about twelve seconds, and the answer fills the last nine.
 
-| Choice | What changes | When it may come |
+| Choice | What changes from the second part on | When it may come |
 | --- | --- | --- |
 | Plain | Nothing | Always |
-| Calm | 40 percent wider gaps, 12 percent slower, only the plain part of the pattern, every other aimed shot | After a hit, or when earlier runs say this pattern is hard for the player. Never on Hell |
-| Grow | One part further, gaps 10 percent closer, 8 percent faster | After one scene without a hit, two on Relaxed, with more than half of the lives |
-| Hunt | More aimed shots on the snare | When the player waited through most of the last scene, was not hit in it and has more than half of the lives. Two other scenes come in between |
+| Calm | 50 percent wider gaps, 15 percent slower, only the plain part of the pattern, silence on soft steps, every other aimed shot | After a hit, or when earlier runs say this pattern is hard for the player. Never on Hell |
+| Grow | One part further, gaps 14 percent closer, 10 percent faster | After one scene without a hit, two on Relaxed, with more than half of the lives |
+| Hunt | The place where the player waits is closed: a ring marks it, stays there and bursts 1.2 seconds later on the snare. At most two in a scene, the second only for somebody who waits again. The gaps are 35 percent wider meanwhile, so there is room to leave | When the player did not leave a circle of 110 pixels for six seconds, was not hit lately and has more than half of the lives. Two other scenes come in between |
 
 It works like this:
 
-1. **Look.** Hits in the last two scenes, by this pattern and per minute, lives, close shots, waiting, edge running.
-2. **Judge.** The tree gives the chance of a hit in the coming scene as the song wrote it. The memory of earlier runs shifts it.
-3. **Aim.** Every mode has a chance it wants: 32 percent on Relaxed, 38 on Normal, 55 on Hell. Fewer lives lower it. Far above it the scene gets calmer, far below it fuller, near it nothing changes.
-4. **Say it.** One line under the name of the pattern tells the choice and the reason, for example `CALMER / the Weave hit you twice`. The result screen lists the two decisions that mattered most. Key 1 shows all chances and the aim.
+1. **Look.** Hits in this scene and the two before it, by this pattern and per minute, lives, close shots, waiting, edge running.
+2. **Judge.** The tree gives the chance of a hit in the rest of the scene as the song wrote it. The memory of earlier runs shifts it.
+3. **Aim.** Every mode has a chance it wants: 35 percent on Relaxed, 38 on Normal, 58 on Hell. Fewer lives lower it. Above it the scene gets calmer, below it fuller, near it nothing changes.
+4. **Show it.** Every machine has an eye that follows the player. At the decision it changes shape and color, a sound plays, and a large line tells the choice and the reason, for example `CALMER` and `the Weave hit you twice`. The result screen lists the two decisions that mattered most. Key 1 shows all chances and the aim.
 
-It never touches the song: the moments of the shots, the order of the scenes and the drops stay. The plan is not changed either, the Director works on copies. Rests stay as written. No choice comes three times in a row. Without a model a few plain rules decide.
+It never touches the song: the moments of the shots, the order of the scenes and the drops stay. The plan is not changed either, the Director works on copies. Rests and scenes of a single part stay as written. No choice comes three times in a row. Without a model a few plain rules decide.
 
 "AI Director" in the settings switches all of it off, "Adaptive difficulty" only calm and grow, and "AI learns your play" the memory, which is deleted then.
 
@@ -53,16 +53,14 @@ It never touches the song: the moments of the shots, the order of the scenes and
 
 `scripts/coach_runs.lua` lets players with four different reaction times play every song in every mode. Their choices are **drawn by lot**. If the Director had chosen, calm scenes would follow hits, and the data would say that calm is dangerous. With a lot the difference between two choices is what the choice did.
 
-`analysis/train.py` learns two things from it: a tree on 24 inputs that judges the situation, and one number per choice that says how it changes the odds of a hit. Songs never appear on both sides of a split. On six songs it had never seen its Brier score was 0.239, against 0.249 for always guessing the average, from 7,128 scenes. That is a small advantage, and a hit in one short scene is mostly chance. The effect of the choices is clearer, and it points the same way on songs that were not used for training:
+`analysis/train.py` learns two things from it: a tree on 24 inputs that judges the situation, and one number per choice that says how it changes the odds of a hit after the decision. Songs never appear on both sides of a split. There are 7,032 scenes. On six songs it had never seen, both together have a Brier score of 0.245, against 0.251 for always guessing the average. Testing every song once, in six groups, gives 0.233 against 0.244. That is a modest advantage, and a hit in nine seconds is mostly chance. The effect of the choices points the same way on songs that were not used for training:
 
 | Odds of a hit, compared with the plain scene | Training songs | Unseen songs |
 | --- | ---: | ---: |
-| Calm | 0.64 | 0.73 |
-| Grow | 1.12 | 1.36 |
-| Hunt | 1.10 | 1.59 |
+| Calm | 0.55 | 0.67 |
+| Grow | 1.06 | 1.51 |
+| Hunt | 1.30 | 1.82 |
 
-All songs together give the numbers in the game: 0.66, 1.19 and 1.25.
-
-The first version asked the tree for both. It hardly noticed the choices, never let a scene grow and hunted in half of all scenes. The numbers in [Testing](TESTING.md) show what the Director does now.
+The tree sees all four choices mixed. So the plain scene has a number of its own, and the game multiplies the odds of the tree with the number of the choice. An earlier version took the mix for the plain scene. It believed every player was in trouble and almost never let a scene grow.
 
 The label is a hit on a simulated player, not fun. Whether the answers feel right can only be told by people.

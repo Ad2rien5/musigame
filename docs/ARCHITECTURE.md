@@ -50,7 +50,7 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 
 - `warningTime` is when an attack is shown, `launchTime` when it starts to move and `impactTime` the moment in the music it belongs to. All are seconds from the start of the song.
 - Shots are straight rays on `flowClock`, a clock that jumps on every beat. Position = start + direction × speed × clock. Drawing, contact and forecasts share this formula.
-- The same song, mode and version always give the same plan. Nothing reads the title, the artist or the file name. The Director may play a scene of it calmer, fuller or with more aimed shots, on copies, and only `coach.lua` does that.
+- The same song, mode and version always give the same plan. Nothing reads the title, the artist or the file name. The Director may play a scene of it calmer, fuller or with traps for a waiting player, on copies, and only `coach.lua` does that.
 - Only the main thread makes sound sources. Workers send progress numbers and one result.
 - A map never changes during a run. A better one is used the next time the song is opened.
 - Constants for balancing are in `balance.lua`.

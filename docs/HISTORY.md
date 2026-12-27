@@ -146,6 +146,18 @@ Every round so far answered the last complaint by turning the whole game around.
 - The result screen counts clean patterns and keeps the best try, also for lost runs. R starts again at once.
 - Playtest: much better. This version is the base for everything that follows.
 
+### 18. The Director answers
+
+- A trained model and a memory of earlier runs choose for every scene: calmer, fuller, or more aimed shots for somebody who waits.
+- Playtest: not noticed. Only the aimed shots were felt, and they looked like all the others. The change came together with a new pattern, so there was no before and after, and its reason was one small line at the bottom edge.
+
+### 19. The machine watches, then answers
+
+- Decide inside the scene, on the bar where the pattern turns, about three seconds after it starts.
+- Give the machine an eye that follows the player and changes at the decision, with a sound and a large line.
+- Replace the extra aimed shots by a ring that closes the place where the player waits. It never follows.
+- Calm and grow change more than before.
+
 ## Version 17
 
 ### Version 17 timing checks

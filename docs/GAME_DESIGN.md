@@ -50,7 +50,7 @@ The player flies at 430 pixels per second, 215 with Shift. Relaxed is the defaul
 
 ## The machine answers
 
-Before every scene the AI looks at the player and may change one thing: calmer after trouble, fuller after clean scenes, more aimed shots for somebody who waits. It says so in one line. The song keeps its rhythm, and Hell never gets easier. See [AI](AI_SYSTEM.md).
+Every scene has a beginning that belongs to the song and an answer that belongs to the player. The machine watches with its eye. Then, on a bar line, it may change one thing: calmer after trouble, fuller after clean scenes, or it closes the place where somebody waits. The eye, a sound and one large line say so. The song keeps its rhythm, and Hell never gets easier.
 
 ## Power and score
 

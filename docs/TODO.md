@@ -5,7 +5,7 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 ## Next
 
 - [ ] Playtest version 18: did the melody lead the bullets? Did the change inside a scene help or confuse? Did the chorus grow? Did two songs feel different?
-- [ ] Playtest the Director: was a decision noticed, did its reason feel right, did the game seem to watch?
+- [ ] Playtest the Director again: was an answer noticed without being told, did its reason feel right, is the ring fair or annoying?
 - [ ] Rewrite the tutorial, which still shows attacks of version 17. After that `barrage.lua`, `barrage_view.lua` and `hunters.lua` can go.
 - [ ] Look again at Hell. The bot finishes 11 of 32 songs.
 

@@ -1,48 +1,42 @@
-# Verification
+# Testing
 
-The current release uses 32 recordings, eight policies and three starts per policy. Use the timing harness to check scheduled impacts and locked targets. Earlier tests below also cover historical mechanics. See [current design and benchmark](MUSIC_RUN.md).
+[GitHub runs all of this](../.github/workflows/checks.yml) for every push, on Windows, macOS and Linux.
 
-## Earlier implementation and reference material
+| Check | Command | Shows |
+| --- | --- | --- |
+| Rules | `for test in tests/*.lua; do lua "$test" \|\| break; done` | Patterns, contact, fairness, modes, drops, checkpoints, bundled songs |
+| Analysis | `python -m unittest discover -s tests -p 'test_*.py'` in the analyzer's environment | Features and training on made-up sound |
+| Real game | `love src/game --smoke` | Opens every bundled song and an unknown file, looks at all scenes, plays one to the result, exits with 0 or 1. Uses its own save folder |
+| Timing | `lua scripts/check_sync.lua src/game/assets/risk17.json src/game/assets/mr-*.json` | Every strike is announced and lands on a sound |
+| Style | `luacheck src/game` and `stylua --check` with the list in the workflow | |
 
+Lua 5.4 or newer is needed for the first and the fourth line. `lua scripts/simulate.lua <map>` prints what every simulated player reaches on one song.
 
-Run from the root with Lua 5.4 or newer, Luacheck and StyLua.
+## Version 18 on 32 local songs
 
-```sh
-set -e
-for test in tests/*.lua; do lua "$test"; done
-luacheck src/game
-stylua --check src/game/ai/behavior_tracker.lua src/game/ai/path_safety.lua src/game/ai/utility.lua src/game/config src/game/gameplay src/game/audio/spectrum.lua src/game/tutorial.lua tests/bots.lua tests/survival.lua tests/tutorial.lua
-python3 tests/benchmark.py --love /Applications/love.app/Contents/MacOS/love "Rock=/absolute/path/song.mp3"
-```
+One delayed, human-like bot per song and mode, with the usual six lives:
 
-The Python harness copies the game into a temporary directory, substitutes keyboard input and uses the separate musigame-benchmark save identity. Optional local files receive an additional full-duration invulnerable simulation. It prints the track name, beat count, four corner hit counts, dodge and random survival seconds, then latest first corner hit. The random policy uses deterministic oscillating inputs for repeatability. The dodge bot projects visible shots 200 ms forward and evaluates eight directions at 10 Hz. It never dashes.
+| Mode | Songs finished |
+| --- | ---: |
+| Relaxed | 32 of 32 |
+| Normal | 22 of 32 |
+| Hell | 11 of 32 |
 
-## Normal difficulty, macOS, LÖVE 11.5
+- Players that stand still or hide in a corner never finish.
+- No level has a moment without a way out.
+- 78 to 79 percent of waves pass the player on a beat. The aim was 80.
+- Patterns move the way the melody goes 93 percent of the time, 82 on the worst song.
+- A chorus is 18.6 percent faster than a verse.
 
-The 8.0 baseline at commit 177802d used the three original timing maps without decoded frequency envelopes. Seven of twelve stationary corners survived 60 seconds untouched. In 9.0 the three real mixes ran through automatic analysis with their linked genre. All twelve stationary runs took five hits. The change includes both scheduling and targeting. This comparison does not isolate a single algorithm.
+These are private recordings, so the numbers can only be repeated with your own collection. Bots see exact shapes. None of this measures fun.
 
-| Track | Dodge seconds | Random seconds | Latest first corner hit |
-| --- | ---: | ---: | ---: |
-| Thunderstruck | 60 | 33.29 | 5.68 |
-| Believer | 60 | 18.78 | 5.66 |
-| Şımarık | 60 | 20.68 | 5.01 |
-| Mountain King | 60 | 60 | 5.33 |
-| Turkish March | 60 | 27.10 | 5.61 |
-| Can Can | 60 | 31.24 | 4.81 |
-| Cipher | 60 | 41.48 | 5.63 |
-| The Complex | 60 | 17.53 | 5.22 |
-| Nova Protocol | 60 | 23.33 | 5.00 |
-| Orbit Shift | 60 | 23.33 | 5.00 |
-| Neon Transit | 32 | 27.73 | 5.00 |
-| Pompeii | 60 | 54.70 | 5.53 |
-| 2012 | 60 | 22.06 | 5.03 |
-| Monkeys Spinning Monkeys | 60 | 26.45 | 5.04 |
-| Cloud Dancer | 60 | 19.05 | 4.94 |
-| La Cucaracha | 60 | 22.99 | 7.57 |
-| The Entertainer | 60 | 22.73 | 5.39 |
+## With people
 
-Each observation ends at 60 seconds or the end of the song. Neon Transit lasts 32 seconds. All 68 stationary runs lost five lives. Dodge completed 17 of 17 windows and averaged 58.35 seconds versus 28.97 seconds for random movement. La Cucaracha exceeded six seconds on the source clock. Inspect rests before interpreting elapsed time as active time. A one-minute bot run cannot measure enjoyment, whole-song difficulty or rendering FPS.
+Use three songs the player does not know, once with sound and once without, in changing order. Ask:
 
-## Pending human checks
+1. Which sound told you that something was coming?
+2. Which hit felt unfair?
+3. Did two songs feel different?
+4. Do you want another run?
 
-Run three sessions with new recordings outside the benchmark set. Record track, difficulty, device, observed frame rate (F1), first hit, perceived cause, beat alignment and desire to retry. Compare the same launch geometry with J, then repeat with effects disabled. Verify that color, warning direction and timing remain readable. Record any impossible route with the source timestamp and input direction. Keep recordings private.
+Not tested by hand yet: sound and full analysis on Windows and Linux.

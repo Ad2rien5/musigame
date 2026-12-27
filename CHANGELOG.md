@@ -1,5 +1,17 @@
 # Changes
 
+## 18.0 · The song is a boss fight
+
+- Every song is a fight against one machine. Its scenes are named bullet patterns that step on the beat: Spiral, Shockwave, Curtain, Weave and Crosslight. Gates, cover and a spotlight give a rest.
+- The melody steers the patterns, scenes grow in parts at bar lines, and a chorus is faster and fuller than a verse.
+- Close shots charge power. At a drop it strikes the machine and clears the room. Enough of it breaks the machine.
+- Three modes, Relaxed, Normal and Hell, with their own records. Hold Shift to move slowly.
+- Each song gets its own colours, a figure drawn by its melody and a result screen with the map of the run.
+- All 14 bundled songs come with full maps. Nobody needs Python to play them.
+- Runs the same way on Windows, macOS and Linux. Unknown songs start everywhere from a quick estimate, file names may use any alphabet, and one script installs the full analysis.
+- Add a self test that plays the real game, and a ready Windows folder from every checked build.
+- Remove the engine of the earlier drafts and the paused level designer.
+
 ## 17.0 · Beat timing and recovery
 
 - Add optional local Beat This! timing and experimental All-In-One sections with independent fallbacks.

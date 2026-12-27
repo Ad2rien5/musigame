@@ -1,21 +1,55 @@
-# Music-driven bullet hell
+# Game design
 
-Movement is the only required input. The first challenge is reading the warning, then reaching a gap before a musical impact. Five difficulty bands describe levels. Their internal energy curves can rise and fall. See [current design and benchmark](MUSIC_RUN.md).
+**Goal:** a player who hears a beat knows what will move, before looking. The game must also work with the sound off, through its warnings.
 
-## Earlier implementation and reference material
+It is a bullet hell, and it stays one. Movement is the only input besides Shift for slow flight. There is no dash, no parry and no shoot button.
 
+## A song is a fight
 
-Survival wins the run. The optional boss adds a reason to take risks during the last energetic passage. Its 100 HP fall by 20 per landed counter. Defeating it awards 2,500 points. A timeout ends the fight without that bonus.
+The song is cut into scenes of 8 to 18 seconds at its bar lines. Each scene has one idea, chosen by its sound. Four of five are bullet patterns, the others are rests from them.
 
-| Action | Result |
-| --- | --- |
-| Walk | 625 world units/s. Shift reduces speed to 45% |
-| Dash | 0.15 s of invulnerability, 1.2 s cooldown |
-| Good | Within 160 ms, cooldown 0.8 s, 120 × combo near danger |
-| Perfect | Within 90 ms, cooldown 0.6 s, 300 × combo near danger and a 100-unit clearing pulse |
-| Near miss | Leave the 20-unit margin outside the hitbox for 50 × combo, once per shot |
-| Hit | Lose 20 HP, reset combo, 1.5 s grace |
+| Scene | Played by | What to do |
+| --- | --- | --- |
+| Spiral | Voice and melody | Fly around the record with its arms |
+| Shockwave | Drums | Slip through the rings |
+| Curtain | Bass | Sway with the falling notes |
+| Weave | Harmony | Swing between the strings |
+| Crosslight | Voice and cymbals | Move with the room between the beams |
+| The Drop, Speaker Wall, Spotlight | A rise, a heavy beat, a quiet voice | Gates, cover and a moving light. Each comes once at most |
 
-Timing windows shrink to at most 45% and 25% of a fast beat. Risk requires a nearby projectile or a pending area strike. Safe dashes give no points. Grazes raise the multiplier by 0.2 up to 5×. After three seconds without risk it falls by 0.3 per second. Passive survival earns eight points per second.
+How the song shows in the play:
 
-Amber shows future danger, pink shows live shots, mint identifies the player, purple marks launch points and gold highlights close escapes. A shrinking ring locks onto a stationary position. Walk outside before the flash. Silence suspends danger and leaves movement available.
+- **Beat:** all shots take one step per beat, most of it at once. A drum sends a full wave, a soft beat a thin one.
+- **Melody:** up pushes the pattern one way and down the other, at most 40 pixels per beat. The machine leans along.
+- **Form:** a scene has up to three parts at bar lines: plain, one thing turned around, both together. A pattern that comes back starts one part further. A chorus flies about 18 percent faster than a verse and stands a little closer.
+- **Silence:** everything freezes and nothing hurts.
+- **Drop:** the power of the player hits the machine, every shot in the air turns into points, and the song signs with a figure drawn by its own melody.
+
+## Fairness
+
+- Pink hurts, amber warns, mint helps. Nothing else uses these colours.
+- What is drawn is what hits. One mistake costs one life: a hit clears the shots nearby and gives two seconds of protection.
+- Aimed shots go to the place where the player stood when the amber line appeared. They never turn.
+- The ways through a pattern are as wide as the mode promises. A big strike leaves about half of the room.
+- Standing still and hiding in a corner always lose.
+
+## Modes
+
+The song sets the rhythm and one to five stars. The mode sets how much flies.
+
+| | Relaxed | Normal | Hell |
+| --- | ---: | ---: | ---: |
+| Shot speed, pixels per second | 105 to 138 | 128 to 170 | 160 to 220 |
+| Space between two shots, pixels | 152 | 126 | 92 |
+| Beats between two aimed shots | 8 | 5 | 3 |
+| Shots side by side when aimed, from three stars | 1 | 1 | 3 |
+| Warning before a big strike, seconds | 1.4 | 1.15 | 0.95 |
+| A clean scene gives a life back | yes | no | no |
+
+The player flies at 430 pixels per second, 215 with Shift. Relaxed is the default.
+
+## Power and score
+
+A shot that passes within 44 pixels gives power, more on the beat, and clean time gives a little. At a drop all of it hits the machine. About 60 percent of all the power a song offers breaks it, on the last beat of its last hot scene, for a bonus. Full power also takes one hit. Rank and stars come from clean parts, hits, rhythm and retries. The result screen shows the heat of the song, every hit and every clean pattern. Each mode has its own records.
+
+Long songs have checkpoints. Enter continues from the last one, R starts over.

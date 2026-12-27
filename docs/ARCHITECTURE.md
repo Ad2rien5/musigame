@@ -1,30 +1,65 @@
-# Runtime architecture
+# Architecture
 
-The V16 controller compiles cached audio features into a versioned profile and a deterministic phase plan. The runtime schedules warnings against source time, resolves aim and risk, validates routes and exposes one geometry for rendering and collisions. Simulation and the batch lab share this compiler. See [current design and benchmark](MUSIC_RUN.md).
-
-## Earlier implementation and reference material
-
+One rule holds everything together: the sound card owns the time. The simulation, the picture and the forecasts all ask the same functions where a shot is at a given moment of the song.
 
 ```mermaid
-flowchart TD
-    File[Library or local audio] --> Worker[Decode and analyze]
-    Worker --> Cache[(Versioned local chart)]
-    Cache --> Events[Validate timeline]
-    Events --> Schedule[Schedule by beat and phrase]
-    Source[Audio source time] --> Beat[Tempo and energy]
-    Beat --> Arena
-    Schedule --> Arena
-    Input[Movement and dash] --> Arena
-    Arena --> History[15 second history]
-    History --> Utility[Rank attacks]
-    Utility --> Safety[Forecast routes]
-    Safety --> Warning[Freeze launch positions]
-    Warning --> Arena
-    Arena --> UI[Render and feedback]
+flowchart LR
+    Song[Audio file] --> Quick[Quick estimate in Lua]
+    Song --> Full[Optional: Demucs and Beat This! in Python]
+    Quick --> Map[Song map, 25 values per second]
+    Full --> Map
+    Map --> Level[level: which part, how hard]
+    Level --> Orchestra[orchestra: bars and scenes]
+    Orchestra --> Show[show: patterns, shots, strikes]
+    Show --> Events[List of events]
+    Clock[Position in the song] --> Runtime
+    Events --> Runtime[runtime: 120 steps per second]
+    Input[Keys] --> Runtime
+    Runtime --> View[view and sound]
 ```
 
-The audio source owns elapsed time. The arena advances at most 1/240 second per simulation step. A seek starts a fresh arena and skips elapsed launch times. The worker sends fractional progress, an error string or a decoded result. Only the main thread builds playback sources.
+## Modules
 
-Automatic charts set `survival` and `director`. Each arena owns its history, shot arrays and collision state. Practice stores immutable launch copies per wave ID for comparisons. Steering and player-dependent hazards can still differ after launch. Manual JSON keeps authored patterns and uses the legacy steering manager. AI Lab retains the original steering sandbox.
+All paths are below `src/game`. Modules of the current game live in `music_run`.
 
-Scoring keys include the content digest, chart version and difficulty. A new analysis version leaves old scores and caches in place. Local links never belong in the repository.
+| Module | Job |
+| --- | --- |
+| `main.lua`, `front/`, `profile.lua`, `library.lua` | Window, menus, settings, song lists |
+| `system.lua` | The only file that knows Windows, macOS and Linux: file names, folders and commands |
+| `audio/tracks.lua`, `audio/analyze.lua` | Decode a file and make the quick estimate, in a thread |
+| `controller.lua`, `worker.lua` | Choose the best map, run the optional analysis in the background, count in, play, pause, retry |
+| `timeline.lua` | Check and attach a better beat grid |
+| `level.lua` | Difficulty, the part of the song that is played, its phases |
+| `tempo.lua` | Curves for the whole song: silence, heat, the clock that steps on beats, the way of the melody |
+| `orchestra.lua` | Cut the song into bars and scenes, mark the drops, hang everything before a chorus |
+| `groove.lua`, `signature.lua` | The repeating drum pattern and the figure of the melody |
+| `show.lua` | Give every scene an idea and write its waves, aimed shots, beams and strikes |
+| `attacks.lua`, `route.lua` | The three rests with a composed way out: gates, cover, spotlight |
+| `steps.lua` | Refuse a strike that would leave no way out |
+| `runtime.lua`, `machines.lua`, `impact.lua`, `shots.lua` | Move, collide, count close shots |
+| `power.lua`, `score.lua`, `memory.lua`, `report.lua` | Power, blows, checkpoints, points, the sentence on the result screen |
+| `view.lua`, `machine_view.lua`, `machine_body.lua`, `stage.lua` | Draw the run. None of them changes it |
+| `director.lua`, `risk.lua`, `habits.lua` | Watch the player, see [AI](AI_SYSTEM.md) |
+| `barrage.lua`, `barrage_view.lua`, `guide.lua` | The tutorial, which still uses shots of version 17 |
+| `smoke.lua` | The self test, `love src/game --smoke` |
+
+`arena.lua` and the folders `ai`, `gameplay` and `entities` hold the first game mode and the steering lab. See [history](HISTORY.md).
+
+## Rules worth keeping
+
+- `warningTime` is when an attack is shown, `launchTime` when it starts to move and `impactTime` the moment in the music it belongs to. All are seconds from the start of the song.
+- Shots are straight rays on `flowClock`, a clock that jumps on every beat. Position = start + direction × speed × clock. Drawing, contact and forecasts share this formula.
+- The same song, mode and version always give the same level. Nothing reads the title, the artist or the file name.
+- Only the main thread makes sound sources. Workers send progress numbers and one result.
+- A map never changes during a run. A better one is used the next time the song is opened.
+- Constants for balancing are in `balance.lua`.
+
+## Files on the player's computer
+
+| System | Save folder | Optional analyzer |
+| --- | --- | --- |
+| Windows | `%APPDATA%\LOVE\musigame` | `%LOCALAPPDATA%\MusigameAnalyzer` |
+| macOS | `~/Library/Application Support/LOVE/musigame` | `~/Library/Application Support/MusigameAnalyzer` |
+| Linux | `~/.local/share/love/musigame` | `~/.local/share/MusigameAnalyzer` |
+
+The ready Windows package saves in `%APPDATA%\musigame`. Maps are stored as `mr-<sha256 of the audio>-htdemucs-1.json`, beats as `v3-beat-<sha256>.json`. Bundled songs keep both in one file below `src/game/assets`.

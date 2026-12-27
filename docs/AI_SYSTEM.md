@@ -1,25 +1,36 @@
-# AI decisions
+# AI
 
-The V16 director uses a version 4 decision tree to estimate damage probabilities at warning time. It changes density and can target repeated camping. The musical timeline and reaction window remain fixed. Press 1 to inspect decisions, 2 for rhythm and 3 for audio layers. See [current design and benchmark](MUSIC_RUN.md).
+What decides something here, how, and what it does not do.
 
-## Earlier implementation and reference material
+| Part | Method | When | Changes the fight? |
+| --- | --- | --- | --- |
+| Hearing the song | Trained neural networks: Demucs separates four layers, Beat This! finds beats and bar starts | Once per song, optional, on the player's computer | Yes |
+| Writing the level | Rules and scoring over measured sound | Before the run | Yes |
+| Keeping a way out | Search through space and time | For every big strike, while playing | Yes |
+| Simulated players | Look-ahead search with reaction time and mistakes | During development | Yes, through balancing |
+| Risk model | Decision tree trained on simulated players | While playing | **Not in version 18 fights** |
+| Director | Rules over the last 15 seconds of movement | While playing | **Not in version 18 fights** |
+| Player memory | Running estimate per machine across runs, off by default | After a run | **Not in version 18 fights** |
+| Steering | Seek, flee, pursuit, flocking and others | AI Lab in the menu | Demonstration |
 
+We did not train the two audio networks. We use their published weights.
 
-Press F1 during a normal run. Stand still, leave the marked zone, then run along one edge. The overlay displays the active decision, movement speed and edge occupancy. F2 adds the audio measurements. Use P in the menu to demonstrate individual steering primitives separately.
+## Writing the level
 
-Movement samples arrive about ten times per second. The last 15 seconds supply path length, short-term velocity, direction reversals, hit and dash counts, grazes and an 8 × 5 occupancy histogram. The behavior rules prioritize stationary players, recovery after two hits, edge runners, passive players, aggressive play and loops. The histogram is diagnostic.
+`show.lua` compares the share of drums, bass, voice, harmony and cymbals in a scene with the usual share over 32 varied songs. The idea that stands out most wins, minus a penalty for ideas already used. No idea follows itself, a chorus keeps its own, and a rest is only allowed where nothing important happens. `signature.lua` turns the melody of the loudest scene into a figure and picks one of five families for it. All of this is deterministic: the same song always gives the same level.
 
-Six candidates compete on each scheduled warning. The score is 30% music, 30% movement response, 20% current pressure, 15% novelty and 5% difficulty. Fixed iteration order breaks ties. The last two accepted choices prevent a third consecutive repeat. Geometry depends on wave ID, so no wall-clock random seed is needed.
+## Keeping a way out
 
-| Choice | How to respond |
-| --- | --- |
-| Hunter | Change direction after the short steering phase |
-| Intercept | Break the predicted 0.65 s path |
-| Flank | Cross the space between opposed fans |
-| Sentinel | Step sideways out of the marked parallel lanes |
-| Surround | Leave through the missing arc |
-| Swarm | Move across the pack while separation, alignment and cohesion steer it |
+Before a big strike appears, `steps.lua` floods a grid of 48 × 24 cells through time, from the player's place, at 60 percent of the ship's speed. If the strike closed every path and there was one before, it is dropped. In development `scripts/fair.lua` proves for whole levels that a large part of the room stays reachable at every moment.
 
-After four active seconds inside a 100-unit radius, a separate strike locks the old position. The warning takes at least 0.8 s and aligns to a nearby upcoming beat where available. Silence pauses the timer. The strike checks collision once, then cools down.
+## Simulated players
 
-The path filter forecasts 12 occupancy slices over 1.5 s on a 32 × 18 grid. Walking can reach a diagonal neighbor in 125 ms. Existing and proposed launches are projected at cruising speed. If no route survives, retry with altered angle and spacing, then lower density, then skip. The filter approximates curved paths, pulse acceleration and cell boundaries. It cannot prove that every future route stays open.
+`scripts/run_bot.lua` plays with a reaction delay, a limited view into the future, one plan at a time and repeatable slips. It is how a change is measured before a person plays it. Others stand still, hide in a corner, sway or circle, and must lose. These players see the exact shapes of attacks, so they are no proof that a person has fun.
+
+## Director, risk model and memory
+
+The Director notices camping, edge running, circling and trouble. The risk model is a tree of depth six on 55 inputs that predicts whether an attack will hit. On six songs it had never seen, its Brier score was 0.077, against 0.101 for always guessing the average. Its training label is a hit on a simulated player, not fun.
+
+Both were built for the attacks of version 17, where they changed aim and density. The patterns of version 18 are written before the run, and nothing thins them out for one player. The Director still watches, and key 1 shows what it sees. The risk tree is loaded but not asked. The player memory collects only if switched on in the settings, and nothing reads it yet.
+
+**This is the largest open gap for a course about AI in games.** The next step in the [to-do list](TODO.md) is to let the Director act between scenes, where a change can be explained: repeat the pattern a player failed calmer, aim more often at someone who stands still, and add the third part of a pattern for someone who is never hit.

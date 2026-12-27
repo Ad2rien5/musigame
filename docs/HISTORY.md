@@ -1,0 +1,347 @@
+# History
+
+What earlier versions did and how version 18 was found. Nothing here describes the current game. Start with the [guide](MUSIC_RUN.md) for that, and see [Changes](../CHANGELOG.md) for a list by version.
+
+## How version 18 was found
+
+Every step below ended with a playtest, and its answer decided the next one. The engine of steps 1 to 16 was removed when version 18 was cleaned up. It is still in the Git history before `ffc6ff8`.
+
+Playtest of `9093b0a`: the Drum Kit felt scattered, some attacks showed no way out, note sounds were unpleasant and turning shots into collectibles weakened the escape.
+
+### 1. One readable shape at a time
+
+- Compose a route from melody, energy and beats. It never needs more than 70% of the player's speed.
+- Build four attacks around it: the ring, the columns, the kick ring and the hi-hat curtain.
+- Let one drum own each bar. The others only play along.
+- Remove collectible notes, their sounds and the screen-clearing wave.
+- Let a full Flow ring absorb one hit.
+
+Playtest of `6a31cd3`: no marker should show the way out and nothing should chase the player all song. The level needs a beginning, a middle and an end, and its tempo must follow the song.
+
+- Remove the route marker and the Needle. The hole in the attack and the melody are the only hints.
+- Choose a stretch of song that opens low, peaks late and comes down.
+- Drive shot speed, strike rate, density, route size and stage light from one heat curve.
+- Bring enemies in one by one after the opening, in bars where the machine rests.
+Playtest of `d85c84a`: the Equalizer is good, the other machines are not there yet and the game should react to the music much more. Measured cause: columns hit the player on the beat, but rings and curtains arrived at random moments.
+
+### 2. The danger lands on the beat
+
+- Move every shot in steps, so the world lunges on each beat.
+- Pick shot speeds that reach the opening exactly on a step.
+- Turn the arena into a record whose slices burst on the beat.
+- Give each drum its own attack: a jumping kick wave, crossing snare cuts and hi-hat rain.
+Playtest of `a403b4f`: stepped shots do not tire the eyes, but the drums still felt stiff. The kick wave needed two seconds to reach the player, too long for the ear to connect it to a kick.
+
+- Turn the kick into a solid shock that slams at once and walks one zone closer on every beat.
+- Punch the camera a little on real kicks.
+
+### 3. A living stage
+
+- Let the walls breathe with the bass, close in before the song opens up and let go on the rise.
+- Freeze everything in short gaps of the music. Nothing hurts until it returns.
+- Draw the sung melody as a light that pays Flow to those who stay near it. It is not a sign for the safe way.
+
+### 4. Song signature and drop escape
+
+- Give every song its own bullet pattern: the melody draws the outline, the drums choose the arms and the mix picks the family.
+- Introduce it plainly, add layers as the song heats up and combine it with a second pattern at the climax.
+- Scroll the arena for one scene, twice in long songs, with gates that arrive on beats. Nothing chases the player.
+- Make the flight harder: gates follow faster, some openings slide and the song's shots stream between them.
+- End the climax of 5-star songs with a medley of all machines.
+
+### 5. AI level designer
+
+- Propose machines, routes and elements per section, test them with bots and keep the best level per recording.
+- Score music fit, target difficulty, variety, returning phrases and visual simplicity.
+- Show the number of drafts and the reason for the choice on the preparing screen.
+- Confirm finalists with simulated players that did not take part in the search.
+
+### 6. New machines
+
+- Strings: the song plucks bands across the room and the player jumps between them.
+- Laser show: beams turn with the route and burn on the beat.
+- Cast three of five machines per song from its mix.
+
+### 7. Cover and spotlight
+
+- Cover: a wave sweeps the room and only the shadow of a block is safe. Used blocks break.
+- Spotlight: in a calm scene only the moving light is safe on the beat.
+- Let the designer place all special scenes, at most two kinds per song.
+
+### 8. Fighting back
+
+- Lure homing shots into enemies. A hunter mistakes the player for the enemy next to them.
+- Clean scenes crack the machine and enough cracks break it at the climax.
+
+### 9. Play screen
+
+- Song palette, lives around the ship, thin progress line and stronger moments.
+- Result screen with a heat map of the run. It lives in our own flow until we agree with Ad2rien5.
+
+### 10. An AI that knows the player
+
+- Estimate personal risk per machine across runs and design the next level with it.
+- Compare it with the default on unseen artificial players. It brings the weak machine earlier and calmer, but lands farther from the target difficulty (0.52 against 0.36 hits per minute), so it stays off until Settings switches it on.
+
+### 11. Strikes that play the song
+
+Playtest of `7147cdf`: cover and spotlight are clear, breaking the machine and the Strings are easy. Some songs looked random or out of time, and the game led the player too much. Measured cause: strikes filled the room and left one hole (98% of Equalizer strikes), so they could not come often and 81% of strong drum hits had no answer.
+
+- Trial with the Equalizer and the Drum Kit: many small strikes play the repeating drum pattern of the scene and only fills bring the big one.
+- Leave two ways open. The second is narrower and closer to the machine, is never marked, and near strikes pay points and Flow.
+- Playtest: the chorus changed the game, but not enough, and the game still chose the way.
+
+### 12. The machine plays the song with bullets
+
+Measured cause: shots were erased around a hidden way, so the player only followed the hole. In hot scenes fewer than 10 shots were flying about half of the time.
+
+- Give kick, snare, hi-hat, melody and bass their own shots on every machine, and never cut a pattern again.
+- Verse, build, chorus and bridge play different instruments. Everything hangs in the air for one beat before a chorus.
+- Smaller contact point and half speed while Shift is held.
+- Prove with a space-time search that at least 30% of the room stays reachable at every moment (`fair.lua`).
+
+### 13. A duel with the music
+
+- Every mode and star has its own number of shots in the air. The song sets the rhythm, no longer the crowd.
+- Four attacks look for the player: snares fire an aimed fan, hats a stream that follows, long notes a hunter and the chorus a closing ring.
+- Relaxed, Normal and Hell in the menu, with their own records. The first start is Relaxed.
+- Grazed shots wait for the next beat, fly back and hit the machine on the beat after it. Hits in an opening bar count twice.
+- A hit clears the shots nearby and marks the shot that caused it.
+- Playtest: no. Shots left on the beat but passed the player at random moments, they touched the ship without hurting it, and long stretches asked for no move.
+
+### 14. One step on every beat
+
+- The room is one big equalizer. Strikes are called in amber and land exactly on a drum: kicks raise columns, snares close rows, long notes ride a bar across the room, a bass drop closes half of it.
+- Every strike covers the place where the player stands. Two of the same kind close each other's gaps.
+- What is drawn is what hits. The ship is small, its hull is its hitbox, and it turns to glass while it is safe.
+- The earlier machines, shots and enemies stay in the code (`classic`) and in the tests, but the game does not play them.
+- Playtest: no. The feeling was meant, not the columns. The game has to stay a bullet hell.
+
+### 15. Shots that jump with the music
+
+- Kick, snare and melody each have a clock that moves only when they sound. Their shots jump one step and hang until the next hit. A silent instrument borrows the strongest sound after 1.2 seconds.
+- All five machines are back with their own patterns. A verse is one instrument, a chorus is two at a time.
+- The first row flies through the player, the next one through the gaps it left. A hunter hops after the player in the chorus.
+- Big strikes are accents only. Every machine has its own, on fills, chorus entries and every second or fourth bar.
+- Shots hit exactly as large as they are drawn. Clean bars fill the shield, near misses do nothing.
+- Playtest: no. Rows aimed at the player looked random, the next row closed every gap, even Relaxed was too much, and one idea carried the whole game.
+
+### 16. A show of changing scenes
+
+- Scenes last 8 to 15 seconds and have one idea each: drum kit, equalizer, record, strings, lasers, gates, cover, spotlight or bullet rain. The sound of the scene picks it, no idea follows itself, and a chorus keeps its own.
+- Strikes repeat the drum pattern of the bar and walk through the room in a fixed order. Nothing is aimed at the player.
+- A strike leaves about half the room and a second way out. Relaxed calls it 1.4 seconds early and strikes at most every 1.3 seconds.
+- Bullet rain uses one instrument and keeps one wide, sliding lane open. It is at most a third of the scenes.
+- After a hit the next strikes stay away. On Relaxed a clean scene gives one life back.
+- Playtest: no. Bullets were left in one scene out of eight, so it was no bullet hell any more.
+
+### 17. The song is a boss fight
+
+Every round so far answered the last complaint by turning the whole game around. From here on the kind of game stays, and each round changes only the one thing that hurts most.
+
+- Four of five scenes are a named bullet pattern: Spiral, Shockwave, Curtain, Weave and Crosslight. Gates, cover and spotlight are rests and come once at most.
+- A pattern is one shape and one needle aimed at the place where the player stood. A drum sends a full wave, a soft step a thin one.
+- All shots fly one step per beat, most of it on the beat, so they also pass the player on the beat.
+- Close shots fill the ring around the ship. When the song opens up, the power hits the machine and every shot turns into points.
+- The result screen counts clean patterns and keeps the best try, also for lost runs. R starts again at once.
+- Playtest: much better. This version is the base for everything that follows.
+
+## Version 17
+
+### Version 17 timing checks
+
+Beat This! ran on 32 local recordings. The game used 24 new grids and kept eight stem grids. Across complete recordings the selected grids contained 15,302 beats, compared with 11,947 previously. The mean per-song share of beats within 50 ms of prominent broadband attacks was 67.48% for the stem grid, 64.86% for Beat This! alone and 67.50% after selection. Selection uses that same proxy, which cannot validate the choice independently. More detected beats can also indicate a switch to double time.
+
+On an independent 120 BPM synthetic click sequence, one-to-one F1 within 50 ms was 0.989 for beats and 0.667 for downbeats. All-In-One ran on eight 30-second excerpts. Six included a segment of 70 ms or less. A full-track attempt approached the disk reserve and was interrupted. No excerpt became a live section map. The benchmark uses local phrases throughout.
+
+The selected levels spent 43% of their time in the inferred Chorus phase. Peak exits triggered 106 three-second recovery windows. Existing groups can remain active during those windows. Crystal rain has at most 18 columns so its initial center spacing stays at least 64 units across the arena.
+
+### Version 17 local benchmark
+
+Using 32 four-stem charts, eight bots and three starts per chart produced 27,650 completed attack examples. The depth-six tree fitted on 20 tracks scored 0.0767 Brier on six test tracks against 0.1007 for constant risk. Six separate validation tracks selected the depth. The shipped model was refitted on all 32 tracks. Difficulty tuning considered aggregate bot results across the collection. Treat the results as regression checks. An independent gameplay study would require new recordings and human players.
+
+The delayed bot finished 85/96 attempts, up from 66/96 in V16. The levels now last 70.32–289.64 seconds and the bot uses the actual warning timestamp. The changed windows, rules and observations prevent attributing the difference to training alone. Stationary and corner policies both finished 0/96. The delayed policy encountered at least eight families per run. In six attempts a family still exceeded 30% of accepted attacks.
+
+| Stars | Delayed bot clears | Mean hits |
+| --- | ---: | ---: |
+| 1 | 24/24 | 1.3 |
+| 2 | 29/30 | 2.0 |
+| 3 | 14/15 | 3.3 |
+| 4 | 10/15 | 4.2 |
+| 5 | 8/12 | 4.2 |
+
+The three- and five-star clear rates exceeded the initial targets. The small samples warrant human testing before increasing pressure. In a separate invulnerable traversal the release tree scheduled 1,800 impacts, all within 50 ms of a chosen beat. The harness verified 147 target locks and counted up to 135 live projectiles. Consecutive attacks repeated in 5.4% of cases. No damaging groups were active on 23% of frames, above the 15–20% rest target. This checks simulation timing against its own grid. It cannot measure output latency.
+
+Eight tracks passed short muted and audible playback checks. The 200-projectile stress loop averaged 58.97 FPS with a worst sampled route search of 28.54 ms. The stress case exceeds the normal 170-shot limit and can miss the 60 FPS frame budget.
+
+### Version 16 local benchmark
+
+All 32 recordings used four stems. The 20/6/6 split yielded 28,232 examples in total. Depth 6 achieved a held-out Brier score of 0.0681 against a constant 0.0846. The release tree was refitted on all 32 songs. The selected levels ranged from 66 to 245.52 seconds.
+
+Completed attempts out of 96 per policy with each version's evaluation tree and three initial positions per song are shown below. Window lengths changed between releases. The comparison cannot isolate training effects.
+
+| Policy | v15 | v16 |
+| --- | ---: | ---: |
+| Stationary | 0 | 0 |
+| Corner | 0 | 0 |
+| Circle | 1 | 0 |
+| Aggressive | 52 | 26 |
+| Guided | 58 | 51 |
+| Cautious | 52 | 43 |
+| Delayed | 83 | 66 |
+| Grazer | 65 | 36 |
+
+The delayed policy finished 22 of 30 difficulty-three runs. It encountered at least seven families in each attempt. In eight of 96 runs a family exceeded 30% of accepted attacks. This diversity target remains open. The two most frequent families accounted for about 33% of groups combined, down from about 64%.
+
+The release tree produced 2,224 scheduled impacts on 31 reliable beat grids at 60 Hz. All appeared within 50 ms of a grid beat. The harness also checked 216 locked target crossings across all tracks. The remaining song used transient timing. This measures simulation accuracy, not device latency or player perception.
+
+A macOS LÖVE stress loop drew 200 projectiles and ran a route forecast every 15 frames. Over 300 measured frames it averaged 59.99 FPS with a maximum sampled forecast time of 9.92 ms. This synthetic load exceeds the normal two-group cap. The window had previously been throttled to 30 Hz. After 20 consecutive slow presentation intervals during play, macOS pacing temporarily switches to a 60 Hz software limit. The previous window setting returns on leaving play.
+
+Eight local tracks passed short muted and audible playback checks. A human listening comparison remains necessary to assess fairness, rhythm prediction and replay appeal.
+
+## Survival, versions 8 to 12
+
+The first game mode. `love src/game --legacy` and V still open it for the regression tests.
+
+### Rules
+
+Survival wins the run. The optional boss adds a reason to take risks during the last energetic passage. Its 100 HP fall by 20 per landed counter. Defeating it awards 2,500 points. A timeout ends the fight without that bonus.
+
+| Action | Result |
+| --- | --- |
+| Walk | 625 world units/s. Shift reduces speed to 45% |
+| Dash | 0.15 s of invulnerability, 1.2 s cooldown |
+| Good | Within 160 ms, cooldown 0.8 s, 120 × combo near danger |
+| Perfect | Within 90 ms, cooldown 0.6 s, 300 × combo near danger and a 100-unit clearing pulse |
+| Near miss | Leave the 20-unit margin outside the hitbox for 50 × combo, once per shot |
+| Hit | Lose 20 HP, reset combo, 1.5 s grace |
+
+Timing windows shrink to at most 45% and 25% of a fast beat. Risk requires a nearby projectile or a pending area strike. Safe dashes give no points. Grazes raise the multiplier by 0.2 up to 5×. After three seconds without risk it falls by 0.3 per second. Passive survival earns eight points per second.
+
+Amber shows future danger, pink shows live shots, mint identifies the player, purple marks launch points and gold highlights close escapes. A shrinking ring locks onto a stationary position. Walk outside before the flash. Silence suspends danger and leaves movement available.
+
+### Architecture
+
+```mermaid
+flowchart TD
+    File[Library or local audio] --> Worker[Decode and analyze]
+    Worker --> Cache[(Versioned local chart)]
+    Cache --> Events[Validate timeline]
+    Events --> Schedule[Schedule by beat and phrase]
+    Source[Audio source time] --> Beat[Tempo and energy]
+    Beat --> Arena
+    Schedule --> Arena
+    Input[Movement and dash] --> Arena
+    Arena --> History[15 second history]
+    History --> Utility[Rank attacks]
+    Utility --> Safety[Forecast routes]
+    Safety --> Warning[Freeze launch positions]
+    Warning --> Arena
+    Arena --> UI[Render and feedback]
+```
+
+The audio source owns elapsed time. The arena advances at most 1/240 second per simulation step. A seek starts a fresh arena and skips elapsed launch times. The worker sends fractional progress, an error string or a decoded result. Only the main thread builds playback sources.
+
+Automatic charts set `survival` and `director`. Each arena owns its history, shot arrays and collision state. Practice stores immutable launch copies per wave ID for comparisons. Steering and player-dependent hazards can still differ after launch. Manual JSON keeps authored patterns and uses the legacy steering manager. AI Lab retains the original steering sandbox.
+
+Scoring keys include the content digest, chart version and difficulty. A new analysis version leaves old scores and caches in place. Local links never belong in the repository.
+
+### Director
+
+Press F1 during a normal run. Stand still, leave the marked zone, then run along one edge. The overlay displays the active decision, movement speed and edge occupancy. F2 adds the audio measurements. Use P in the menu to demonstrate individual steering primitives separately.
+
+Movement samples arrive about ten times per second. The last 15 seconds supply path length, short-term velocity, direction reversals, hit and dash counts, grazes and an 8 × 5 occupancy histogram. The behavior rules prioritize stationary players, recovery after two hits, edge runners, passive players, aggressive play and loops. The histogram is diagnostic.
+
+Six candidates compete on each scheduled warning. The score is 30% music, 30% movement response, 20% current pressure, 15% novelty and 5% difficulty. Fixed iteration order breaks ties. The last two accepted choices prevent a third consecutive repeat. Geometry depends on wave ID, so no wall-clock random seed is needed.
+
+| Choice | How to respond |
+| --- | --- |
+| Hunter | Change direction after the short steering phase |
+| Intercept | Break the predicted 0.65 s path |
+| Flank | Cross the space between opposed fans |
+| Sentinel | Step sideways out of the marked parallel lanes |
+| Surround | Leave through the missing arc |
+| Swarm | Move across the pack while separation, alignment and cohesion steer it |
+
+After four active seconds inside a 100-unit radius, a separate strike locks the old position. The warning takes at least 0.8 s and aligns to a nearby upcoming beat where available. Silence pauses the timer. The strike checks collision once, then cools down.
+
+The path filter forecasts 12 occupancy slices over 1.5 s on a 32 × 18 grid. Walking can reach a diagonal neighbor in 125 ms. Existing and proposed launches are projected at cruising speed. If no route survives, retry with altered angle and spacing, then lower density, then skip. The filter approximates curved paths, pulse acceleration and cell boundaries. It cannot prove that every future route stays open.
+
+### Analysis
+
+1. Decode locally. Cache validated chart JSON using SHA-256, genre and analysis version 9. The digest only identifies a cache entry and score. On cache hits recompute visual envelopes and rests.
+2. Sample 10 ms frames. Two filters split low, middle and high energy. A 256-point Hann-windowed FFT measures positive spectral change. Combine it with weighted band changes to find onsets with a 150 ms refractory period.
+3. Estimate pulse spacing with onset autocorrelation over eight seconds, moving two seconds per estimate. Accept 60–180 BPM candidates with at least 35% onset support. Briefly carry the last reliable estimate and suppress likely octave jumps. Otherwise use energy and separated onsets.
+4. Classify energy transitions. Compare normalized RMS and three band averages to reuse similar phrase IDs. This is a timbral similarity heuristic. It does not identify lyrics, instruments or exact chorus boundaries.
+5. Schedule volleys on a subset of beats. Fill long gaps from audible attack templates. The Director chooses directions and forms at warning time. Local tempo and energy drive cruising speed up to 1.65×. Short pulses can reach 2.5×. Player velocity stays constant.
+6. Very low energy lasting at least 250 ms freezes danger. Thawing grants 150 ms of grace. A track with no audible events is rejected.
+
+F2 shows tempo, relative speed, confidence and band activity. Confidence describes the last stored tempo marker, not a calibrated probability. Changes to feature extraction require a cache version bump.
+
+### Chart format
+
+Export a nonempty JSON array sorted by time, as in [Orbit Shift](../src/game/assets/orbit.json).
+The minimal format remains supported.
+
+```json
+[
+  {"time": 0, "type": "seek", "intensity": 0.6, "parameters": {"bullet_count": 8, "speed": 150}},
+  {"time": 3, "type": "explode", "pattern": "burst", "duration": 4, "warning": 0.6, "direction": 1.57, "intensity": 0.9, "parameters": {"bullet_count": 24, "speed": 220}}
+]
+```
+
+Time is seconds from track start through duration. Use a steering name
+from the table, or `bass_explosion` as an alias for `explode`. Intensity
+is 0–1, count is 1–64 and speed is 1–600 px/s before difficulty scaling.
+
+Alternatively wrap the array in an object with an `events` field.
+Optional metadata includes `bpm`, sorted `beats` in seconds, `director`
+and `boss` booleans. Explicit beats enable timed dashes. Imported charts disable Director overrides. BPM alone sets cruising speed. Optional sorted arrays `tempos` and `sections` describe local changes. Each entry has a `time` in seconds and either a `bpm` (0 for energy only) or a `kind` (intro, build, drop, breakdown or finale). Boss mode requires at least 35 seconds and replaces events
+starting in the final 35 seconds. See [Nova Protocol](../src/game/assets/nova.json).
+
+Built-in and automatically analyzed tracks use section-dependent spacing.
+External charts retain their authored times unless they opt in with `sync: true`
+and at least four beats. Optional `accents` contains one object per beat with
+`strength` from 0 to 1 and `band` set to bass, mid or high.
+
+Optional event fields
+
+- `pattern` selects ai, burst, spiral, laser, rain, wall, gate, tunnel, crossfire or ring.
+  Explicit patterns override steering. Default is ai except explode uses burst.
+- `duration` is 0.1–30 s (default 4). Laser exposure is capped at 0.4 s.
+- `warning` is 0–5 s (default 0.6), clipped to track start.
+- `direction` sets the initial radial angle in radians.
+
+Waves coexist until expiration. The song clock drives simulation with
+substeps no longer than 1/240 s. [rxi/json.lua v0.1.2](https://github.com/rxi/json.lua/tree/v0.1.2)
+is vendored with its MIT notice.
+
+### Benchmark
+
+The Python harness copies the game into a temporary directory, substitutes keyboard input and uses the separate musigame-benchmark save identity. Optional local files receive an additional full-duration invulnerable simulation. It prints the track name, beat count, four corner hit counts, dodge and random survival seconds, then latest first corner hit. The random policy uses deterministic oscillating inputs for repeatability. The dodge bot projects visible shots 200 ms forward and evaluates eight directions at 10 Hz. It never dashes.
+
+#### Normal difficulty, macOS, LÖVE 11.5
+
+The 8.0 baseline at commit 177802d used the three original timing maps without decoded frequency envelopes. Seven of twelve stationary corners survived 60 seconds untouched. In 9.0 the three real mixes ran through automatic analysis with their linked genre. All twelve stationary runs took five hits. The change includes both scheduling and targeting. This comparison does not isolate a single algorithm.
+
+| Track | Dodge seconds | Random seconds | Latest first corner hit |
+| --- | ---: | ---: | ---: |
+| Thunderstruck | 60 | 33.29 | 5.68 |
+| Believer | 60 | 18.78 | 5.66 |
+| Şımarık | 60 | 20.68 | 5.01 |
+| Mountain King | 60 | 60 | 5.33 |
+| Turkish March | 60 | 27.10 | 5.61 |
+| Can Can | 60 | 31.24 | 4.81 |
+| Cipher | 60 | 41.48 | 5.63 |
+| The Complex | 60 | 17.53 | 5.22 |
+| Nova Protocol | 60 | 23.33 | 5.00 |
+| Orbit Shift | 60 | 23.33 | 5.00 |
+| Neon Transit | 32 | 27.73 | 5.00 |
+| Pompeii | 60 | 54.70 | 5.53 |
+| 2012 | 60 | 22.06 | 5.03 |
+| Monkeys Spinning Monkeys | 60 | 26.45 | 5.04 |
+| Cloud Dancer | 60 | 19.05 | 4.94 |
+| La Cucaracha | 60 | 22.99 | 7.57 |
+| The Entertainer | 60 | 22.73 | 5.39 |
+
+Each observation ends at 60 seconds or the end of the song. Neon Transit lasts 32 seconds. All 68 stationary runs lost five lives. Dodge completed 17 of 17 windows and averaged 58.35 seconds versus 28.97 seconds for random movement. La Cucaracha exceeded six seconds on the source clock. Inspect rests before interpreting elapsed time as active time. A one-minute bot run cannot measure enjoyment, whole-song difficulty or rendering FPS.

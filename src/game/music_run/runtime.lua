@@ -652,7 +652,10 @@ function M.update(a, at, dx, dy)
                 end
                 if touched then
                     a.damage = a.damage or {}
-                    local source = e.aim and "aimed shots" or e.kind == "trap" and "the trap" or e.machine or e.kind
+                    local source = e.aim and "aimed shots"
+                        or e.kind == "trap" and "the trap"
+                        or e.machine
+                        or e.kind
                     a.damage[source] = (a.damage[source] or 0) + 1
                     if a.damage[source] > (a.damage[a.worst] or 0) then
                         a.worst = source

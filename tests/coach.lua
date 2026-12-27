@@ -142,7 +142,11 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
                 local n = 0
                 Coach.extra(a, s, function(_, q)
                     spares, n = spares + 1, n + 1
-                    assert(q.shot == "trap" and math.abs(q.time - q.warningTime - balance.coach.trap.warn) < 1e-6 and q.scene == s)
+                    assert(
+                        q.shot == "trap"
+                            and math.abs(q.time - q.warningTime - balance.coach.trap.warn) < 1e-6
+                            and q.scene == s
+                    )
                     assert(not before or q.time - before >= 1.8 - 1e-6, "two traps at once")
                     before = q.time
                     -- It stays where the player was. Leaving it takes less than half a second.

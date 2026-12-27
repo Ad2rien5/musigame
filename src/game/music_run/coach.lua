@@ -79,12 +79,7 @@ end
 --- Remember since when the player has not left a place, and decide in time.
 function C.watch(a, scene)
     local p, spot, rule = a.player, a.coach.spot, balance.coach
-    if
-        not scene
-        or scene.special
-        or not spot
-        or (p.x - spot.x) ^ 2 + (p.y - spot.y) ^ 2 > rule.place ^ 2
-    then
+    if not scene or scene.special or not spot or (p.x - spot.x) ^ 2 + (p.y - spot.y) ^ 2 > rule.place ^ 2 then
         a.coach.spot = { x = p.x, y = p.y, time = a.time }
     end
     local turn = scene and C.turn(scene)

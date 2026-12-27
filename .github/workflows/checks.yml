@@ -2,6 +2,8 @@ name: Musigame checks
 on: [push, pull_request]
 permissions:
   contents: read
+env:
+  LOVE: https://github.com/love2d/love/releases/download/11.5
 jobs:
   verify:
     runs-on: ubuntu-24.04
@@ -14,11 +16,7 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           version: v2.7.0
-          args: --check src/game/ai/behavior_tracker.lua src/game/ai/path_safety.lua src/game/ai/utility.lua src/game/config src/game/gameplay src/game/audio/spectrum.lua src/game/tutorial.lua tests/bots.lua tests/survival.lua tests/tutorial.lua src/game/music_run tests/music_run.lua tests/adaptive_run.lua scripts/run_bot.lua scripts/report.lua scripts/simulate.lua tests/risk.lua tests/hunters.lua tests/barrage.lua tests/level.lua tests/voices.lua tests/show.lua tests/duel.lua tests/timeline.lua scripts/check_sync.lua
-      - name: Lua simulation suite
-        run: |
-          set -e
-          for test in tests/*.lua; do lua5.4 "$test"; done
+          args: --check src/game/ai/behavior_tracker.lua src/game/ai/path_safety.lua src/game/ai/utility.lua src/game/config src/game/gameplay src/game/audio/spectrum.lua src/game/tutorial.lua src/game/system.lua src/game/smoke.lua src/game/music_run scripts tests/bots.lua tests/survival.lua tests/tutorial.lua tests/music_run.lua tests/adaptive_run.lua tests/risk.lua tests/hunters.lua tests/barrage.lua tests/level.lua tests/voices.lua tests/habits.lua tests/show.lua tests/duel.lua tests/timeline.lua tests/songs.lua
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -33,3 +31,108 @@ jobs:
           unzip -tq release.love
           unzip -Z1 release.love | grep -Fx main.lua
           if unzip -Z1 release.love | grep -Ei '\.mp3$|preferences\.json|scores\.json'; then exit 1; fi
+
+  # Every system runs the rules in plain Lua and then plays the real game.
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-14]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      ALSOFT_DRIVERS: "null"
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - uses: leafo/gh-actions-lua@v11
+        with:
+          luaVersion: "5.4"
+      - name: Lua simulation suite
+        run: |
+          for test in tests/*.lua; do lua "$test" || exit 1; done
+      - name: Get LÖVE 11.5
+        run: bash scripts/ci_love.sh
+      - name: Play every bundled song and one unknown file
+        timeout-minutes: 15
+        run: eval "$GAME src/game --smoke"
+      - if: always()
+        name: Collect pictures
+        run: |
+          mkdir -p pictures
+          for save in "$APPDATA/LOVE" "$HOME/Library/Application Support/LOVE" "$HOME/.local/share/love"; do
+            cp "$save"/musigame-smoke/smoke-*.png pictures/ 2>/dev/null || true
+          done
+          ls pictures
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures-${{ runner.os }}
+          path: pictures
+          if-no-files-found: ignore
+
+  # The optional analysis takes long to install. Ask for this job by writing
+  # [analyzer] into the commit message.
+  analyzer:
+    if: contains(github.event.head_commit.message, '[analyzer]')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-14]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      ALSOFT_DRIVERS: "null"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install as a player would
+        run: python scripts/setup_analyzer.py
+      - name: Get LÖVE 11.5
+        run: bash scripts/ci_love.sh
+      - name: Analyse a new song from inside the game
+        timeout-minutes: 30
+        run: eval "$GAME src/game --smoke full"
+
+  # A folder that runs on Windows without installing anything.
+  windows:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the package
+        run: |
+          curl -fsSL -o love.zip "$LOVE/love-11.5-win64.zip" && unzip -q love.zip
+          mkdir -p package/Musigame
+          git archive --format=zip --output=package/Musigame-18.love HEAD:src/game
+          cat love-11.5-win64/love.exe package/Musigame-18.love > package/Musigame/Musigame.exe
+          cp love-11.5-win64/*.dll package/Musigame/
+          cp love-11.5-win64/license.txt package/Musigame/LOVE-license.txt
+          cp src/game/CREDITS.md package/Musigame/CREDITS.txt
+          ls -la package package/Musigame
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Musigame-18-Windows
+          path: package/Musigame
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Musigame-18-love-file
+          path: package/Musigame-18.love
+      - name: Start the package itself
+        timeout-minutes: 10
+        env:
+          ALSOFT_DRIVERS: "null"
+        run: |
+          curl -fsSL -o mesa.7z https://github.com/pal1000/mesa-dist-win/releases/download/24.2.7/mesa3d-24.2.7-release-msvc.7z
+          7z x -y mesa.7z x64/opengl32.dll x64/libgallium_wgl.dll > /dev/null
+          cp x64/*.dll package/Musigame/
+          powershell -Command "exit (Start-Process package/Musigame/Musigame.exe -ArgumentList '--smoke' -Wait -PassThru).ExitCode"

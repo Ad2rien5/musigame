@@ -1,5 +1,6 @@
 local Events = require("audio.events")
 local analyze = require("audio.analyze")
+local System = require("system")
 local Tracks = {}
 
 local json=require("vendor.json")
@@ -21,18 +22,14 @@ local function digest(bytes)
 end
 
 local function read(path)
-    local f = assert(io.open(path,"rb"))
-    local bytes = f:read(64*1024*1024+1)
-    f:close()
-    assert(bytes and #bytes <= 64*1024*1024,"File exceeds 64 MB")
+    local bytes = assert(System.read(path,64*1024*1024+1),"File not found")
+    assert(#bytes <= 64*1024*1024,"File exceeds 64 MB")
     return bytes
 end
 
 function Tracks.preview(path)
-    local file=io.open(path,"rb")
-    if not file then return end
-    file:close()
-    return love.audio.newSource(love.filesystem.newFileData(read(path),path:match("[^/]+$")),"stream")
+    if not System.exists(path) then return end
+    return love.audio.newSource(love.filesystem.newFileData(read(path),path:match("[^/\\]+$")),"stream")
 end
 
 function Tracks.decode(path,progress,genre,demo)

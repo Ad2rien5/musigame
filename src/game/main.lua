@@ -8,7 +8,8 @@ local Arena=require("arena")
 local Library=require("library")
 local Lesson=require("tutorial")
 local Profile=require("profile")
-local Run=require('music_run.controller')
+local Run=require("music_run.controller")
+local System=require("system")
 local s={state="menu"}
 local function stopPreview()
     if s.preview then s.preview:stop() end
@@ -33,7 +34,9 @@ end
 
 function love.load(args)
     s.legacyTest=args and args[1]=="--legacy"
-    love.filesystem.setIdentity("musigame")
+    -- The self test plays by itself and keeps its own save folder.
+    local smoke=args and args[1]=="--smoke" and require("smoke")
+    love.filesystem.setIdentity(smoke and "musigame-smoke" or "musigame")
     Profile.load(s)
     love.window.setMode(1280,720,{resizable=true,minwidth=640,minheight=360})
     love.window.setTitle("Musigame")
@@ -48,6 +51,7 @@ function love.load(args)
         s.track=Tracks.demo()
         Profile.refresh(s)
     end
+    if smoke then smoke.start(s,args[2]=="full") end
 end
 
 local function back()
@@ -200,9 +204,7 @@ local function action(name)
         attempt(function()
             if name=="select" and s.catalog[s.cursor].localFile then
                 local entry=s.catalog[s.cursor]
-                local file=entry.path and io.open(entry.path,"rb")
-                if file then file:close() end
-                selectFile(file and entry.path or Tracks.choose(),entry)
+                selectFile(System.exists(entry.path) and entry.path or Tracks.choose(),entry)
                 return
             end
             local entries=Tracks.catalog()

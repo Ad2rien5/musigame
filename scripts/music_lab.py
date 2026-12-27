@@ -9,9 +9,10 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-SUPPORT = Path.home() / "Library/Application Support"
-SAVE = SUPPORT / "LOVE/musigame"
-PYTHON = SUPPORT / "MusigameAnalyzer/venv/bin/python"
+sys.path.insert(0, str(ROOT / "analysis"))
+from places import MUSIC, SAVE, python  # noqa: E402
+
+PYTHON = python()
 EXT = {".mp3", ".ogg", ".wav"}
 
 
@@ -26,7 +27,7 @@ def analyze(path, lua):
         chart = bundled
     if not chart.exists():
         if not PYTHON.exists():
-            raise ValueError("Run scripts/setup-music-run.sh first")
+            raise ValueError("Run scripts/setup_analyzer.py first")
         with tempfile.TemporaryDirectory(dir=SAVE) as work:
             temp = Path(work) / name
             subprocess.run([PYTHON, ROOT / "analysis/analyze.py", path, temp], check=True)
@@ -49,7 +50,7 @@ def main():
     if not lua:
         parser.error("Lua 5.4 or newer is required")
     files = []
-    for path in args.paths or ([] if args.linked else [Path.home() / "Music/Musigame"]):
+    for path in args.paths or ([] if args.linked else [MUSIC]):
         if path.is_dir():
             files.extend(sorted(p for p in path.iterdir() if p.suffix.lower() in EXT))
         else:

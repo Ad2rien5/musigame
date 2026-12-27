@@ -9,9 +9,8 @@ import numpy as np
 import soundfile as sf
 from scipy import signal
 from analyze import compose, norm, RATE, FPS
+from places import MUSIC, SAVE
 
-SAVE = Path.home() / "Library/Application Support/LOVE/musigame"
-MUSIC = Path.home() / "Music/Musigame"
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -28,7 +27,7 @@ def key(text):
 
 def index():
     SAVE.mkdir(parents=True, exist_ok=True)
-    titles = re.findall(r'\{"([^"]+)","([^"]+)","([^"]+)"\}', (ROOT / "src/game/library.lua").read_text())
+    titles = re.findall(r'\{"([^"]+)","([^"]+)","([^"]+)"\}', (ROOT / "src/game/library.lua").read_text(encoding="utf-8"))
     rows = {}
     for path in sorted(MUSIC.iterdir()):
         if path.suffix.lower() not in {".mp3", ".wav", ".ogg"} or not path.is_file():

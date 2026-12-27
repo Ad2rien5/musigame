@@ -43,7 +43,8 @@ function T.attach(c, path)
         return data
     end
     pcall(function()
-        local b = layer("beat")
+        -- Bundled songs carry their beats in the same file.
+        local b = c.beatMap or layer("beat")
         times(b.beats, c.duration)
         times(b.downbeats, c.duration)
         assert(

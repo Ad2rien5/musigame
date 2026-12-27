@@ -1,0 +1,177 @@
+-- A self test of the real game: love src/game --smoke [full]
+-- It opens every bundled song and one unknown file with a foreign name, looks at
+-- scenes all over each song, plays one to the end and leaves with 0 or 1. With
+-- `full` it also waits for the optional analysis. Pictures go to the save folder.
+local System = require("system")
+local Tracks = require("audio.tracks")
+local T = {}
+
+local function log(...)
+    print(string.format(...))
+    io.stdout:flush()
+end
+
+--- Twelve seconds of clicks and tones as a WAV file.
+local function wave()
+    local rate, data = 11025, {}
+    for i = 0, 12 * rate - 1 do
+        local t = i / rate
+        local beat = t % 0.5
+        local x = 0.6 * math.exp(-22 * beat) * math.sin(2 * math.pi * 70 * beat)
+            + 0.2 * math.sin(2 * math.pi * (330 + 110 * math.floor(t / 2 % 4)) * t)
+        data[#data + 1] = love.data.pack("string", "<i2", math.floor(30000 * x))
+    end
+    local body = table.concat(data)
+    return "RIFF" .. love.data.pack("string", "<I4", 36 + #body) .. "WAVEfmt " .. love.data.pack("string", "<I4I2I2I4I4I2I2", 16, 1, 1, rate, 2 * rate, 2, 16) .. "data" .. love.data.pack("string", "<I4", #body) .. body
+end
+
+--- The script. Every yield is one real frame of the game.
+local function script(s, full)
+    local function wait(ready, what, limit)
+        local from = love.timer.getTime()
+        while not ready() do
+            assert(love.timer.getTime() - from < (limit or 120), "timeout: " .. what)
+            coroutine.yield()
+        end
+    end
+    local function picture(name)
+        love.graphics.captureScreenshot("smoke-" .. name .. ".png")
+        coroutine.yield()
+        coroutine.yield()
+    end
+    local function visit(name, whole)
+        wait(function()
+            return s.run and s.run.arena
+        end, name)
+        local r = s.run
+        local a, plan = r.arena, r.chart.plan
+        assert(#plan.scenes > 0, name .. " has no scenes")
+        coroutine.yield()
+        r.count = 0
+        wait(function()
+            return r.mode == "play"
+        end, name .. " playback")
+        a.immune = math.huge
+        for i, scene in ipairs(plan.scenes) do
+            if whole or i % 4 == 2 then
+                -- Seeking simulates everything in between, like a slow computer would.
+                local at = (scene.time + scene.stop) / 2
+                if at > a.time then
+                    s.track.source:seek(at)
+                end
+                for _ = 1, 4 do
+                    coroutine.yield()
+                end
+                assert(r.mode == "play", name .. " stopped with " .. r.mode)
+                if whole then
+                    picture(string.format("%02d-%s", i, scene.machine))
+                end
+            end
+        end
+        if whole then
+            s.track.source:seek(math.max(a.time, a.finish - 0.2))
+            wait(function()
+                return r.mode == "won"
+            end, name .. " result")
+            picture("result")
+        end
+        log("ok   %-10s %2d scenes   %d stars   %s", name, #plan.scenes, plan.profile.difficulty, r.chart.basic and "quick estimate" or "full map")
+        return r
+    end
+    local function leave()
+        for _ = 1, 3 do
+            if s.state == "run" then
+                love.keypressed("escape")
+                coroutine.yield()
+            end
+        end
+        assert(s.state == "menu", "no way back to the menu")
+    end
+    wait(function()
+        return s.state == "menu"
+    end, "menu")
+    s.effects, s.shake = true, true
+    picture("menu")
+    love.keypressed("return")
+    visit(s.track.id, true)
+    leave()
+    for _ = 2, #Tracks.catalog() do
+        local before = s.track.id
+        love.keypressed("d")
+        wait(function()
+            return s.track.id ~= before
+        end, "next song")
+        local r = visit(s.track.id)
+        assert(not r.chart.basic, s.track.id .. " has no full map")
+        leave()
+    end
+    -- Somebody without Python opens a song with Turkish letters in its name.
+    local analyzer = System.analyzer
+    System.analyzer = function()
+        return false
+    end
+    assert(love.filesystem.write("Şarkı ğ.wav", wave()))
+    local path = love.filesystem.getSaveDirectory() .. "/Şarkı ğ.wav"
+    assert(System.exists(path) and not System.exists(path .. "x"), "file names with foreign letters")
+    local file = {
+        getFilename = function()
+            return path
+        end,
+    }
+    love.filedropped(file)
+    local r = visit("unknown")
+    assert(r.chart.basic and r.note, "no quick estimate")
+    leave()
+    love.keypressed("t")
+    coroutine.yield()
+    assert(s.run and s.run.guide)
+    picture("tutorial")
+    if full then
+        -- The same file again, this time with the analyzer that is installed here.
+        System.analyzer = analyzer
+        assert(System.analyzer() and System.analyzer("beats"), "the analyzer is not installed")
+        love.keypressed("escape")
+        love.keypressed("escape")
+        assert(s.state == "menu")
+        love.filedropped(file)
+        local id = visit("analysis").chart.audioId or s.track.audioId
+        leave()
+        wait(function()
+            return love.filesystem.getInfo("mr-" .. id .. "-htdemucs-1.json") and not love.filesystem.getInfo("mr-" .. id .. ".audio")
+        end, "full analysis", 900)
+        assert(love.filesystem.getInfo("v3-beat-" .. id .. ".json"), "no beats")
+        love.filedropped(file)
+        assert(not visit("analysed").chart.basic, "the full map was not used")
+        leave()
+    end
+end
+
+function T.start(s, full)
+    local step, update = coroutine.create(script), love.update
+    local from = love.timer.getTime()
+    local function fail(text)
+        log("FAIL %s", tostring(text))
+        love.event.quit(1)
+    end
+    love.focus = nil
+    love.threaderror = function(_, text)
+        fail(text)
+    end
+    love.update = function(dt)
+        local ok, text = pcall(update, dt)
+        if ok and s.message and s.message:find("^Could not") then
+            ok, text = false, s.message
+        end
+        if ok then
+            ok, text = coroutine.resume(step, s, full)
+        end
+        if not ok then
+            fail(text)
+        elseif coroutine.status(step) == "dead" then
+            log("PASS: %s   %s   %.0f s", love.system.getOS(), love.filesystem.getSaveDirectory():match("[^/\\]+$"), love.timer.getTime() - from)
+            love.event.quit(0)
+        end
+    end
+end
+
+return T

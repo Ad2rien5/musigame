@@ -9,7 +9,8 @@ import tempfile
 import time
 from pathlib import Path
 
-SAVE = Path.home() / "Library/Application Support/LOVE/musigame"
+from places import SAVE
+
 PILOT = {"Someone Like You", "Billie Jean", "Sandstorm", "Thunderstruck",
          "Chop Suey!", "Time", "Dönence", "Şımarık"}
 
@@ -106,6 +107,10 @@ def main():
     parser.add_argument("--file", type=Path)
     parser.add_argument("--clips", action="store_true")
     args = parser.parse_args()
+    if args.file:
+        # The game works in its own save folder, wherever that is.
+        global SAVE
+        SAVE = args.file.resolve().parent
     if args.clips and (args.layer != "structure" or args.all or args.file):
         parser.error("--clips only applies to the structure pilot")
     SAVE.mkdir(parents=True, exist_ok=True)

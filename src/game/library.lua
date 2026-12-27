@@ -1,5 +1,6 @@
 local Tracks=require("audio.tracks")
 local Profile=require("profile")
+local System=require("system")
 local Library={}
 local songs={
     {"Believer","Imagine Dragons","Rock"},{"Thunderstruck","AC/DC","Rock"},
@@ -34,9 +35,7 @@ function Library.refresh(s,step)
     local seen={}
     local function add(id,name,artist,genre,path,digest)
         if not s.popular or type(path)~="string" or seen[path] then return end
-        local f=io.open(path,"rb")
-        if not f then return end
-        f:close()
+        if not System.exists(path) then return end
         seen[path]=true
         local status="LOCAL AUDIO"
         if type(digest)=="string" and digest:match("^%x+$") then

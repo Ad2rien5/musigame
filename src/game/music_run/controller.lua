@@ -3,6 +3,7 @@ local json = require("vendor.json")
 local Run = {}
 local Score = require("music_run.score")
 local FX = require("audio.fx")
+local System = require("system")
 local begin
 local job
 
@@ -163,6 +164,10 @@ function Run.open(s)
         ready(s, Runtime.basic(s.track))
         return
     end
+    -- Without the optional analyzer every song still starts, from a quick estimate.
+    local installed = System.analyzer()
+    s.run.note = installed and "QUICK ESTIMATE   /   Full analysis is running. Open the song again in a few minutes"
+        or "QUICK ESTIMATE   /   For exact drums, bass and voice see README, Full analysis"
     local provisional = love.filesystem.read("spectral-" .. id .. ".json")
     if provisional then
         accept(s, provisional, true)
@@ -171,17 +176,10 @@ function Run.open(s)
         end
         s.run.mode = "loading"
     end
-    local root = (os.getenv("HOME") or "") .. "/Library/Application Support/MusigameAnalyzer/"
-    if love.system.getOS() ~= "OS X" then
+    if not installed then
         s.run.mode = "error"
         return
     end
-    local file = io.open(root .. "analyze.py", "r")
-    if not file then
-        s.run.mode = "error"
-        return
-    end
-    file:close()
     if job and not job.thread:isRunning() then
         job = nil
     end
@@ -195,12 +193,7 @@ function Run.open(s)
             channel = love.thread.newChannel(),
             thread = love.thread.newThread("music_run/worker.lua"),
         }
-        job.thread:start(
-            id,
-            s.track.id and "assets/" .. s.track.id .. ".ogg" or s.track.path,
-            s.track.id ~= nil,
-            job.channel
-        )
+        job.thread:start(id, s.track.path, job.channel)
     end
 end
 

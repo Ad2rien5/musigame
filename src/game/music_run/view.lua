@@ -628,6 +628,9 @@ return function(s)
         g.circle("line", 640, 360, 77 + 9 * k)
         label(74, tostring(math.ceil(r.count)), 520, 312, mint, 240)
         label(16, "WASD    /    MOVE", 440, 466, mint, 400)
+        if r.note then
+            label(16, r.note, 0, 520, gold, 1280)
+        end
     elseif scenes and (r.mode == "won" or r.mode == "lost") then
         result(s, r, a)
     elseif r.mode ~= "play" then

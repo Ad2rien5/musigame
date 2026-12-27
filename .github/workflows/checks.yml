@@ -4,6 +4,8 @@ permissions:
   contents: read
 env:
   LOVE: https://github.com/love2d/love/releases/download/11.5
+  # Mesa would pick its Direct3D bridge on Windows, which crashes on the runner.
+  GALLIUM_DRIVER: llvmpipe
 jobs:
   verify:
     runs-on: ubuntu-24.04

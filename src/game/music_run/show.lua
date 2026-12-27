@@ -216,15 +216,11 @@ function S.compose(c, plan, v)
                         start = t >= scene.time - 0.01 and t <= h.time - mode.flight and t or start
                     end
                     if start and h.time - start < mode.flight + 1 then
-                        emit(
-                            {
-                                arrive = h.time,
-                                impactTime = h.time,
-                                soft = c.mode == "easy" and step % 4 == 1,
-                            },
-                            start,
-                            0.9
-                        )
+                        emit({
+                            arrive = h.time,
+                            impactTime = h.time,
+                            soft = c.mode == "easy" and step % 4 == 1,
+                        }, start, 0.9)
                     end
                 end
             else
@@ -330,15 +326,11 @@ function S.compose(c, plan, v)
                 end
             end
             if strike then
-                emit(
-                    {
-                        drum = strike.voice,
-                        impactTime = strike.time,
-                        step = scene.index + (chorus and 1 or 0),
-                    },
-                    strike.time - Steps.rise,
-                    mode.warn
-                )
+                emit({
+                    drum = strike.voice,
+                    impactTime = strike.time,
+                    step = scene.index + (chorus and 1 or 0),
+                }, strike.time - Steps.rise, mode.warn)
             end
         end
     end

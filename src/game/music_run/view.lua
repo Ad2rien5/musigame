@@ -566,15 +566,7 @@ return function(s)
         end
         label(14, pick.reason or "as the song wrote it", x + 14, y + 118, dim, 336, "left")
     elseif r.f1 and not scenes then
-        label(
-            14,
-            a.decision
-                .. "   ·   "
-                .. a.director.style,
-            70,
-            5,
-            dim
-        )
+        label(14, a.decision .. "   ·   " .. a.director.style, 70, 5, dim)
     end
     if r.f2 then
         label(

@@ -145,8 +145,7 @@ function B.make(a, item, kind, level, energy, v, capacity)
         accent = item.accent or "pulse",
         beat = item.beat,
     }
-    local density = (a.director.recovery and 0.5 or 1)
-        * (0.72 + 0.4 * energy)
+    local density = (a.director.recovery and 0.5 or 1) * (0.72 + 0.4 * energy)
     if item.phase and item.phase.peak then
         density = density * (1 + 0.10 * math.max(0, (item.phase.difficulty or 1) - 2))
     end

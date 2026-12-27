@@ -17,7 +17,8 @@ end
 local raw = read(arg[1])
 local model = arg[2] and assert(Coach.decode(read(arg[2])))
 -- The same numbers on every computer: a small generator with a seed of its own.
-local seed = tonumber(arg[1]:match("mr%-(%x%x%x%x%x%x)") or "1", 16) + 7919 * (tonumber(os.getenv("ROUND") or 0))
+local seed = tonumber(arg[1]:match("mr%-(%x%x%x%x%x%x)") or "1", 16)
+    + 7919 * (tonumber(os.getenv("ROUND") or 0))
 local function lot(n)
     seed = (seed * 48271 + 11) % 2147483647
     return 1 + math.floor(seed / 2147483647 * n)
@@ -35,7 +36,8 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
     c.mode = mode
     c = M.compile(c)
     local plan = c.plan
-    card = { length = plan.finish - plan.start, difficulty = plan.profile.difficulty, boss = plan.profile.boss }
+    card =
+        { length = plan.finish - plan.start, difficulty = plan.profile.difficulty, boss = plan.profile.boss }
     for _, p in ipairs(players) do
         for _, with in ipairs(model and { false, true } or { true }) do
             local coach = with

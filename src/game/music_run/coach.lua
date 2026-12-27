@@ -103,7 +103,8 @@ function C.look(a, scene)
     local seen = {
         before = before and between(a, before.time, t + 1) or 0,
         earlier = earlier and between(a, earlier.time, before.time) or 0,
-        source = between(a, -math.huge, t + 1, scene.machine) + (coach.past and coach.past[scene.machine] or 0),
+        source = between(a, -math.huge, t + 1, scene.machine)
+            + (coach.past and coach.past[scene.machine] or 0),
         rate = 60 * between(a, a.from, t + 1) / max(15, t - a.from),
         since = min(30, t - max(a.from, last)),
         grazes = (a.score.grazes or 0) / max(5, t - a.from),
@@ -327,8 +328,11 @@ function C.story(a)
                 or "Hunted in " .. name
             -- A choice that worked is the better story, and changes are rarer than growth.
             local value = (pick.choice == "grow" and 0 or 2) + (hits == 0 and 1 or 0) + i / 100
-            list[#list + 1] =
-                { index = i, value = value, text = what .. ": " .. (hits == 0 and "no hit" or "hit " .. times(hits)) }
+            list[#list + 1] = {
+                index = i,
+                value = value,
+                text = what .. ": " .. (hits == 0 and "no hit" or "hit " .. times(hits)),
+            }
         end
     end
     table.sort(list, function(x, y)

@@ -298,7 +298,15 @@ function S.compose(c, plan, v)
                 }, h.time, 0.9)
             end
             local function snares(space)
-                return moments(c, scene, v, max(unit, space), max(from, scene.time + 0.9), stop - 0.3, "snare")
+                return moments(
+                    c,
+                    scene,
+                    v,
+                    max(unit, space),
+                    max(from, scene.time + 0.9),
+                    stop - 0.3,
+                    "snare"
+                )
             end
             local aims = snares(mode.aim * plan.beat)
             for n, h in ipairs(aims) do

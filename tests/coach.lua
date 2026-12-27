@@ -38,7 +38,8 @@ end
 local function numbers(plan)
     local list = {}
     for _, q in ipairs(plan.events) do
-        list[#list + 1] = table.concat({ q.time, q.gap or 0, q.speed or 0, q.level or 0, tostring(q.thin) }, " ")
+        list[#list + 1] =
+            table.concat({ q.time, q.gap or 0, q.speed or 0, q.level or 0, tostring(q.thin) }, " ")
     end
     return table.concat(list, "\n")
 end
@@ -104,7 +105,10 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
         local seen = Coach.look(a, scene)
         assert(#Coach.vector(a, scene, seen) == #Coach.inputs)
         local p = Coach.chances(a, scene, seen)
-        assert(p.calm < p.plain and p.plain < p.grow and p.plain < p.hunt, "a calmer scene looks more dangerous")
+        assert(
+            p.calm < p.plain and p.plain < p.grow and p.plain < p.hunt,
+            "a calmer scene looks more dangerous"
+        )
         seen.ratio = 2
         assert(Coach.chances(a, scene, seen).plain > p.plain, "the memory of earlier runs is ignored")
     end
@@ -116,7 +120,9 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
         local moments, spares = 0, 0
         local function make(run, q, v)
             local new = Coach.apply(run, q)
-            assert(not new or new.time == q.time and new.warningTime == q.warningTime and new.scene == q.scene)
+            assert(
+                not new or new.time == q.time and new.warningTime == q.warningTime and new.scene == q.scene
+            )
             moments = moments + 1
             return new and Attacks.make(run, new, v) or {}
         end

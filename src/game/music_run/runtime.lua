@@ -397,7 +397,12 @@ local function schedule(a, item)
     end
     local level = Director.level(a.memory, t)
     if item.machine then
-        if a.broken and item.step and item.step % 2 == 0 and item.scene.index <= a.chart.plan.last.index + 1 then
+        if
+            a.broken
+            and item.step
+            and item.step % 2 == 0
+            and item.scene.index <= a.chart.plan.last.index + 1
+        then
             -- The song breathes out for one scene after the machine fell apart.
             return
         end
@@ -641,7 +646,13 @@ function M.update(a, at, dx, dy)
                 if quick then
                     touched = Shots.graze(a, e, h)
                 else
-                    touched = danger(e.kind, h, p.x, p.y, c.plan and c.plan.scenes and Steps.pad or c.barrage and 4 or 7)
+                    touched = danger(
+                        e.kind,
+                        h,
+                        p.x,
+                        p.y,
+                        c.plan and c.plan.scenes and Steps.pad or c.barrage and 4 or 7
+                    )
                 end
                 if touched then
                     a.damage = a.damage or {}

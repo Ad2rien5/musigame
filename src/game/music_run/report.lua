@@ -48,6 +48,10 @@ function R.comment(a)
     elseif a.broken and hits <= 2 then
         return "Only " .. name .. " reached you, and the machine still fell apart."
     end
-    return name:sub(1, 1):upper() .. name:sub(2) .. " hit you " .. (count[worst] > 1 and count[worst] .. " times" or "once") .. ". Practice its opening."
+    return name:sub(1, 1):upper()
+        .. name:sub(2)
+        .. " hit you "
+        .. (count[worst] > 1 and count[worst] .. " times" or "once")
+        .. ". Practice its opening."
 end
 return R

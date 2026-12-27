@@ -97,9 +97,13 @@ local function arc(z, first, last)
     for i = first, last do
         local b = z.blocks[i]
         local u = ((b.time + b.stop) / 2 - from) / len
-        local ideal = u < 0.12 and 0.1 or u < 0.72 and 0.25 + 0.75 * (u - 0.12) / 0.6 or u < 0.88 and 1 or 0.35
+        local ideal = u < 0.12 and 0.1
+            or u < 0.72 and 0.25 + 0.75 * (u - 0.12) / 0.6
+            or u < 0.88 and 1
+            or 0.35
         local weight = u < 0.12 and 2.5 or 1
-        off = off + weight * math.abs((b.norm - lo) / math.max(0.2, hi - lo) - ideal) * (b.stop - b.time) / len
+        off = off
+            + weight * math.abs((b.norm - lo) / math.max(0.2, hi - lo) - ideal) * (b.stop - b.time) / len
     end
     return off
 end
@@ -126,9 +130,7 @@ local function window(c, z)
             if q.norm > 0.72 then
                 peaks = peaks + 1
             end
-            local score = weight / len
-                + 0.11 * math.min(2, peaks)
-                - 1.4 * math.abs(len - goal) / goal
+            local score = weight / len + 0.11 * math.min(2, peaks) - 1.4 * math.abs(len - goal) / goal
             if len >= math.min(c.duration, low) then
                 score = score - 1.6 * arc(z, i, j)
             end

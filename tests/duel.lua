@@ -5,7 +5,11 @@ local M = require("music_run.runtime")
 local J = require("vendor.json")
 local Power = require("music_run.power")
 local balance = require("music_run.balance")
-local f = assert(io.open("src/game/assets/mr-db010cec1c497f3a65218a597f66daabc3a1bf28f19999993d74c4d67da584d5-htdemucs-1.json"))
+local f = assert(
+    io.open(
+        "src/game/assets/mr-db010cec1c497f3a65218a597f66daabc3a1bf28f19999993d74c4d67da584d5-htdemucs-1.json"
+    )
+)
 local raw = f:read("*a")
 f:close()
 local function level(mode)
@@ -19,7 +23,21 @@ local plan = c.plan
 -- One shot falls past a ship that stands `off` pixels beside its line.
 local function pass(off)
     local a = M.new(c, plan.start, c.duration)
-    local e = { show = true, voice = "shape", machine = "equalizer", kind = "shots", barrage = true, motion = "Pulse", core = 8, grazed = {}, time = a.time, impactTime = a.time, stop = a.time + 4, item = {}, scene = plan.scenes[1] }
+    local e = {
+        show = true,
+        voice = "shape",
+        machine = "equalizer",
+        kind = "shots",
+        barrage = true,
+        motion = "Pulse",
+        core = 8,
+        grazed = {},
+        time = a.time,
+        impactTime = a.time,
+        stop = a.time + 4,
+        item = {},
+        scene = plan.scenes[1],
+    }
     e.shots = { { x = 300, y = 200, dx = 0, dy = 1, speed = 160, out = 1e9, kind = "orb" } }
     a.memory.events, a.active, a.immune, a.born = {}, { e }, 0, 2
     a.player.x, a.player.y = 300 + off, 400
@@ -28,7 +46,10 @@ local function pass(off)
 end
 local hit, near, far = pass(18), pass(30), pass(60)
 assert(hit.hp == 5 and hit.score.grazes == 0, "a drawn touch must hurt and give nothing")
-assert(near.hp == 6 and near.score.grazes == 1 and near.score.flow > far.score.flow, "a close shot must give power")
+assert(
+    near.hp == 6 and near.score.grazes == 1 and near.score.flow > far.score.flow,
+    "a close shot must give power"
+)
 assert(far.hp == 6 and far.score.grazes == 0)
 assert(not near.returns, "single shots no longer fly back")
 

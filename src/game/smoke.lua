@@ -22,7 +22,13 @@ local function wave()
         data[#data + 1] = love.data.pack("string", "<i2", math.floor(30000 * x))
     end
     local body = table.concat(data)
-    return "RIFF" .. love.data.pack("string", "<I4", 36 + #body) .. "WAVEfmt " .. love.data.pack("string", "<I4I2I2I4I4I2I2", 16, 1, 1, rate, 2 * rate, 2, 16) .. "data" .. love.data.pack("string", "<I4", #body) .. body
+    return "RIFF"
+        .. love.data.pack("string", "<I4", 36 + #body)
+        .. "WAVEfmt "
+        .. love.data.pack("string", "<I4I2I2I4I4I2I2", 16, 1, 1, rate, 2 * rate, 2, 16)
+        .. "data"
+        .. love.data.pack("string", "<I4", #body)
+        .. body
 end
 
 --- The script. Every yield is one real frame of the game.
@@ -75,7 +81,13 @@ local function script(s, full)
             end, name .. " result")
             picture("result")
         end
-        log("ok   %-10s %2d scenes   %d stars   %s", name, #plan.scenes, plan.profile.difficulty, r.chart.basic and "quick estimate" or "full map")
+        log(
+            "ok   %-10s %2d scenes   %d stars   %s",
+            name,
+            #plan.scenes,
+            plan.profile.difficulty,
+            r.chart.basic and "quick estimate" or "full map"
+        )
         return r
     end
     local function leave()
@@ -137,7 +149,8 @@ local function script(s, full)
         local id = visit("analysis").chart.audioId or s.track.audioId
         leave()
         wait(function()
-            return love.filesystem.getInfo("mr-" .. id .. "-htdemucs-1.json") and not love.filesystem.getInfo("mr-" .. id .. ".audio")
+            return love.filesystem.getInfo("mr-" .. id .. "-htdemucs-1.json")
+                and not love.filesystem.getInfo("mr-" .. id .. ".audio")
         end, "full analysis", 900)
         assert(love.filesystem.getInfo("v3-beat-" .. id .. ".json"), "no beats")
         love.filedropped(file)
@@ -168,7 +181,12 @@ function T.start(s, full)
         if not ok then
             fail(text)
         elseif coroutine.status(step) == "dead" then
-            log("PASS: %s   %s   %.0f s", love.system.getOS(), love.filesystem.getSaveDirectory():match("[^/\\]+$"), love.timer.getTime() - from)
+            log(
+                "PASS: %s   %s   %.0f s",
+                love.system.getOS(),
+                love.filesystem.getSaveDirectory():match("[^/\\]+$"),
+                love.timer.getTime() - from
+            )
             love.event.quit(0)
         end
     end

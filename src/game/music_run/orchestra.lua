@@ -106,7 +106,8 @@ local function drops(plan, scenes)
     local last
     for i = 2, #scenes do
         local s, before = scenes[i], scenes[i - 1]
-        local opens = s.style.name == "chorus" and before.style.name ~= "chorus" or s.heat - before.heat > 0.15
+        local opens = s.style.name == "chorus" and before.style.name ~= "chorus"
+            or s.heat - before.heat > 0.15
         local far = s.time - (last or plan.start - 10)
         if far > 18 and (opens or far > 30 and s.style.name == "chorus") then
             s.blast, last = true, s.time
@@ -150,7 +151,9 @@ function O.compose(c, plan, v)
         -- Shots outlive their scene, so patterns flow into each other. Only
         -- a quiet scene wants an empty room.
         local after = scenes[i + 1]
-        scene.leave = after and not after.special and after.stop or after and after.blast and scene.stop + 0.1 or scene.stop
+        scene.leave = after and not after.special and after.stop
+            or after and after.blast and scene.stop + 0.1
+            or scene.stop
     end
     plan.route = Route.compose(c, scenes, star, v, balance.show[c.mode or "normal"].drift)
     local events = Show.compose(c, plan, v)

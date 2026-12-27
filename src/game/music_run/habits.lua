@@ -27,16 +27,32 @@ function H.source(name)
 end
 
 function H.new()
-    return { version = H.version, runs = 0, machines = {}, moving = { left = 0, right = 0, still = 0 }, hits = { left = 0, right = 0, still = 0 } }
+    return {
+        version = H.version,
+        runs = 0,
+        machines = {},
+        moving = { left = 0, right = 0, still = 0 },
+        hits = { left = 0, right = 0, still = 0 },
+    }
 end
 
 --- Broken or old files start over instead of breaking a run.
 function H.check(x)
-    if type(x) ~= "table" or x.version ~= H.version or type(x.runs) ~= "number" or type(x.machines) ~= "table" then
+    if
+        type(x) ~= "table"
+        or x.version ~= H.version
+        or type(x.runs) ~= "number"
+        or type(x.machines) ~= "table"
+    then
         return H.new()
     end
     for name, m in pairs(x.machines) do
-        if not usual[name] or type(m) ~= "table" or type(m.hits) ~= "number" or type(m.expected) ~= "number" then
+        if
+            not usual[name]
+            or type(m) ~= "table"
+            or type(m.hits) ~= "number"
+            or type(m.expected) ~= "number"
+        then
             return H.new()
         end
     end
@@ -120,7 +136,9 @@ end
 
 function H.reason(p, cast)
     local worst = H.weakest(H.ratios(p), cast)
-    local text = worst and Report.names[worst]:gsub("^%l", string.upper) .. " catches you most, so it comes early and calm" or nil
+    local text = worst
+            and Report.names[worst]:gsub("^%l", string.upper) .. " catches you most, so it comes early and calm"
+        or nil
     local left = (p.hits.left + 1) / (p.moving.left + 1)
     local right = (p.hits.right + 1) / (p.moving.right + 1)
     if p.hits.left + p.hits.right >= 8 and math.max(left, right) > 1.6 * math.min(left, right) then

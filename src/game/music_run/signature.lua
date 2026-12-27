@@ -93,7 +93,8 @@ function S.read(c, z, bars, hook, v)
         local sum = 0
         for _, bar in ipairs(bars) do
             local t = bar.time + (bar.stop - bar.time) * (k - 1) / 16
-            sum = sum + math.max(v(c, "kick", t), v(c, "snare", t), 0.6 * v(c, "hat", t), 0.4 * v(c, "onset", t))
+            sum = sum
+                + math.max(v(c, "kick", t), v(c, "snare", t), 0.6 * v(c, "hat", t), 0.4 * v(c, "onset", t))
         end
         s.mask[k], order[k], top = sum, k, math.max(top, sum)
     end

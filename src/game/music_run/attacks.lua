@@ -29,7 +29,10 @@ function build.cover(c, q)
     local function block(angle, half, far)
         e.blocks[#e.blocks + 1] = { angle = angle, half = half, far = far, seed = q.step + #e.blocks }
     end
-    local half = ({ 1.3, 1.2, 1.3, 1.5, 1.7 })[q.star] * (hi - lo) / 2 * balance.modes[c.mode or "normal"].room
+    local half = ({ 1.3, 1.2, 1.3, 1.5, 1.7 })[q.star]
+        * (hi - lo)
+        / 2
+        * balance.modes[c.mode or "normal"].room
     local mine = middle + (lo + hi) / 2
     block(mine, half, math.max(120, near - 95))
     -- Easy levels offer more places to hide.
@@ -73,7 +76,9 @@ function build.rush(c, q, v)
         end
         t = t + 1 / 60
     end
-    local room = ({ 1.05, 0.98, 0.86, 0.92, 0.95 })[q.star] * route.width * balance.modes[c.mode or "normal"].room
+    local room = ({ 1.05, 0.98, 0.86, 0.92, 0.95 })[q.star]
+        * route.width
+        * balance.modes[c.mode or "normal"].room
     d.top, d.low = lo - room, hi + room
     if q.star > 1 and q.step % 3 == 0 and not q.soft and c.mode ~= "easy" then
         -- It always slides toward the middle of the room, never out of sight.

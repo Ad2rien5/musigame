@@ -74,7 +74,8 @@ local function study(c, bars, keys, v)
             local x = (sums[voice .. slot] or 0) / max(1, used)
             if x >= max(0.15, 0.27 * top) then
                 -- Strong beats carry the pattern when two hits are equally loud.
-                local weight = (slot == 1 and 1.35 or slot % 4 == 1 and 1.15 or slot % 2 == 1 and 1 or 0.8) * (voice == "hat" and 0.6 or 1)
+                local weight = (slot == 1 and 1.35 or slot % 4 == 1 and 1.15 or slot % 2 == 1 and 1 or 0.8)
+                    * (voice == "hat" and 0.6 or 1)
                 hits[#hits + 1] = { slot = slot, voice = voice, power = x * weight }
                 pattern[voice .. slot] = true
             end
@@ -123,7 +124,8 @@ function G.pick(g, bar, count, space)
         list[i] = h
     end
     table.sort(list, function(a, b)
-        return a.power > b.power or a.power == b.power and (a.slot < b.slot or a.slot == b.slot and a.voice < b.voice)
+        return a.power > b.power
+            or a.power == b.power and (a.slot < b.slot or a.slot == b.slot and a.voice < b.voice)
     end)
     local grid = G.grid(bar)
     local long = bar.stop - bar.time

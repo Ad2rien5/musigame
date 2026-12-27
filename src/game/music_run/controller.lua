@@ -166,7 +166,8 @@ function Run.open(s)
     end
     -- Without the optional analyzer every song still starts, from a quick estimate.
     local installed = System.analyzer()
-    s.run.note = installed and "QUICK ESTIMATE   /   Full analysis is running. Open the song again in a few minutes"
+    s.run.note = installed
+            and "QUICK ESTIMATE   /   Full analysis is running. Open the song again in a few minutes"
         or "QUICK ESTIMATE   /   For exact drums, bass and voice see README, Full analysis"
     local provisional = love.filesystem.read("spectral-" .. id .. ".json")
     if provisional then

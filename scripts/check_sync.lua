@@ -50,8 +50,17 @@ for index = 2, #arg do
                 if e.scored and not seen[e] then
                     seen[e] = true
                     births = births + 1
-                    called = called + (e.impactTime - e.warningTime >= (e.steps and 0.749 or 0.899) and 1 or 0)
-                    onBeat = onBeat + ((onGrid(e.impactTime, e.item.voice) or e.item.scene.style and Steps.heard(c, e.impactTime, M.value)) and 1 or 0)
+                    called = called
+                        + (e.impactTime - e.warningTime >= (e.steps and 0.749 or 0.899) and 1 or 0)
+                    onBeat = onBeat
+                        + (
+                            (
+                                    onGrid(e.impactTime, e.item.voice)
+                                    or e.item.scene.style and Steps.heard(c, e.impactTime, M.value)
+                                )
+                                and 1
+                            or 0
+                        )
                 end
             end
         end
@@ -69,6 +78,12 @@ for index = 2, #arg do
     end
     print(index, c.plan.profile.difficulty, #c.plan.scenes, a.finish - a.from)
 end
-print("Songs, external grids, idle frame share, peak live shots", #arg - 1, external, quiet / math.max(frames, 1), peak)
+print(
+    "Songs, external grids, idle frame share, peak live shots",
+    #arg - 1,
+    external,
+    quiet / math.max(frames, 1),
+    peak
+)
 print("Strikes, on the beat or half beat, announced", births, onBeat, called)
 assert(births > 0 and onBeat / births >= 0.95 and called == births)

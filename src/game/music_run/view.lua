@@ -325,13 +325,24 @@ local function result(_, r, a)
     card(170, 104, 940, 500)
     local title = ({ won = a.broken and "MACHINE BROKEN" or "SONG SURVIVED", lost = "THE MACHINE WINS" })[r.mode]
     if r.mode == "lost" then
-        title = string.format("%s  AT %d%%", title, math.floor(100 * (a.time - plan.start) / (a.finish - plan.start)))
+        title = string.format(
+            "%s  AT %d%%",
+            title,
+            math.floor(100 * (a.time - plan.start) / (a.finish - plan.start))
+        )
     end
     label(36, title, 170, 130, r.mode == "won" and mint or pink, 940)
     label(52, string.format("%d", math.floor(score.points)), 170, 176, nil, 940)
     local rank, stars = require("music_run.score").rank(a)
     local best = score.points >= r.best and score.points > 0 and "New best" or "Best  " .. math.floor(r.best)
-    label(19, (r.mode == "won" and "Rank " .. rank .. "  " .. string.rep("*", stars) .. "      " or "") .. best, 170, 246, gold, 940)
+    label(
+        19,
+        (r.mode == "won" and "Rank " .. rank .. "  " .. string.rep("*", stars) .. "      " or "") .. best,
+        170,
+        246,
+        gold,
+        940
+    )
     local left, wide, floor, high = 214, 852, 424, 96
     local function at(t)
         return left + wide * math.max(0, math.min(1, (t - plan.start) / (a.finish - plan.start)))
@@ -377,7 +388,10 @@ local function result(_, r, a)
         label(14, x[1], px, 478, dim, 170)
     end
     label(19, require("music_run.report").comment(a), 190, 516, { 0.78, 0.7, 1 }, 900)
-    local keys = r.mode == "lost" and #m.checkpoints > 1 and "Enter   Checkpoint      R   Restart      Esc   Menu" or "R   Play again      Esc   Menu"
+    local keys = r.mode == "lost"
+            and #m.checkpoints > 1
+            and "Enter   Checkpoint      R   Restart      Esc   Menu"
+        or "R   Play again      Esc   Menu"
     label(16, keys .. (r.unsaved and "      Score not saved" or ""), 170, 566, dim, 940)
 end
 
@@ -460,13 +474,37 @@ return function(s)
     end
     local boosted = score.bonus > t
     if scenes then
-        label(24, string.format("%d", math.floor(score.points)), 990, 20, { 0.95, 0.97, 1, 0.85 }, 226, "right")
+        label(
+            24,
+            string.format("%d", math.floor(score.points)),
+            990,
+            20,
+            { 0.95, 0.97, 1, 0.85 },
+            226,
+            "right"
+        )
     else
-        label(36, string.format("%d", math.floor(score.points)), 930, 10, boosted and gold or { 0.95, 0.97, 1 }, 310, "right")
+        label(
+            36,
+            string.format("%d", math.floor(score.points)),
+            930,
+            10,
+            boosted and gold or { 0.95, 0.97, 1 },
+            310,
+            "right"
+        )
     end
     local mult = score.mult * (boosted and 2 or 1)
     if mult > 1 then
-        label(19, string.format("x%.1f", mult), scenes and 1224 or 906, scenes and 23 or 19, boosted and gold or mint, 80, "left")
+        label(
+            19,
+            string.format("x%.1f", mult),
+            scenes and 1224 or 906,
+            scenes and 23 or 19,
+            boosted and gold or mint,
+            80,
+            "left"
+        )
     end
     local e = not scenes and a.active[#a.active]
     if scenes and r.mode == "play" then
@@ -479,7 +517,8 @@ return function(s)
         16,
         a.silent and not scenes and "REST"
             or e and (e.kind:upper() .. "    /    " .. tips[e.kind])
-            or scenes and "" or "Move with WASD or arrows",
+            or scenes and ""
+            or "Move with WASD or arrows",
         64,
         671,
         gold

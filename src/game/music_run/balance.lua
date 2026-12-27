@@ -15,7 +15,14 @@ return {
     },
     -- The duel. A shot that passes within `reach` of the ship gives `graze` power, more on the beat, and a clean
     -- second gives `calm`. Full power is 100. `toughness` is the share of all power that breaks the machine.
-    duel = { reach = 44, graze = 2.5, beat = 4, calm = 0.5, toughness = 0.6, share = { easy = 1.2, normal = 0.8, hell = 0.6 } },
+    duel = {
+        reach = 44,
+        graze = 2.5,
+        beat = 4,
+        calm = 0.5,
+        toughness = 0.6,
+        share = { easy = 1.2, normal = 0.8, hell = 0.6 },
+    },
     -- The show. `speed` of a shot in pixels per second and `gap` between the middles of two shots, `rows` the
     -- part of that distance between two waves, `aim` the beats between two aimed shots and `fan` how
     -- many of them fly side by side from three stars on.

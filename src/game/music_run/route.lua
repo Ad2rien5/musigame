@@ -77,7 +77,12 @@ function R.compose(c, scenes, star, v, drift)
                     local dir = moves[n] or (math.abs(rise) > 0.04 and (rise > 0 and 1 or -1) or heading)
                     moves[n] = dir
                     local force = flying and 1.25 or 0.35 + 0.65 * v(c, "heat", t)
-                    local step = math.max(scene.machine == "strings" and 105 or 70, pace * math.min(gap, 1.6) * math.min(0.95, reach[star] * math.min(flying and 1.25 or 1, force)))
+                    local step = math.max(
+                        scene.machine == "strings" and 105 or 70,
+                        pace
+                            * math.min(gap, 1.6)
+                            * math.min(0.95, reach[star] * math.min(flying and 1.25 or 1, force))
+                    )
                     step = math.min(step, 0.95 * pace * gap)
                     if drift and scene.special then
                         -- Gates, blocks and the light move at a pace people can follow.

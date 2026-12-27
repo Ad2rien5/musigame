@@ -47,7 +47,10 @@ function F.measure(a, sim, make)
                             local x, y = b.x + b.dx * h.distance - 64, b.y + b.dy * h.distance - 72
                             for row = max(0, ceil((y - r) / size - 0.5)), min(high - 1, floor((y + r) / size - 0.5)) do
                                 for col = max(0, ceil((x - r) / size - 0.5)), min(wide - 1, floor((x + r) / size - 0.5)) do
-                                    if ((col + 0.5) * size - x) ^ 2 + ((row + 0.5) * size - y) ^ 2 < r * r then
+                                    if
+                                        ((col + 0.5) * size - x) ^ 2 + ((row + 0.5) * size - y) ^ 2
+                                        < r * r
+                                    then
                                         blocked[row * wide + col] = true
                                     end
                                 end

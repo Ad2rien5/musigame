@@ -36,7 +36,11 @@ for i, slot in ipairs({ 1, 5, 9, 13 }) do
 end
 assert(#Groove.pick(g, bars[1], 4, 0.9) == 2)
 
-local f = assert(io.open("src/game/assets/mr-db010cec1c497f3a65218a597f66daabc3a1bf28f19999993d74c4d67da584d5-htdemucs-1.json"))
+local f = assert(
+    io.open(
+        "src/game/assets/mr-db010cec1c497f3a65218a597f66daabc3a1bf28f19999993d74c4d67da584d5-htdemucs-1.json"
+    )
+)
 local c = M.compile(J.decode(f:read("*a")))
 f:close()
 -- Before a chorus the world holds its breath and starts again without a jump.
@@ -51,7 +55,9 @@ do
         local from = math.max(beats[#beats], s.time - 0.8)
         if s.style.name == "chorus" and before.style.name ~= "chorus" and s.time - from > 0.2 then
             seen = seen + 1
-            assert(clock(s.time - 0.05) - clock(from + 0.05) < 1e-6 and clock(s.time + 0.4) > clock(s.time) + 0.1)
+            assert(
+                clock(s.time - 0.05) - clock(from + 0.05) < 1e-6 and clock(s.time + 0.4) > clock(s.time) + 0.1
+            )
             assert(M.value(c, "hush", (from + s.time) / 2) > 0.5)
         end
     end
@@ -60,7 +66,9 @@ end
 -- No shot appears on top of the player.
 do
     local g = M.new(c, c.plan.start, c.duration)
-    local e = { shots = { { x = 640, y = 360 }, { x = 900, y = 360 }, { px = 660, py = 360, x = 0, y = 0, from = 2 } } }
+    local e = {
+        shots = { { x = 640, y = 360 }, { x = 900, y = 360 }, { px = 660, py = 360, x = 0, y = 0, from = 2 } },
+    }
     Voices.guard(g, e, 1)
     assert(e.shots[1].gone and not e.shots[2].gone and not e.shots[3].gone)
     Voices.guard(g, e, 2)

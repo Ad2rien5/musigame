@@ -97,7 +97,13 @@ for star = 1, 5 do
             for k = 1, math.floor((a.finish - a.from) * 60) do
                 local t = a.from + k / 60
                 local x, y = Route.at(g.plan.route, t)
-                assert((x - px) ^ 2 + (y - py) ^ 2 <= (302 / 60) ^ 2 and x > 80 and x < 1200 and y > 88 and y < 632)
+                assert(
+                    (x - px) ^ 2 + (y - py) ^ 2 <= (302 / 60) ^ 2
+                        and x > 80
+                        and x < 1200
+                        and y > 88
+                        and y < 632
+                )
                 px, py, a.player.x, a.player.y, a.score.flow = x, y, x, y, 0
                 M.update(a, t, 0, 0)
                 for _, e in ipairs(a.active) do
@@ -108,7 +114,10 @@ for star = 1, 5 do
             end
             -- Patterns are never cut, so only special scenes promise this way.
             for name in pairs(a.damage or {}) do
-                assert(name ~= "rush" and name ~= "cover" and name ~= "spot", "star " .. star .. " hit by " .. name)
+                assert(
+                    name ~= "rush" and name ~= "cover" and name ~= "spot",
+                    "star " .. star .. " hit by " .. name
+                )
             end
         end
     end
@@ -122,7 +131,13 @@ do
     assert(s.name == again.name and table.concat(s.contour, " ") == table.concat(again.contour, " "))
     assert(s.arms >= 3 and s.arms <= 8 and #s.spokes >= 5 and #s.spokes <= 10 and s.family ~= s.second)
     local z = { vocals = 0.2, other = 0.3, drums = 0.15, bass = 0.25, hat = 0.04 }
-    for layer, family in pairs({ vocals = "flower", other = "spiral", drums = "wheel", bass = "wave", hat = "weave" }) do
+    for layer, family in pairs({
+        vocals = "flower",
+        other = "spiral",
+        drums = "wheel",
+        bass = "wave",
+        hat = "weave",
+    }) do
         local old = z[layer]
         z[layer] = 3 * old
         assert(Signature.families(z)[1].name == family)
@@ -143,7 +158,11 @@ do
         local list = s.plan
         local g = M.new(s, list.start, s.duration)
         for _, scene in ipairs(list.scenes) do
-            assert(scene.index == 3 or not scene.special or scene ~= list.climax and scene.index > 1 and scene.index < #list.scenes)
+            assert(
+                scene.index == 3
+                    or not scene.special
+                    or scene ~= list.climax and scene.index > 1 and scene.index < #list.scenes
+            )
         end
         for _, cue in ipairs(list.events) do
             if cue.arrive then
@@ -191,7 +210,8 @@ do
     local Palette, Report = require("music_run.palette"), require("music_run.report")
     for v = 0, 0.6, 0.1 do
         for o = 0, 0.6, 0.1 do
-            local p = Palette.of({ profile = { vocals = v, other = o, drums = 0.2, bass = 0.25, hat = 0.04 } })
+            local p =
+                Palette.of({ profile = { vocals = v, other = o, drums = 0.2, bass = 0.25, hat = 0.04 } })
             for _, name in ipairs({ "line", "sun", "beam" }) do
                 local red, green, blue = p[name][1], p[name][2], p[name][3]
                 assert(red <= blue or green > red, name)
@@ -205,7 +225,9 @@ do
         g.time = k
         Report.mark(g, "hit", "strings")
     end
-    assert(Report.comment(g):find("the Weave") and Report.comment(g):find("first half") and #g.memory.marks == 4)
+    assert(
+        Report.comment(g):find("the Weave") and Report.comment(g):find("first half") and #g.memory.marks == 4
+    )
 end
 -- A rescue takes nearby shots out of the world, and leaves the others.
 do
@@ -214,7 +236,14 @@ do
     local x, y, now = g.player.x, g.player.y, g.time
     local shot = { x = x, y = y, dx = 1, dy = 0, speed = 1, from = 0, out = 1e9 }
     local far = { x = x - 400, y = y, dx = 1, dy = 0, speed = 1, from = 0, out = 1e9 }
-    local e = { machine = "turntable", kind = "groove", barrage = true, motion = "Pulse", grazed = {}, scene = plan.scenes[1] }
+    local e = {
+        machine = "turntable",
+        kind = "groove",
+        barrage = true,
+        motion = "Pulse",
+        grazed = {},
+        scene = plan.scenes[1],
+    }
     e.time, e.impactTime, e.stop, e.shots = now, now, now + 5, { shot, far }
     g.active, g.memory.events = { e }, {}
     g.score.flow = 100
@@ -233,7 +262,14 @@ do
         still[i] = i < k and clock[i] or i < k + 12 and clock[k] or clock[i] - clock[k + 12] + clock[k]
     end
     c.features.hush, c.features.flowClock = mask, still
-    local e = { machine = "turntable", kind = "groove", barrage = true, motion = "Pulse", grazed = {}, scene = plan.scenes[1] }
+    local e = {
+        machine = "turntable",
+        kind = "groove",
+        barrage = true,
+        motion = "Pulse",
+        grazed = {},
+        scene = plan.scenes[1],
+    }
     e.time, e.impactTime, e.stop = now, now, now + 5
     e.shots = { { x = g.player.x, y = g.player.y, dx = 1, dy = 0, speed = 0.01, out = 1e9 } }
     g.immune = (k + 1) / c.fps

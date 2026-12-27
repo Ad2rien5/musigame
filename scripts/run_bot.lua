@@ -89,7 +89,10 @@ return function(chart, bot, options)
                 known, rescues, maps = setmetatable({}, { __mode = "k" }), game.cleared, {}
             end
             local wantX, wantY, pull = homeX, homeY, 0.0001
-            local scene = bot == "human" and chart.plan and chart.plan.scenes and Orchestra.scene(chart.plan, game.time)
+            local scene = bot == "human"
+                and chart.plan
+                and chart.plan.scenes
+                and Orchestra.scene(chart.plan, game.time)
             if scene and scene.special == "spot" then
                 -- The light is always visible, so a person walks with it.
                 wantX, wantY = Route.at(chart.plan.route, game.time)

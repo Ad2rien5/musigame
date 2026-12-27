@@ -56,7 +56,12 @@ function S.cast(c, plan, v)
             local x = max(-1.5, min(1.5, fits[idea])) - 1.7 * (used[idea] or 0)
             local free = not before or before.machine ~= idea
             if special[idea] then
-                free = free and i > 1 and i < #plan.scenes and #scene.bars >= 3 and not used[idea] and not before.special
+                free = free
+                    and i > 1
+                    and i < #plan.scenes
+                    and #scene.bars >= 3
+                    and not used[idea]
+                    and not before.special
                 -- Shots have to be in the air when the player strikes back, and the
                 -- song signs right after that.
                 free = free and not plan.scenes[i + 1].blast and not scene.blast
@@ -93,7 +98,13 @@ local function moments(c, scene, v, space, from, to, only)
     end
     g = { hits = hits }
     local function add(t, voice)
-        if t >= from and t < to and t - last >= space - 0.03 and v(c, "hush", t + 0.05) < 0.1 and Steps.heard(c, t, v) then
+        if
+            t >= from
+            and t < to
+            and t - last >= space - 0.03
+            and v(c, "hush", t + 0.05) < 0.1
+            and Steps.heard(c, t, v)
+        then
             list[#list + 1], last = { time = t, voice = voice }, t
             return true
         end
@@ -119,7 +130,14 @@ end
 local function flow(c, plan, _, v, space, from, to)
     local list, last, strong = {}, -9, 0
     local function add(t, soft)
-        if t >= from and t < to and t - last >= space - 0.05 and v(c, "hush", t + 0.05) < 0.1 and v(c, "energy", t) > 0.03 and (soft or Steps.heard(c, t, v)) then
+        if
+            t >= from
+            and t < to
+            and t - last >= space - 0.05
+            and v(c, "hush", t + 0.05) < 0.1
+            and v(c, "energy", t) > 0.03
+            and (soft or Steps.heard(c, t, v))
+        then
             local loud = 0
             for k = -1, 1 do
                 for _, key in ipairs({ "kick", "snare" }) do
@@ -198,7 +216,11 @@ function S.compose(c, plan, v)
                         start = t >= scene.time - 0.01 and t <= h.time - mode.flight and t or start
                     end
                     if start and h.time - start < mode.flight + 1 then
-                        emit({ arrive = h.time, impactTime = h.time, soft = c.mode == "easy" and step % 4 == 1 }, start, 0.9)
+                        emit(
+                            { arrive = h.time, impactTime = h.time, soft = c.mode == "easy" and step % 4 == 1 },
+                            start,
+                            0.9
+                        )
                     end
                 end
             else
@@ -212,10 +234,21 @@ function S.compose(c, plan, v)
             -- The last bar belongs to the big strike, or to the shots that are about
             -- to be blown away.
             local strike
-            for _, h in ipairs(#scene.bars > 2 and idea ~= "lasers" and not (after and after.blast) and moments(c, scene, v, 0.3, last.time + 0.2, to) or {}) do
+            for _, h in
+                ipairs(
+                    #scene.bars > 2
+                            and idea ~= "lasers"
+                            and not (after and after.blast)
+                            and moments(c, scene, v, 0.3, last.time + 0.2, to)
+                        or {}
+                )
+            do
                 strike = strike or h
             end
-            local stop = strike and strike.time - 0.55 * mode.warn or after and after.special and to - 0.8 or after and after.blast and scene.stop or to
+            local stop = strike and strike.time - 0.55 * mode.warn
+                or after and after.special and to - 0.8
+                or after and after.blast and scene.stop
+                or to
             -- The ways through lead along the flight, so waves may follow closer
             -- than the shots stand side by side.
             local wait = unit * max(1, ceil(mode.rows * gap / speed / unit - 0.4))
@@ -228,7 +261,17 @@ function S.compose(c, plan, v)
                     if t > scene.time + 0.35 and Steps.heard(c, t, v) then
                         if t < min(scene.time + 2.5, stop - 2) then
                             signs = signs + 1
-                            emit({ shot = "sign", step = signs, speed = balance.story.sign * speed, gap = gap, debut = signs == 1 }, t, 0.9)
+                            emit(
+                                {
+                                    shot = "sign",
+                                    step = signs,
+                                    speed = balance.story.sign * speed,
+                                    gap = gap,
+                                    debut = signs == 1,
+                                },
+                                t,
+                                0.9
+                            )
                             from = t + 2.6 * plan.beat
                         end
                         break
@@ -244,10 +287,34 @@ function S.compose(c, plan, v)
                     part, turned = part + 1, true
                 end
                 local level = scene.parts[part].level
-                emit({ shot = "shape", step = i, thin = h.thin and level < 4, speed = speed, gap = gap, level = level, turned = turned }, h.time, 0.9)
+                emit(
+                    {
+                        shot = "shape",
+                        step = i,
+                        thin = h.thin and level < 4,
+                        speed = speed,
+                        gap = gap,
+                        level = level,
+                        turned = turned,
+                    },
+                    h.time,
+                    0.9
+                )
             end
             local n = 0
-            for _, h in ipairs(moments(c, scene, v, max(unit, mode.aim * plan.beat), max(from, scene.time + 0.9), stop - 0.3, "snare")) do
+            for _, h in
+                ipairs(
+                    moments(
+                        c,
+                        scene,
+                        v,
+                        max(unit, mode.aim * plan.beat),
+                        max(from, scene.time + 0.9),
+                        stop - 0.3,
+                        "snare"
+                    )
+                )
+            do
                 n = n + 1
                 emit({ shot = "aim", step = n, speed = speed }, h.time, 0.5)
             end
@@ -258,12 +325,20 @@ function S.compose(c, plan, v)
                     local at = b == 1 and scene.bars[1].beats[3] or scene.bars[b].time
                     local stay = (scene.bars[b + 1] or scene.bars[b]).stop - 0.3 - (at or 0)
                     if at and stay > 1.2 and Steps.heard(c, at, v) then
-                        emit({ beam = true, step = b, hold = min(stay, scene.stop - 0.4 - at) }, at, min(mode.warn, max(0.95, at - scene.time + 0.5)))
+                        emit(
+                            { beam = true, step = b, hold = min(stay, scene.stop - 0.4 - at) },
+                            at,
+                            min(mode.warn, max(0.95, at - scene.time + 0.5))
+                        )
                     end
                 end
             end
             if strike then
-                emit({ drum = strike.voice, impactTime = strike.time, step = scene.index + (chorus and 1 or 0) }, strike.time - Steps.rise, mode.warn)
+                emit(
+                    { drum = strike.voice, impactTime = strike.time, step = scene.index + (chorus and 1 or 0) },
+                    strike.time - Steps.rise,
+                    mode.warn
+                )
             end
         end
     end
@@ -291,7 +366,17 @@ function waves.turntable(e, q, lead)
     -- spiral turns against the first, and at the peak they gain an arm.
     local arms = max(3, floor(2 * pi * 250 / (1.3 * q.gap) + 0.5)) + (q.level > 2 and 1 or 0)
     local against = q.level > 1 and odd(q)
-    Voices.fan(e, 640, 360, Machines.disc, (against and -1 or 1) * lead / 250 + q.scene.index, 2 * pi, arms, q.speed, "orb")
+    Voices.fan(
+        e,
+        640,
+        360,
+        Machines.disc,
+        (against and -1 or 1) * lead / 250 + q.scene.index,
+        2 * pi,
+        arms,
+        q.speed,
+        "orb"
+    )
 end
 function waves.drumkit(e, q, lead)
     -- Rings of the kick, then of both side drums in turns, then of all three.
@@ -304,12 +389,17 @@ end
 function waves.equalizer(e, q, lead)
     -- A curtain that sways as it falls. Later it opens in the middle and its halves
     -- sway against each other, and at the peak it has three parts.
-    local edges = q.level == 1 and { 64, 1216 } or q.level == 2 and { 64, 640, 1216 } or { 64, 448, 832, 1216 }
+    local edges = q.level == 1 and { 64, 1216 }
+        or q.level == 2 and { 64, 640, 1216 }
+        or { 64, 448, 832, 1216 }
     for k = 1, #edges - 1 do
         local from, to = edges[k], edges[k + 1]
         local x = from + ((k % 2 == 1) == (q.level == 1) and 1 or -1) * lead % q.gap
         while x < to do
-            if x > max(70, from + (k > 1 and q.gap / 2 or 0)) and x < min(1210, to - (k < #edges - 1 and q.gap / 2 or 0)) then
+            if
+                x > max(70, from + (k > 1 and q.gap / 2 or 0))
+                and x < min(1210, to - (k < #edges - 1 and q.gap / 2 or 0))
+            then
                 Voices.add(e, x, 78, pi / 2, q.speed, "orb")
             end
             x = x + q.gap
@@ -388,7 +478,15 @@ local function sign(e, q, s, origin)
     for _, b in ipairs(cut) do
         local pace = q.speed * b[3]
         local wait = b[2] / pace
-        Voices.add(e, 640 + 60 * cos(b[1]), 360 + 60 * sin(b[1]), b[1], pace, "orb", wait > 0 and { clock = origin + wait, wait = wait } or nil)
+        Voices.add(
+            e,
+            640 + 60 * cos(b[1]),
+            360 + 60 * sin(b[1]),
+            b[1],
+            pace,
+            "orb",
+            wait > 0 and { clock = origin + wait, wait = wait } or nil
+        )
     end
 end
 
@@ -405,7 +503,15 @@ local function aim(a, e, q, mode)
     for depth = 0, 1 do
         local wait = 34 * depth / speed
         for i = 0, n - 1 do
-            Voices.add(e, x, y, u + 0.26 * (i - (n - 1) / 2), speed, "aim", depth > 0 and { clock = e.origin + wait, wait = wait } or nil)
+            Voices.add(
+                e,
+                x,
+                y,
+                u + 0.26 * (i - (n - 1) / 2),
+                speed,
+                "aim",
+                depth > 0 and { clock = e.origin + wait, wait = wait } or nil
+            )
         end
     end
     e.aim, e.target = { x = x, y = y, angle = u }, { x = p.x, y = p.y }

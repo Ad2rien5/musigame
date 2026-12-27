@@ -16,7 +16,17 @@ end
 function B.shadow(b)
     local a1, a2 = b.angle - b.half, b.angle + b.half
     local c1, s1, c2, s2 = math.cos(a1), math.sin(a1), math.cos(a2), math.sin(a2)
-    g.polygon("fill", 640 + b.far * c1, 84 + b.far * s1, 640 + 1500 * c1, 84 + 1500 * s1, 640 + 1500 * c2, 84 + 1500 * s2, 640 + b.far * c2, 84 + b.far * s2)
+    g.polygon(
+        "fill",
+        640 + b.far * c1,
+        84 + b.far * s1,
+        640 + 1500 * c1,
+        84 + 1500 * s1,
+        640 + 1500 * c2,
+        84 + 1500 * s2,
+        640 + b.far * c2,
+        84 + b.far * s2
+    )
 end
 
 local body = {}
@@ -41,7 +51,15 @@ function body.turntable(a, _, size, pulse)
         local u = 2 * pi * (i + 0.5) / Machines.slices
         local h = sim.value(a.chart, i % 2 == 0 and "vocals" or "other", t)
         g.setColor(0.62, 0.5, 1, 0.1 + 0.16 * h)
-        g.arc("fill", 640, 360, (Machines.disc + 14 + 120 * h) * size, u - pi / 12 + 0.03, u + pi / 12 - 0.03, 8)
+        g.arc(
+            "fill",
+            640,
+            360,
+            (Machines.disc + 14 + 120 * h) * size,
+            u - pi / 12 + 0.03,
+            u + pi / 12 - 0.03,
+            8
+        )
     end
     g.setLineWidth(1)
     for i = 1, 9 do
@@ -160,7 +178,9 @@ function body.strings(a, _, size, pulse)
         for k = 0, 48 do
             local u = k / 48
             line[#line + 1] = 64 + 1152 * u * size
-            line[#line + 1] = y - 14 * lean(a) * math.sin(math.pi * u) + swing * math.sin(math.pi * u) * math.sin(3 * math.pi * u + 40 * t + i)
+            line[#line + 1] = y
+                - 14 * lean(a) * math.sin(math.pi * u)
+                + swing * math.sin(math.pi * u) * math.sin(3 * math.pi * u + 40 * t + i)
         end
         g.setColor(0.72, 0.62, 1, (0.35 + 0.3 * loud) * size)
         g.setLineWidth(1 + 0.45 * i)
@@ -200,7 +220,8 @@ function body.lasers(a, scene, size, pulse)
         end
     end
     for i, x in ipairs(Machines.lamps) do
-        local b = aim[x] or { x, 72, 0.45 * lean(a) * (split(a, scene) and (i < 3 and -1 or i > 3 and 1 or 0) or 1), 1 }
+        local b = aim[x]
+            or { x, 72, 0.45 * lean(a) * (split(a, scene) and (i < 3 and -1 or i > 3 and 1 or 0) or 1), 1 }
         g.push()
         g.translate(x, 84)
         g.rotate(math.atan2(b[4], b[3]))
@@ -264,7 +285,11 @@ function body.cover(a, _, size, pulse)
     local r = 62 * size * (1 + 0.1 * charge + 0.25 * blow + 0.04 * pulse)
     g.setColor(0.05, 0.03, 0.13, 0.98)
     g.circle("fill", 640, 84, r + 8)
-    tint(blow > 0 and pink or charge > 0.05 and { 0.62 + 0.38 * charge, 0.5 + 0.24 * charge, 1 - 0.74 * charge } or { 0.62, 0.5, 1 })
+    tint(
+        blow > 0 and pink
+            or charge > 0.05 and { 0.62 + 0.38 * charge, 0.5 + 0.24 * charge, 1 - 0.74 * charge }
+            or { 0.62, 0.5, 1 }
+    )
     g.setLineWidth(5)
     g.circle("line", 640, 84, r + 6)
     g.setLineWidth(2)
@@ -337,7 +362,9 @@ end
 local function durability(a, scene, size)
     local n, need = Power.cracks(a)
     local h = B.heart(scene)
-    local r = scene.machine == "turntable" and Machines.disc + 14 or scene.machine == "drumkit" and h[3] / 1.35 + 12 or 46
+    local r = scene.machine == "turntable" and Machines.disc + 14
+        or scene.machine == "drumkit" and h[3] / 1.35 + 12
+        or 46
     -- Machines on the edge only have half a ring inside the room.
     local from, span = -pi / 2, 2 * pi
     if scene.machine == "lasers" then
@@ -366,7 +393,8 @@ local function cracks(a, scene, size, pulse)
     local new = a.cracked and math.max(0, 1 - (a.time - a.cracked) / 0.6) or 0
     local count = 3 * stage
     -- Wide machines crack in several places along their body.
-    local spots = scene.machine == "equalizer" and { 640, 208, 1072, 424, 856 } or scene.machine == "lasers" and Machines.lamps
+    local spots = scene.machine == "equalizer" and { 640, 208, 1072, 424, 856 }
+        or scene.machine == "lasers" and Machines.lamps
     for i = 1, count do
         local u = 2.4 * i + 0.7
         if spots then

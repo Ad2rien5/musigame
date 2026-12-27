@@ -24,7 +24,8 @@ function skyline.peaks(k, bass)
         local px, py
         for i = 0, 16 do
             local x = i * 80 + 30 * row
-            local y = 432 - (i % 2 == 0 and 14 or 50 + (i * 53) % 70) * (1 - 0.35 * row) * (0.75 + 0.35 * bass)
+            local y = 432
+                - (i % 2 == 0 and 14 or 50 + (i * 53) % 70) * (1 - 0.35 * row) * (0.75 + 0.35 * bass)
             if px then
                 g.setColor(0.04 + 0.02 * row, 0.035, 0.12 + 0.05 * row)
                 g.polygon("fill", px, 432, px, py, x, y, x, 432)
@@ -39,7 +40,10 @@ function skyline.aurora(k, bass, motion)
     for row = 0, 2 do
         for i = 0, 63 do
             local x = i * 20
-            local y = 150 + 44 * row + 34 * math.sin(0.21 * i + 0.5 * motion + 1.7 * row) + 16 * math.sin(0.47 * i - 0.3 * motion)
+            local y = 150
+                + 44 * row
+                + 34 * math.sin(0.21 * i + 0.5 * motion + 1.7 * row)
+                + 16 * math.sin(0.47 * i - 0.3 * motion)
             local c = row == 1 and k.sun or k.line
             g.setColor(c[1], c[2], c[3], 0.05 + 0.05 * bass)
             g.rectangle("fill", x, y, 18, 150)
@@ -273,7 +277,8 @@ function S.ship(a, effects, hitAt)
     -- The hull eases into turns and stretches with speed. Control stays instant.
     local want = math.atan2(p.fy, p.fx)
     local blend = 1 - math.exp(-18 * math.min(0.1, math.max(0, a.time - (a.shipAt or a.time))))
-    a.shipAngle = (a.shipAngle or want) + ((want - (a.shipAngle or want) + math.pi) % (2 * math.pi) - math.pi) * blend
+    a.shipAngle = (a.shipAngle or want)
+        + ((want - (a.shipAngle or want) + math.pi) % (2 * math.pi) - math.pi) * blend
     a.shipAt = a.time
     local bank = (want - a.shipAngle + math.pi) % (2 * math.pi) - math.pi
     g.rotate(a.shipAngle)

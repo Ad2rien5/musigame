@@ -125,7 +125,17 @@ local function slab(h, mode)
     for _, l in ipairs(h.lines or {}) do
         local x, y, k = l[4] * 1500, -l[3] * 1500, h.thick or 0
         local ox, oy = l[3] * k, l[4] * k
-        g.polygon(mode, l[1] - x + ox, l[2] - y + oy, l[1] + x + ox, l[2] + y + oy, l[1] + x - ox, l[2] + y - oy, l[1] - x - ox, l[2] - y - oy)
+        g.polygon(
+            mode,
+            l[1] - x + ox,
+            l[2] - y + oy,
+            l[1] + x + ox,
+            l[2] + y + oy,
+            l[1] + x - ox,
+            l[2] + y - oy,
+            l[1] - x - ox,
+            l[2] - y - oy
+        )
     end
 end
 
@@ -333,7 +343,12 @@ local function blast(a)
             local to = math.min(1, 3 * u)
             tint(mint, 0.9 * (1 - u))
             g.setLineWidth(4 + 26 * k)
-            g.line(b.x + (h[1] - b.x) * from, b.y + (h[2] - b.y) * from, b.x + (h[1] - b.x) * to, b.y + (h[2] - b.y) * to)
+            g.line(
+                b.x + (h[1] - b.x) * from,
+                b.y + (h[2] - b.y) * from,
+                b.x + (h[1] - b.x) * to,
+                b.y + (h[2] - b.y) * to
+            )
         end
     end
     for i, s in ipairs(b.shots) do
@@ -349,7 +364,14 @@ local function blast(a)
         end
     end
     if k > 0.05 then
-        label(24, string.format("POWER  %d%%", b.power), 440, 300, { mint[1], mint[2], mint[3], math.min(1, 2.6 - 2 * t) }, 400)
+        label(
+            24,
+            string.format("POWER  %d%%", b.power),
+            440,
+            300,
+            { mint[1], mint[2], mint[3], math.min(1, 2.6 - 2 * t) },
+            400
+        )
     end
 end
 
@@ -503,11 +525,27 @@ function V.banner(a)
     end
     local healed = a.healed and a.time - a.healed or 9
     if healed < 1.6 then
-        label(14, "CLEAN SCENE   +1", 320, 24, { mint[1], mint[2], mint[3], math.min(1, 3.2 - 2 * healed) }, 220, "left")
+        label(
+            14,
+            "CLEAN SCENE   +1",
+            320,
+            24,
+            { mint[1], mint[2], mint[3], math.min(1, 3.2 - 2 * healed) },
+            220,
+            "left"
+        )
     end
     local note = a.notice
     if note and a.time - note.time < 1.8 then
-        label(14, note.text, 850, 676, { amber[1], amber[2], amber[3], math.min(1, (note.time + 1.8 - a.time) * 2) }, 360, "right")
+        label(
+            14,
+            note.text,
+            850,
+            676,
+            { amber[1], amber[2], amber[3], math.min(1, (note.time + 1.8 - a.time) * 2) },
+            360,
+            "right"
+        )
     end
     if age < 2.2 and not signing and (not before or before.machine ~= scene.machine) then
         local alpha = math.min(1, age * 4, (2.2 - age) * 2)

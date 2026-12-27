@@ -17,9 +17,17 @@ for _, song in ipairs(songs) do
     local plan, card = c.plan, cards[song.id]
     assert(c.audioId == song.audioId and not c.basic and #plan.scenes > 0, song.id)
     assert(math.abs(c.duration - song.duration) < 0.3, song.id .. " has the map of another song")
-    assert(card.id == song.audioId and card.difficulty == plan.profile.difficulty and card.boss == plan.profile.boss, song.id .. " card")
+    assert(
+        card.id == song.audioId
+            and card.difficulty == plan.profile.difficulty
+            and card.boss == plan.profile.boss,
+        song.id .. " card"
+    )
     assert(math.abs(card.length - plan.finish + plan.start) < 0.02, song.id .. " length")
-    assert(song.artist == "Musigame" or credits:find(song.name, 1, true) or credits:find(song.artist, 1, true), song.id .. " has no credit")
+    assert(
+        song.artist == "Musigame" or credits:find(song.name, 1, true) or credits:find(song.artist, 1, true),
+        song.id .. " has no credit"
+    )
     for _, scene in ipairs(plan.scenes) do
         patterns[scene.machine] = true
     end

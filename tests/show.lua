@@ -11,7 +11,11 @@ local Signature = require("music_run.signature")
 local pilot = require("scripts.run_bot")
 local Fair = require("scripts.fair")
 local Attacks = require("music_run.attacks")
-local f = assert(io.open("src/game/assets/mr-db010cec1c497f3a65218a597f66daabc3a1bf28f19999993d74c4d67da584d5-htdemucs-1.json"))
+local f = assert(
+    io.open(
+        "src/game/assets/mr-db010cec1c497f3a65218a597f66daabc3a1bf28f19999993d74c4d67da584d5-htdemucs-1.json"
+    )
+)
 local raw = f:read("*a")
 f:close()
 local function level(mode)
@@ -39,7 +43,10 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
     for _, q in ipairs(plan.events) do
         heard = heard + (Steps.heard(c, q.impactTime, M.value) and 1 or 0)
         waves = waves + ((q.shot == "shape" or q.shot == "sign") and 1 or 0)
-        assert(q.impactTime - q.warningTime >= (q.shot == "aim" and 0.5 or 0.85) - 1e-6 and q.impactTime < q.scene.stop)
+        assert(
+            q.impactTime - q.warningTime >= (q.shot == "aim" and 0.5 or 0.85) - 1e-6
+                and q.impactTime < q.scene.stop
+        )
         if q.drum and not q.scene.special then
             assert(not big[q.scene], "a scene ends with one strike only")
             big[q.scene] = true
@@ -64,7 +71,9 @@ do
         if not held then
             local whole = M.value(c, "flowClock", after - 0.05) - M.value(c, "flowClock", t - 0.05)
             assert(math.abs(whole - unit) < 0.12 * unit, "a step has the wrong length")
-            n, sudden = n + 1, sudden + (M.value(c, "flowClock", t + 0.12) - M.value(c, "flowClock", t - 0.05)) / whole
+            n, sudden =
+                n + 1,
+                sudden + (M.value(c, "flowClock", t + 0.12) - M.value(c, "flowClock", t - 0.05)) / whole
         end
     end
     assert(n > 20 and sudden / n > 0.75, "the shots drift instead of moving on the beat")
@@ -150,7 +159,18 @@ for mode, wide in pairs(clear) do
             local step, part = 1 + (try - 1) % 12, 1 + math.floor((try - 1) / 12)
             local at = c.plan.steps[8 + try]
             local tune = balance.show[mode]
-            local q = { machine = machine, scene = c.plan.scenes[2], star = 5, step = step, shot = "shape", speed = tune.speed[1], gap = tune.gap, level = part, time = at, warningTime = at - 0.9 }
+            local q = {
+                machine = machine,
+                scene = c.plan.scenes[2],
+                star = 5,
+                step = step,
+                shot = "shape",
+                speed = tune.speed[1],
+                gap = tune.gap,
+                level = part,
+                time = at,
+                warningTime = at - 0.9,
+            }
             local e = Show.make(a, q, M.value)
             assert(#e.shots >= 3)
             for i, b in ipairs(e.shots) do
@@ -158,7 +178,10 @@ for mode, wide in pairs(clear) do
                     -- Where the player usually is, the ways through are wide.
                     local o = e.shots[k]
                     local x, y = b.x + 300 * b.dx - o.x - 300 * o.dx, b.y + 300 * b.dy - o.y - 300 * o.dy
-                    assert(math.sqrt(x * x + y * y) - 2 * Show.core > 0.8 * wide, mode .. " " .. machine .. " is too tight")
+                    assert(
+                        math.sqrt(x * x + y * y) - 2 * Show.core > 0.8 * wide,
+                        mode .. " " .. machine .. " is too tight"
+                    )
                 end
             end
         end
@@ -170,7 +193,17 @@ for mode, wide in pairs(clear) do
         mark.family = family
         local gap = balance.show[mode].gap
         Signature.thin(mark, (gap + 16) / 250)
-        local q = { machine = "strings", scene = c.plan.scenes[2], star = 5, step = 1, shot = "sign", speed = 120, gap = gap, time = c.plan.steps[9], warningTime = c.plan.steps[9] - 0.9 }
+        local q = {
+            machine = "strings",
+            scene = c.plan.scenes[2],
+            star = 5,
+            step = 1,
+            shot = "sign",
+            speed = 120,
+            gap = gap,
+            time = c.plan.steps[9],
+            warningTime = c.plan.steps[9] - 0.9,
+        }
         local e, open = Show.make(a, q, M.value), 0
         local angles = {}
         for _, b in ipairs(e.shots) do
@@ -205,7 +238,16 @@ for mode, wide in pairs(need) do
         for step = 1, 16 do
             local a = M.new(c, c.plan.start, c.duration)
             local at = a.time + 2
-            local q = { machine = machine, scene = scene, star = 3, step = step, drum = step % 2 == 0 and "snare" or "kick", time = at - Steps.rise, impactTime = at, warningTime = a.time }
+            local q = {
+                machine = machine,
+                scene = scene,
+                star = 3,
+                step = step,
+                drum = step % 2 == 0 and "snare" or "kick",
+                time = at - Steps.rise,
+                impactTime = at,
+                warningTime = a.time,
+            }
             local e = assert(Show.make(a, q, M.value))
             local h, free, seen = Machines.shape(e, at), 0, {}
             for i = 0, cells - 1 do
@@ -245,8 +287,12 @@ for mode, wide in pairs(need) do
             end
             -- A ring of the kick leaves its inside and its outside. The outer strings are
             -- narrower, but the neck always has a wide way and a second one.
-            local other = machine == "strings" and #Machines.shape(e, at).lines + 1 >= 3 or machine == "drumkit"
-            assert(ways >= 2 or ways == 1 and other, mode .. " " .. machine .. " left " .. ways .. " ways at step " .. step)
+            local other = machine == "strings" and #Machines.shape(e, at).lines + 1 >= 3
+                or machine == "drumkit"
+            assert(
+                ways >= 2 or ways == 1 and other,
+                mode .. " " .. machine .. " left " .. ways .. " ways at step " .. step
+            )
         end
         local n = 0
         for _ in pairs(burnt) do
@@ -262,7 +308,15 @@ do
     local c = level("easy")
     local a = M.new(c, c.plan.start, c.duration)
     local at = a.time + 2
-    local q = { machine = "equalizer", scene = c.plan.scenes[1], star = 3, step = 1, time = at - Steps.rise, impactTime = at, warningTime = a.time }
+    local q = {
+        machine = "equalizer",
+        scene = c.plan.scenes[1],
+        star = 3,
+        step = 1,
+        time = at - Steps.rise,
+        impactTime = at,
+        warningTime = a.time,
+    }
     local e = Show.make(a, q, M.value)
     a.memory.events, a.active = {}, { e }
     a.player.x = (e.rects[1][1] + e.rects[1][3]) / 2
@@ -279,7 +333,10 @@ end
 do
     local h, r = { rects = { { 100, 100, 200, 200 } }, round = true }, Steps.pad
     assert(Machines.danger(h, 200 + r - 1, 150, r) and not Machines.danger(h, 200 + r + 1, 150, r))
-    assert(not Machines.danger(h, 200 + 0.8 * r, 200 + 0.8 * r, r) and Machines.danger(h, 200 + 0.6 * r, 200 + 0.6 * r, r))
+    assert(
+        not Machines.danger(h, 200 + 0.8 * r, 200 + 0.8 * r, r)
+            and Machines.danger(h, 200 + 0.6 * r, 200 + 0.6 * r, r)
+    )
 end
 -- Waiting does not work on the harder modes.
 for _, bot in ipairs({ "still", "corner", "updown", "sideways" }) do

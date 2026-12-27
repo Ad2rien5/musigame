@@ -134,7 +134,11 @@ function S.graze(a, e, h)
             local b = list[i]
             local u = px - b.x - b.dx * d
             local v = u < wide and u > -wide and py - b.y - b.dy * d or 999
-            local r = v < wide and v > -wide and (not b.out or clock < b.out and clock >= (b.from or 0)) and u * u + v * v or math.huge
+            local r = v < wide
+                    and v > -wide
+                    and (not b.out or clock < b.out and clock >= (b.from or 0))
+                    and u * u + v * v
+                or math.huge
             -- Wait for the shot to leave the near zone. Direct hits never award a graze.
             if r < core then
                 grazed[i], touched = true, true

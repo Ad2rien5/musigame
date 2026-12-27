@@ -1,125 +1,149 @@
-"""Fit hit probabilities on disjoint recordings, then refit for local play."""
-import argparse
-from concurrent.futures import ThreadPoolExecutor
+"""Teach the AI how likely a hit is, from simulated players.
+
+scripts/coach_runs.lua plays every local song in every mode and draws the
+choices of the AI by lot, so the tree learns what a choice changes and not only
+which players are good. Songs never appear on both sides of a split.
+"""
 import json
+import os
 import shutil
-import time
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 from sklearn.tree import DecisionTreeClassifier
-from collection import SAVE, ROOT, chart_path, index, write
 
-WORK = SAVE / "training17"
+from collection import ROOT, SAVE, chart_path, index, write
+
+WORK = SAVE / "training18"
+ASSET = ROOT / "src/game/assets/coach18.json"
+VERSION, ROUNDS, INPUTS = 6, 2, 24
+CHOICES = ("calm", "plain", "grow", "hunt")
+# A wider gap never makes a scene more dangerous. More speed, later parts and
+# more aimed shots never make it safer.
+KNOWN = [-1, 1, 1, 1] + [0] * (INPUTS - 4)
 
 
-def simulate(chart, model=None):
-    target = WORK / chart.name
-    sources = [chart, *SAVE.glob(f"v3-*-{chart.name.split('-')[1]}.json"),
-               *(ROOT/"src/game/music_run").glob("*.lua"), ROOT/"scripts/run_bot.lua",
-               ROOT/"scripts/simulate.lua"]
+def play(chart, number=0, model=None):
+    """One round of all simulated players on a song. Slow, so it is kept."""
+    target = WORK / f"{chart.stem}-{number}.json"
+    sources = [chart, *(ROOT / "src/game/music_run").glob("*.lua"), ROOT / "scripts/run_bot.lua",
+               ROOT / "scripts/coach_runs.lua"]
     if not model and target.exists() and all(p.stat().st_mtime < target.stat().st_mtime for p in sources):
         return json.loads(target.read_text())
-    cmd = [shutil.which("lua") or "lua5.4", "scripts/simulate.lua", chart]
-    if model:
-        cmd.append(model)
-    result = json.loads(subprocess.check_output(cmd, cwd=ROOT, text=True))
+    command = [shutil.which("lua") or "lua5.4", "scripts/coach_runs.lua", chart]
+    result = json.loads(subprocess.check_output(command + ([model] if model else []), cwd=ROOT, text=True,
+                                                env={**os.environ, "ROUND": str(number)}))
     if not model:
         write(target, result)
-    print("evaluated" if model else "sampled", chart.stem[:17], flush=True)
+    print("compared" if model else "played", chart.stem[:11], number, flush=True)
     return result
 
 
-def batch(paths, model=None):
-    with ThreadPoolExecutor(5) as pool:
-        return list(pool.map(lambda p: simulate(p, model), paths))
+def batch(charts, rounds=ROUNDS, model=None):
+    """Play songs side by side and leave the computer some room to breathe."""
+    jobs = [(c, n) for c in charts for n in range(rounds)]
+    with ThreadPoolExecutor(max(1, min(6, (os.cpu_count() or 2) - 2))) as pool:
+        done = list(pool.map(lambda job: play(*job, model), jobs))
+    groups = []
+    for i in range(0, len(done), rounds):
+        part = done[i:i + rounds]
+        groups.append({**part[0], "rows": [r for d in part for r in d["rows"]]})
+    return groups
 
 
 def data(groups):
     rows = [r for g in groups for r in g["rows"]]
-    return np.array([x for x, _ in rows]), np.array([y for _, y in rows])
+    return np.array([r[0] for r in rows], float), np.array([r[1] for r in rows])
 
 
-def fit(groups, depth):
+def fit(groups, depth, known=None):
     x, y = data(groups)
-    return DecisionTreeClassifier(max_depth=depth, min_samples_leaf=30, random_state=13).fit(x, y)
+    return DecisionTreeClassifier(max_depth=depth, min_samples_leaf=60, random_state=18, monotonic_cst=known).fit(x, y)
 
 
 def loss(tree, groups):
     x, y = data(groups)
-    return float(np.mean((tree.predict_proba(x)[:, 1]-y)**2))
+    return float(np.mean((tree.predict_proba(x)[:, 1] - y) ** 2))
 
 
-def export(tree, songs, groups):
-    t = tree.tree_
-    nodes = []
+def effects(tree, groups):
+    """What each choice does to the odds of a hit, on top of the situation.
+
+    The choices were drawn by lot, so nothing else explains the difference.
+    """
+    x, y = data(groups)
+    chosen = np.array([r[2] for g in groups for r in g["rows"]])
+    p = np.clip(tree.predict_proba(x)[:, 1], .01, .99)
+    base = np.log(p / (1 - p))
+
+    def shift(rows):
+        # Newton steps to the shift that explains the hits of these scenes.
+        s = 0.0
+        for _ in range(20):
+            q = 1 / (1 + np.exp(-(base[rows] + s)))
+            s += float((y[rows] - q).sum() / (q * (1 - q)).sum())
+        return s
+
+    plain = shift(chosen == "plain")
+    return {c: round(float(np.exp(shift(chosen == c) - plain)), 3) for c in CHOICES}
+
+
+def export(tree, songs, change):
+    t, nodes = tree.tree_, []
     for i, feature in enumerate(t.feature):
         if feature < 0:
             counts = t.value[i, 0]
-            nodes.append([0, float(counts[1]/sum(counts))])
+            nodes.append([0, float(counts[1] / sum(counts))])
         else:
-            nodes.append([int(feature+1), float(t.threshold[i]), int(t.children_left[i]+1), int(t.children_right[i]+1)])
-    x, y = data(groups)
-    rates = [float(y[x[:, 0] == level].mean()) if (x[:, 0] == level).any() else float(y.mean()) for level in range(1, 6)]
-    targets = np.clip(np.array(rates)*.25 + .75*np.linspace(.08,.38,5), .04,.55)
-    return dict(version=5, songs=songs, nodes=nodes, targets=np.maximum.accumulate(targets).tolist())
+            nodes.append([int(feature + 1), float(t.threshold[i]), int(t.children_left[i] + 1),
+                          int(t.children_right[i] + 1)])
+    return dict(version=VERSION, songs=songs, nodes=nodes, effects=change)
+
+
+def compare(groups):
+    """Hits and finished songs per mode and player, without and with the AI."""
+    table = {}
+    for r in (r for g in groups for r in g["results"]):
+        row = table.setdefault(f"{r['mode']} {r['player']}", {}).setdefault("ai" if r["ai"] else "plain", [])
+        row.append((60 * r["hits"] / max(1, r["seconds"]), r["won"], r["seconds"] / r["length"]))
+    return {k: {side: dict(hitsPerMinute=round(float(np.mean([x[0] for x in rows])), 2),
+                           finished=sum(x[1] for x in rows), reached=round(float(np.mean([x[2] for x in rows])), 2),
+                           songs=len(rows)) for side, rows in v.items()} for k, v in table.items()}
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--collect", action="store_true")
-    parser.add_argument("--follow", action="store_true", help="Wait for a running batch and fit its completed stem maps")
-    args = parser.parse_args()
     WORK.mkdir(exist_ok=True, parents=True)
-    files = index()
-    ids = sorted(files)
+    ids = [k for k in sorted(index()) if chart_path(k).is_file()]
     if len(ids) < 6:
-        raise ValueError("Provide at least six distinct recordings for disjoint splits")
-    held = max(1, round(len(ids)*.1875))
-    cut = len(ids) - 2*held
-    if args.follow:
-        last = -1
-        while True:
-            available = [chart_path(k) for k in ids if chart_path(k).name.startswith("mr-")]
-            if len(available) != last:
-                last = len(available)
-                changed = time.monotonic()
-                print(f"Stem maps {last}/{len(ids)}", flush=True)
-                batch(available)
-            if last == len(ids):
-                break
-            if time.monotonic() - changed > 1800:
-                raise TimeoutError("No map in 30 minutes. Check music_lab.py and resume the batch.")
-            time.sleep(20)
-    paths = [chart_path(k) for k in ids]
-    if not all(p.is_file() for p in paths):
-        raise ValueError("Run analysis/collection.py first")
-    baseline = batch(paths)
-    if args.collect:
-        return
-    train, valid, test = baseline[:cut], baseline[cut:-held], baseline[-held:]
-    scores = {d: loss(fit(train, d), valid) for d in (3, 4, 5, 6)}
+        raise SystemExit("Provide at least six recordings with a map, see scripts/refresh_training.py")
+    held = max(1, round(len(ids) * .1875))
+    cut = len(ids) - 2 * held
+    charts = [chart_path(k) for k in ids]
+    groups = batch(charts)
+    train, valid, test = groups[:cut], groups[cut:-held], groups[-held:]
+    scores = {d: loss(fit(train, d, KNOWN), valid) for d in (3, 4, 5, 6)}
     depth = min(scores, key=scores.get)
-    tree = fit(train, depth)
+    tree = fit(train, depth, KNOWN)
     _, labels = data(train)
     _, truth = data(test)
     report = dict(validation=scores, depth=depth, testBrier=loss(tree, test),
-                  constantBrier=float(np.mean((truth-labels.mean())**2)), examples=len(data(baseline)[1]),
-                  stems=sum(p.name.startswith("mr-") for p in paths))
-    evaluation = WORK / "evaluation.json"
-    write(evaluation, export(tree, cut, train))
-    after = batch(paths, evaluation)
-    report["songs"] = [dict(name=files[k]["name"], split="train" if i<cut else "validation" if i<cut+held else "test",
-                            before=baseline[i]["results"], after=after[i]["results"])
-                       for i,k in enumerate(ids)]
-    write(WORK / f"report-{report['stems']}-stems.json", report)
-    cards = {}
-    for key, group in zip(ids, baseline):
-        v = group["results"]["human_1"]
-        cards[key] = dict(length=v["duration"], difficulty=v["difficulty"], boss=v["boss"])
-    write(SAVE / "levels17.json", cards)
-    write(SAVE / "training17-report.json", report)
-    write(SAVE / "risk17.json", export(fit(baseline, depth), len(ids), baseline))
-    print({k:v for k,v in report.items() if k != "songs"})
+                  constantBrier=float(np.mean((truth - labels.mean()) ** 2)), examples=len(data(groups)[1]),
+                  songs=dict(train=cut, validation=held, test=held))
+    change = effects(tree, train)
+    report["effects"] = change
+    report["effectsOnUnseenSongs"] = effects(tree, valid + test)
+    trial = WORK / "trial.json"
+    write(trial, export(tree, cut, change))
+    report["heldOut"] = compare(batch(charts[cut:], 1, trial))
+    write(SAVE / "training18-report.json", report)
+    write(SAVE / "levels17.json", {k: g["card"] for k, g in zip(ids, groups)})
+    print(json.dumps(report, indent=1))
+    if report["testBrier"] >= report["constantBrier"]:
+        raise SystemExit("The tree is no better than guessing. The game keeps its rules.")
+    final = fit(groups, depth, KNOWN)
+    write(SAVE / "coach18.json", export(final, len(ids), effects(final, groups)))
+    print(f"Copy {SAVE / 'coach18.json'} to {ASSET} to ship it.")
 
 
 if __name__ == "__main__":

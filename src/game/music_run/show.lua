@@ -196,6 +196,7 @@ function S.compose(c, plan, v)
     for _, scene in ipairs(plan.scenes) do
         local idea, star = scene.machine, scene.star
         local chorus, step = scene.style.name == "chorus", 0
+        scene.shapes, scene.spares, scene.aims = {}, {}, 0
         local calm = (1 + 0.35 * (1 - scene.heat)) * mode.ease[star]
         local function emit(q, t, warn)
             step = step + 1
@@ -203,6 +204,9 @@ function S.compose(c, plan, v)
             q.time, q.launchTime, q.impactTime, q.warningTime = t, t, q.impactTime or t, t - warn
             q.force, q.pattern, q.show = scene.heat, idea, true
             events[#events + 1] = q
+            if q.shot == "shape" then
+                scene.shapes[#scene.shapes + 1] = q
+            end
         end
         local after = plan.scenes[scene.index + 1]
         local to = min(scene.stop - 0.4, plan.finish - 0.6)
@@ -293,22 +297,37 @@ function S.compose(c, plan, v)
                     turned = turned,
                 }, h.time, 0.9)
             end
-            local n = 0
-            for _, h in
-                ipairs(
-                    moments(
-                        c,
-                        scene,
-                        v,
-                        max(unit, mode.aim * plan.beat),
-                        max(from, scene.time + 0.9),
-                        stop - 0.3,
-                        "snare"
-                    )
-                )
-            do
-                n = n + 1
+            local function snares(space)
+                return moments(c, scene, v, max(unit, space), max(from, scene.time + 0.9), stop - 0.3, "snare")
+            end
+            local aims = snares(mode.aim * plan.beat)
+            for n, h in ipairs(aims) do
                 emit({ shot = "aim", step = n, speed = speed }, h.time, 0.5)
+            end
+            scene.aims = #aims
+            -- The AI may add these for a player who waits in one place.
+            for n, h in ipairs(snares(0.5 * mode.aim * plan.beat)) do
+                local free = true
+                for _, k in ipairs(aims) do
+                    free = free and abs(k.time - h.time) > 0.9 * unit
+                end
+                if free then
+                    scene.spares[#scene.spares + 1] = {
+                        shot = "aim",
+                        step = #aims + n,
+                        speed = speed,
+                        machine = idea,
+                        pattern = idea,
+                        scene = scene,
+                        star = star,
+                        force = scene.heat,
+                        show = true,
+                        time = h.time,
+                        launchTime = h.time,
+                        impactTime = h.time,
+                        warningTime = h.time - 0.5,
+                    }
+                end
             end
             if idea == "lasers" then
                 -- Two beams split the room for two bars, then they rest for one. After a blow

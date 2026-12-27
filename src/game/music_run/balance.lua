@@ -83,6 +83,18 @@ return {
             rings = 2,
         },
     },
+    -- What the AI may change in a scene: the gap between the shots and their speed, how many parts the pattern is
+    -- ahead, the last part it may reach, every which aimed shot stays, and the spare aimed shots. `target` is the chance of a hit it aims for, `margin` how far
+    -- off it has to be before anything changes, and `wait` the share of a scene in one place that wakes the hunter.
+    coach = {
+        calm = { gap = 1.4, speed = 0.88, level = 0, most = 1, aims = 2 },
+        plain = { gap = 1, speed = 1, level = 0, most = 4 },
+        grow = { gap = 0.9, speed = 1.08, level = 1, most = 4 },
+        hunt = { gap = 1, speed = 1, level = 0, most = 4, spare = true },
+        target = { easy = 0.32, normal = 0.38, hell = 0.55 },
+        margin = 0.04,
+        wait = 0.6,
+    },
     recovery = 3,
     aimCooldown = 3,
     pace = {

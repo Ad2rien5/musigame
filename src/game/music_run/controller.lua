@@ -3,6 +3,8 @@ local json = require("vendor.json")
 local Run = {}
 local Score = require("music_run.score")
 local FX = require("audio.fx")
+local Coach = require("music_run.coach")
+local Habits = require("music_run.habits")
 local System = require("system")
 local begin
 local job
@@ -206,6 +208,9 @@ begin = function(s, retry)
     if retry then
         memory = r.arena.memory
         start = require("music_run.memory").retry(memory, r.arena.time)
+        if r.coach then
+            Coach.rewind(r.coach, r.chart.plan, start, memory.marks)
+        end
         require("music_run.power").rewind(memory, start)
         for _, p in ipairs(memory.parts) do
             if p.time >= start then
@@ -217,9 +222,16 @@ begin = function(s, retry)
         end
     end
     if not retry then
-        r.model = s.director ~= false and require("music_run.risk").load() or nil
+        r.coach = s.director ~= false
+                and Coach.new({
+                    model = Coach.load(),
+                    ratios = s.habits and Habits.ratios(Habits.load()) or nil,
+                    fixed = s.adaptive == false,
+                })
+            or nil
     end
-    r.arena = Runtime.new(r.chart, start, s.track.duration, false, memory, r.model)
+    r.arena = Runtime.new(r.chart, start, s.track.duration, false, memory)
+    r.arena.coach = r.coach
     r.arena.noAI = s.director == false
     r.arena.noAssist = s.adaptive == false
     r.key = Score.key(s.track, r)
@@ -363,7 +375,6 @@ function Run.update(s, dt)
             r.mode = a.hp <= 0 and "lost" or "won"
             FX.play(s, r.mode)
             if s.habits then
-                local Habits = require("music_run.habits")
                 Habits.save(Habits.observe(Habits.load(), a))
             end
             if r.mode == "won" then

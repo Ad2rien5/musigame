@@ -1,4 +1,4 @@
-"""Analyze new local songs and fit the risk tree again. For developers.
+"""Analyze new local songs and train the Director again. For developers.
 
 The expensive song maps stay in the save folder and are never made twice.
 """

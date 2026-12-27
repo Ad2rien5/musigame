@@ -123,7 +123,7 @@ function B.choose(a, item, level, energy)
     end
     return step % 4 == 2 and "helix" or "spiral"
 end
-function B.make(a, item, kind, level, energy, v, capacity, risk)
+function B.make(a, item, kind, level, energy, v, capacity)
     local t, c, p = item.time, a.chart, a.player
     local x, y = B.boss(c, t, v)
     local pitch = v(c, "pitch", t)
@@ -147,7 +147,6 @@ function B.make(a, item, kind, level, energy, v, capacity, risk)
     }
     local density = (a.director.recovery and 0.5 or 1)
         * (0.72 + 0.4 * energy)
-        * clamp(1 + (a.model and a.model.targets[level] or 0.22) - (risk or 0.22), 0.65, 1.15)
     if item.phase and item.phase.peak then
         density = density * (1 + 0.10 * math.max(0, (item.phase.difficulty or 1) - 2))
     end

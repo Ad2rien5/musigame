@@ -3,9 +3,9 @@ local Orchestra = require("music_run.orchestra")
 local Route = require("music_run.route")
 -- Simulated players: reaction delay, limited foresight and repeatable mistakes.
 return function(chart, bot, options)
-    local game = M.new(chart, chart.selectedStart, chart.duration, false, nil, options and options.model)
+    local game = M.new(chart, chart.selectedStart, chart.duration)
     if options then
-        game.trace = {}
+        game.coach = options.coach
     end
     local hits = 0
     -- Where this player likes to be when nothing threatens them.
@@ -213,6 +213,10 @@ return function(chart, bot, options)
             -- A level test goes on to the end and only notes where it hurt.
             options.onhit(game, 6 - game.hp)
             game.hp = 6
+        end
+        if options and options.endless and game.hp <= 0 then
+            -- Training wants the end of the song too.
+            game.hp = require("music_run.balance").lives
         end
         hits = (chart.plan and require("music_run.balance").lives or 5) - game.hp
     end

@@ -8,14 +8,17 @@ local function bytes(path)
     f:close()
     return d
 end
-local model = assert(require("music_run.risk").decode(bytes(arg[1])))
+-- Every song is checked as it was written and with every choice of the AI.
+local Coach = require("music_run.coach")
+local choices = { "plain", "calm", "grow", "hunt" }
 local births, onBeat, called = 0, 0, 0
 local frames, quiet, peak, external = 0, 0, 0, 0
 local Shots = require("music_run.shots")
 local Steps = require("music_run.steps")
-for index = 2, #arg do
+for index = 1, #arg do
     local c = M.compile(J.decode(bytes(arg[index])), nil, arg[index])
-    local a = M.new(c, c.plan.start, c.duration, false, nil, model)
+    local a = M.new(c, c.plan.start, c.duration)
+    a.coach = Coach.new({ force = choices[1 + index % 4] })
     a.immune = c.duration + 1
     if c.beatModel then
         external = external + 1
@@ -80,7 +83,7 @@ for index = 2, #arg do
 end
 print(
     "Songs, external grids, idle frame share, peak live shots",
-    #arg - 1,
+    #arg,
     external,
     quiet / math.max(frames, 1),
     peak

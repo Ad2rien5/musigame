@@ -15,9 +15,9 @@ function M.compile(c, boss, path)
     return c
 end
 local B = require("music_run.barrage")
-local Risk = require("music_run.risk")
 local Hunters = require("music_run.hunters")
 local Director = require("music_run.director")
+local Coach = require("music_run.coach")
 local Shots = require("music_run.shots")
 local Score = require("music_run.score")
 local Memory = require("music_run.memory")
@@ -329,16 +329,6 @@ local function accept(a, item, e)
                     item.slot.geometry = item.slot.geometry or e
                 end
             end
-            if a.trace or (a.model and not a.noAI) then
-                local x = e.features
-                    or Risk.vector(a, e.time, e.kind, Director.level(a.memory, e.time), M.value)
-                if a.trace then
-                    a.trace[#a.trace + 1] = { x = x, event = e }
-                end
-                if a.model and not a.noAI then
-                    a.risk = Risk.predict(a.model, x)
-                end
-            end
             a.active[#a.active + 1] = e
             stats.kinds[e.kind] = (stats.kinds[e.kind] or 0) + 1
             a.lastFamily = e.shots and "bullet" or "obstacle"
@@ -409,6 +399,12 @@ local function schedule(a, item)
         if item.show and t < (a.mercy or 0) + (a.chart.mode == "easy" and 1 or 0) then
             return
         end
+        if a.coach then
+            item = Coach.apply(a, item)
+            if not item then
+                return
+            end
+        end
         for _, e in ipairs(Attacks.make(a, item, M.value)) do
             a.active[#a.active + 1] = e
         end
@@ -459,17 +455,13 @@ local function schedule(a, item)
         then
             return
         end
-        a.proposal = item
-        local features = a.model and Risk.vector(a, t, pick, level, M.value)
-        local risk = features and Risk.predict(a.model, features)
         local e
         if pick == "beam" or pick == "gate" or pick == "tiles" or pick == "flow" or pick == "ring" then
             e = obstacle(a, item, pick, intensity, level)
         else
-            e = B.make(a, item, pick, level, intensity, M.value, capacity, risk)
+            e = B.make(a, item, pick, level, intensity, M.value, capacity)
         end
         if e then
-            e.features = features
             if item.phase then
                 local cue = item
                 if pick ~= item.pattern then
@@ -521,7 +513,7 @@ local function schedule(a, item)
     end
 end
 
-function M.new(c, start, duration, full, memory, model)
+function M.new(c, start, duration, full, memory)
     local finish = c.plan and math.min(c.plan.finish, duration)
         or full and duration
         or math.min(duration, start + 60)
@@ -534,10 +526,9 @@ function M.new(c, start, duration, full, memory, model)
         end
         memory.arranged = true
     end
-    memory.levels = memory.levels or Director.levels(c, start, finish, model)
+    memory.levels = memory.levels or Director.levels(c, start, finish)
     memory.snapshots = memory.snapshots or {}
     local a = {
-        model = model,
         level = Director.level(memory, start),
         score = Score.copy(memory.snapshots[start] or Score.reset()),
         director = { samples = {}, vx = 0, vy = 0, style = "listening" },
@@ -614,6 +605,11 @@ function M.update(a, at, dx, dy)
             schedule(a, item)
             a.index = a.index + 1
             item = a.memory.events[a.index]
+        end
+        if a.coach and c.plan and c.plan.scenes then
+            local scene = require("music_run.orchestra").scene(c.plan, t)
+            Coach.watch(a, scene, dt)
+            Coach.extra(a, scene, schedule)
         end
         for i = #a.active, 1, -1 do
             local e = a.active[i]

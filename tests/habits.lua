@@ -15,16 +15,13 @@ for run = 1, 6 do
     for k = 1, 3 do
         marks[k] = { time = 30 + 5 * k, kind = "hit", source = "drumkit", side = "left" }
     end
-    Habits.observe(
-        p,
-        {
-            chart = { plan = plan },
-            from = 0,
-            time = 90,
-            memory = { marks = marks },
-            moves = { left = 30, right = 40, still = 20 },
-        }
-    )
+    Habits.observe(p, {
+        chart = { plan = plan },
+        from = 0,
+        time = 90,
+        memory = { marks = marks },
+        moves = { left = 30, right = 40, still = 20 },
+    })
     assert(run > 1 or Habits.ratios(p).drumkit < 2)
 end
 local cast, ratios = { "turntable", "drumkit", "equalizer" }, Habits.ratios(p)

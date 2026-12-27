@@ -60,6 +60,12 @@ jobs:
       - name: Play every bundled song and one unknown file
         timeout-minutes: 10
         run: eval "$GAME src/game --smoke"
+      - if: failure() && runner.os == 'Windows'
+        name: Name the module that crashed
+        shell: powershell
+        run: |
+          Start-Sleep 5
+          Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
       - if: always()
         name: Collect pictures
         run: |
@@ -101,6 +107,12 @@ jobs:
       - name: Analyse a new song from inside the game
         timeout-minutes: 30
         run: eval "$GAME src/game --smoke full"
+      - if: failure() && runner.os == 'Windows'
+        name: Name the module that crashed
+        shell: powershell
+        run: |
+          Start-Sleep 5
+          Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
 
   # A folder that runs on Windows without installing anything.
   windows:
@@ -137,3 +149,9 @@ jobs:
           7z x -y mesa.7z x64/opengl32.dll x64/libgallium_wgl.dll x64/libglapi.dll > /dev/null
           cp x64/*.dll package/Musigame/
           powershell -Command "exit (Start-Process package/Musigame/Musigame.exe -ArgumentList '--smoke' -Wait -PassThru).ExitCode"
+      - if: failure() && runner.os == 'Windows'
+        name: Name the module that crashed
+        shell: powershell
+        run: |
+          Start-Sleep 5
+          Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message

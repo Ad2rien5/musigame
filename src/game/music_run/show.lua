@@ -217,7 +217,11 @@ function S.compose(c, plan, v)
                     end
                     if start and h.time - start < mode.flight + 1 then
                         emit(
-                            { arrive = h.time, impactTime = h.time, soft = c.mode == "easy" and step % 4 == 1 },
+                            {
+                                arrive = h.time,
+                                impactTime = h.time,
+                                soft = c.mode == "easy" and step % 4 == 1,
+                            },
                             start,
                             0.9
                         )
@@ -261,17 +265,13 @@ function S.compose(c, plan, v)
                     if t > scene.time + 0.35 and Steps.heard(c, t, v) then
                         if t < min(scene.time + 2.5, stop - 2) then
                             signs = signs + 1
-                            emit(
-                                {
-                                    shot = "sign",
-                                    step = signs,
-                                    speed = balance.story.sign * speed,
-                                    gap = gap,
-                                    debut = signs == 1,
-                                },
-                                t,
-                                0.9
-                            )
+                            emit({
+                                shot = "sign",
+                                step = signs,
+                                speed = balance.story.sign * speed,
+                                gap = gap,
+                                debut = signs == 1,
+                            }, t, 0.9)
                             from = t + 2.6 * plan.beat
                         end
                         break
@@ -287,19 +287,15 @@ function S.compose(c, plan, v)
                     part, turned = part + 1, true
                 end
                 local level = scene.parts[part].level
-                emit(
-                    {
-                        shot = "shape",
-                        step = i,
-                        thin = h.thin and level < 4,
-                        speed = speed,
-                        gap = gap,
-                        level = level,
-                        turned = turned,
-                    },
-                    h.time,
-                    0.9
-                )
+                emit({
+                    shot = "shape",
+                    step = i,
+                    thin = h.thin and level < 4,
+                    speed = speed,
+                    gap = gap,
+                    level = level,
+                    turned = turned,
+                }, h.time, 0.9)
             end
             local n = 0
             for _, h in
@@ -335,7 +331,11 @@ function S.compose(c, plan, v)
             end
             if strike then
                 emit(
-                    { drum = strike.voice, impactTime = strike.time, step = scene.index + (chorus and 1 or 0) },
+                    {
+                        drum = strike.voice,
+                        impactTime = strike.time,
+                        step = scene.index + (chorus and 1 or 0),
+                    },
                     strike.time - Steps.rise,
                     mode.warn
                 )

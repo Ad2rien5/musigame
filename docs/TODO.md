@@ -20,7 +20,7 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 
 - [ ] Playtest with three people, with and without sound.
 - [ ] Listen to the game on Windows and Linux. So far only automatic runs covered them.
-- [ ] Try the full analysis on Windows and Linux.
+- [ ] Try the full analysis by hand on Windows and Linux. The automatic run passes.
 - [ ] Publish version 18 on GitHub Releases.
 
 ## Menu and result screen

@@ -39,4 +39,4 @@ Use three songs the player does not know, once with sound and once without, in c
 3. Did two songs feel different?
 4. Do you want another run?
 
-Not tested by hand yet: sound and full analysis on Windows and Linux.
+Automatic runs play all songs and do one full analysis on all three systems. Nobody has listened to the game or installed the analysis by hand on Windows and Linux yet.

@@ -131,11 +131,20 @@ Measured cause: shots were erased around a hidden way, so the player only follow
 - [x] The first row flies through the player, the next one through the gaps it left. A hunter hops after the player in the chorus.
 - [x] Big strikes are accents only. Every machine has its own, on fills, chorus entries and every second or fourth bar.
 - [x] Shots hit exactly as large as they are drawn. Clean bars fill the shield, near misses do nothing.
-- [ ] Playtest with sound: is it a bullet hell? Did you hear the shots jump with the drum? Was any part empty or noisy? Which machine was best and which was worst?
-- [ ] Only if that works: drop gates, cover and spotlight scenes, then one big moment per song.
+- [x] Playtest: no. Rows aimed at the player looked random, the next row closed every gap, even Relaxed was too much, and one idea carried the whole game.
+
+## 16. A show of changing scenes
+
+- [x] Scenes last 8 to 15 seconds and have one idea each: drum kit, equalizer, record, strings, lasers, gates, cover, spotlight or bullet rain. The sound of the scene picks it, no idea follows itself, and a chorus keeps its own.
+- [x] Strikes repeat the drum pattern of the bar and walk through the room in a fixed order. Nothing is aimed at the player.
+- [x] A strike leaves about half the room and a second way out. Relaxed calls it 1.4 seconds early and strikes at most every 1.3 seconds.
+- [x] Bullet rain uses one instrument and keeps one wide, sliding lane open. It is at most a third of the scenes.
+- [x] After a hit the next strikes stay away. On Relaxed a clean scene gives one life back.
+- [ ] Playtest: which scene was best and which was worst? Did anything still look random? Did you see the end of the song on Relaxed? Should the rain stay?
+- [ ] Only if that works: enemies, breaking the machine and one big moment per song come back.
 - [ ] Remove what is no longer used.
 
-## 16. Release
+## 17. Release
 
 - [ ] Rewrite the tutorial, which still shows old attacks.
 - [ ] Ship designed campaign levels and build the missing stem maps.

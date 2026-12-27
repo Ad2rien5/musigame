@@ -10,13 +10,14 @@ local function clamp(x, l, h)
 end
 
 M.info = {
-    turntable = { name = "TURNTABLE", hint = "Kicks open rings, snares spin sickles" },
-    drumkit = { name = "DRUM KIT", hint = "Every drum fires its own shots" },
-    equalizer = { name = "EQUALIZER", hint = "Kicks rise, snares fall" },
-    strings = { name = "STRINGS", hint = "Kicks fly right, snares fly left" },
-    lasers = { name = "LASER SHOW", hint = "Kicks and snares cross each other" },
+    turntable = { name = "TURNTABLE", hint = "Turn with the record" },
+    drumkit = { name = "DRUM KIT", hint = "The kick walks outward, the snare cuts across" },
+    equalizer = { name = "EQUALIZER", hint = "Walk with the columns" },
+    strings = { name = "STRINGS", hint = "Slip between the plucked strings" },
+    lasers = { name = "LASER SHOW", hint = "Swing with the lights" },
     cover = { name = "SPEAKER WALL", hint = "Hide in the shadow of a block" },
     spot = { name = "SPOTLIGHT", hint = "Stay in the light" },
+    rain = { name = "BULLET RAIN", hint = "Follow the open lane" },
     rush = { name = "THE DROP", hint = "Fly through the gates" },
 }
 --- The balance of the mix casts the machines, so a song always keeps its own.
@@ -42,6 +43,10 @@ M.slices = 12
 -- Six strings share the height of the room. Lamps hang under the ceiling.
 M.strings = { 120, 216, 312, 408, 504, 600 }
 M.light = { 185, 165, 155, 130, 118 }
+--- The light is wider on the relaxed mode.
+function M.glow(c, star)
+    return M.light[star] * balance.modes[c.mode or "normal"].room
+end
 M.lamps = { 160, 400, 640, 880, 1120 }
 -- Sources at a wall open the whole circle as a fan: { first angle, span }.
 M.fans = {

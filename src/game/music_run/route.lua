@@ -30,6 +30,9 @@ end
 function rooms.lasers(u, side)
     return u, 490 + 50 * side
 end
+function rooms.rain(u, side)
+    return u, 460 + 40 * side
+end
 function rooms.cover(u, side)
     return u, 480 + 60 * side
 end
@@ -52,7 +55,7 @@ end
 
 --- Returns eased waypoints. A rising melody always leads the
 -- same way and a returning phrase repeats its moves, so the ear can learn it.
-function R.compose(c, scenes, star, v)
+function R.compose(c, scenes, star, v, drift)
     local points, seen = {}, {}
     local x, y, last = 640, 500, scenes[1].time - 3
     points[1] = { time = last, x = x, y = y }
@@ -79,6 +82,10 @@ function R.compose(c, scenes, star, v)
                     local force = flying and 1.25 or 0.35 + 0.65 * v(c, "heat", t)
                     local step = math.max(scene.machine == "strings" and 105 or 70, pace * math.min(gap, 1.6) * math.min(0.95, reach[star] * math.min(flying and 1.25 or 1, force)))
                     step = math.min(step, 0.95 * pace * gap)
+                    if drift and scene.special then
+                        -- Gates, blocks and the light move at a pace people can follow.
+                        step = drift * step
+                    end
                     if round then
                         u = u + dir * step / 290
                     else

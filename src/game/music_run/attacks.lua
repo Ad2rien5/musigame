@@ -1,6 +1,6 @@
 local balance = require("music_run.balance")
 local Jumps = require("music_run.jumps")
-local Steps = require("music_run.steps")
+local Show = require("music_run.show")
 local Machines = require("music_run.machines")
 local Route = require("music_run.route")
 local Signature = require("music_run.signature")
@@ -359,7 +359,7 @@ end
 -- the task. Harder songs also send their own shots through the light.
 function build.spot(c, q, v)
     local e = Machines.event(q, "dark")
-    e.spot, e.route = Machines.light[q.star], c.plan.route
+    e.spot, e.route = Machines.glow(c, q.star), c.plan.route
     e.hold = 0.2
     e.stop = q.time + e.hold
     if q.star < 2 or q.step % 2 == 1 then
@@ -399,7 +399,7 @@ function build.rush(c, q, v)
     end
     local room = ({ 1.05, 0.98, 0.86, 0.92, 0.95 })[q.star] * route.width * balance.modes[c.mode or "normal"].room
     d.top, d.low = lo - room, hi + room
-    if q.star > 1 and q.step % 3 == 0 and not q.soft then
+    if q.star > 1 and q.step % 3 == 0 and not q.soft and not (q.show and c.mode == "easy") then
         -- It always slides toward the middle of the room, never out of sight.
         d.slide = ((d.top + d.low) / 2 < 360 and 1 or -1) * (110 + 22 * q.star)
     end
@@ -530,10 +530,10 @@ end
 
 function A.make(a, q, v)
     local list
-    if q.lane then
-        return { Steps.make(a, q, v) }
-    end
-    if q.jump then
+    if q.show and not q.jump then
+        -- One idea at a time: the big shape comes without extra shots.
+        list = { build[q.machine] and q.scene.special and build[q.machine](a.chart, q, v)[1] or Show.make(a, q, v) }
+    elseif q.jump then
         list = { Jumps.make(a, q, v) }
     elseif q.voice then
         list = { Voices.make(a, q, v) }

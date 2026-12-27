@@ -5,7 +5,7 @@ local Signature = require("music_run.signature")
 local Groove = require("music_run.groove")
 local balance = require("music_run.balance")
 local Voices = require("music_run.voices")
-local Jumps = require("music_run.jumps")
+local Show = require("music_run.show")
 -- Turns a song into scenes. One machine owns the stage at a time. It calls a
 -- rhythm with harmless light, then answers with the same rhythm for real.
 local O = {}
@@ -43,7 +43,7 @@ local function bars(c, plan)
     return list
 end
 
-local function stage(plan, list)
+local function stage(plan, list, least, most)
     local scenes, first = {}, 1
     local function part(t)
         for i = #plan.parts, 1, -1 do
@@ -59,8 +59,8 @@ local function stage(plan, list)
         local _, before = part(list[i - 1].time)
         local _, after = part(now)
         local left = plan.finish - now
-        local cut = now - start >= 12 and after ~= before or now - start >= 19
-        if not list[i] or cut and left >= 10 then
+        local cut = now - start >= least and after ~= before or now - start >= most
+        if not list[i] or cut and left >= math.min(10, least - 1) then
             local scene = { index = #scenes + 1, time = start, stop = now, bars = {} }
             for j = first, i - 1 do
                 scene.bars[#scene.bars + 1] = list[j]
@@ -375,7 +375,7 @@ function O.compose(c, plan, v, design)
     end
     warm(c, plan)
     local star = plan.profile.difficulty
-    local scenes, events, seen = stage(plan, list), {}, {}
+    local scenes, events, seen = stage(plan, list, c.classic and 12 or 8, c.classic and 19 or 12), {}, {}
     local cast, new, previous = Machines.cast(plan.profile), 0, nil
     plan.cast = cast
     local climax
@@ -467,15 +467,18 @@ function O.compose(c, plan, v, design)
             scene.open = clean and scene.clear - 0.3 or scene.stop - 0.05
             scene.leave = clean and scene.clear or after.stop
             if not classic then
-                -- Old shots leave before the next pattern has filled the room.
-                scene.leave = math.min(plan.finish, scene.stop + (scene.style.name == "chorus" and 0.7 or 1.5))
+                -- The next scene is a new idea and starts in an empty room.
+                scene.clear, scene.open, scene.leave = scene.stop - 0.2, scene.stop - 0.2, scene.stop
             end
         end
     end
     hang(c, plan, scenes)
-    plan.route = Route.compose(c, scenes, star, v)
     if not classic then
-        events = Jumps.compose(c, plan, v)
+        Show.cast(c, plan, v)
+    end
+    plan.route = Route.compose(c, scenes, star, v, not classic and balance.show[c.mode or "normal"].drift)
+    if not classic then
+        events = Show.compose(c, plan, v)
     end
     for number, scene in ipairs(classic and scenes or {}) do
         local p = scene.phase
@@ -621,12 +624,8 @@ function O.compose(c, plan, v, design)
     end
     plan.toughness = math.max(4, math.ceil(balance.toughness * count))
     if not classic then
-        -- Every bar without a hit damages the machine. Two of three break it.
-        plan.toughness = 0
-        for i = 1, last.index do
-            plan.toughness = plan.toughness + #scenes[i].bars
-        end
-        plan.toughness = math.max(4, math.ceil(0.66 * plan.toughness))
+        -- Breaking the machine rests while the scenes are tried out.
+        plan.toughness = math.huge
     end
     for _, t in ipairs(plan.beats) do
         if t > last.time and t <= last.clear then

@@ -1,4 +1,6 @@
 local M = require("music_run.runtime")
+local Orchestra = require("music_run.orchestra")
+local Route = require("music_run.route")
 -- Simulated players: reaction delay, limited foresight and repeatable mistakes.
 return function(chart, bot, options)
     local game = M.new(chart, chart.selectedStart, chart.duration, false, nil, options and options.model)
@@ -14,7 +16,7 @@ return function(chart, bot, options)
     -- Living enemies change their mind, so they are never remembered.
     local known, rescues = setmetatable({}, { __mode = "k" }), 0
     local function forecast(e, t)
-        if e.swarm or e.homing or e.hunter or e.muzzle or not e.machine then
+        if e.swarm or e.homing or e.muzzle or not e.machine then
             return M.shape(chart, e, t, true)
         end
         local list, k = known[e], math.floor((t - chart.selectedStart) * 1000 + 0.5)
@@ -88,6 +90,24 @@ return function(chart, bot, options)
                 -- A rescue or a trap removes shots from the world.
                 known, rescues, maps = setmetatable({}, { __mode = "k" }), game.cleared, {}
             end
+            local wantX, wantY, pull = homeX, homeY, 0.0001
+            local scene = bot == "human" and chart.plan and chart.plan.scenes and Orchestra.scene(chart.plan, game.time)
+            if scene and scene.special == "spot" then
+                -- The light is always visible, so a person walks with it.
+                wantX, wantY = Route.at(chart.plan.route, game.time)
+                pull = 0.01
+            elseif scene and scene.special == "rush" then
+                -- So is the next gate, from the moment it takes off.
+                local near
+                for _, e in ipairs(game.active) do
+                    if e.gate and game.time >= e.time + delay then
+                        local x = M.shape(chart, e, game.time).x
+                        if x > p.x - 40 and (not near or x < near) then
+                            near, wantX, wantY, pull = x, 420, (e.gate.top + e.gate.low) / 2, 0.01
+                        end
+                    end
+                end
+            end
             local frames = {}
             for k in pairs(maps) do
                 if k < (game.time - chart.selectedStart) * 1000 - 1 then
@@ -107,7 +127,7 @@ return function(chart, bot, options)
                                 >= (e.warningTime or e.time - 0.95) + delay + (bot == "human" and 0.18 or 0)
                         )
                     then
-                        if bot == "human" and e.machine and e.shots and not e.homing and not e.hunter and not e.swarm and not e.muzzle then
+                        if bot == "human" and e.machine and e.shots and not e.homing and not e.swarm and not e.muzzle then
                             frame.cells = map(e, t)
                         else
                             frame[#frame + 1] = { kind = e.kind, h = forecast(e, t) }
@@ -136,7 +156,7 @@ return function(chart, bot, options)
                     end
                     u = math.max(72 + inset, math.min(1208 - inset, u))
                     v = math.max(80 + inset, math.min(640 - inset, v))
-                    score = score - (math.abs(u - homeX) + math.abs(v - homeY)) * 0.0001
+                    score = score - (math.abs(u - wantX) + math.abs(v - wantY)) * pull
                     for _, e in ipairs(game.active) do
                         local t = game.time + dt
                         if

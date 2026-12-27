@@ -169,16 +169,10 @@ local function jumping(a, e, faint)
                 g.setColor(shade[1], shade[2], shade[3], 0.5 * alpha)
                 g.line(x - b.dx * past, y - b.dy * past, x, y)
             elseif not a.frozen then
-                -- A hunter that has locked its hop points where it will really go.
-                local dx, dy = b.dx, b.dy
-                local child = e.hunter and e.head ~= b and b.out < math.huge and e.head
-                if child and child.from and child.from == b.out then
-                    dx, dy = child.dx * child.speed, child.dy * child.speed
-                end
                 local u = 0.75 * ahead
-                g.setLineWidth(e.hunter and 3 or 2)
-                g.setColor(shade[1], shade[2], shade[3], (e.hunter and 0.75 or 0.28) * alpha)
-                g.line(x, y, x + dx * u, y + dy * u)
+                g.setLineWidth(2)
+                g.setColor(shade[1], shade[2], shade[3], 0.28 * alpha)
+                g.line(x, y, x + b.dx * u, y + b.dy * u)
             end
         end
     end
@@ -213,7 +207,7 @@ end
 function V.slab(h, mode, grow)
     grow = grow or 0
     for _, w in ipairs(h.wedges or {}) do
-        local half = pi / Machines.slices - 0.012
+        local half = pi / Machines.slices
         g.arc(mode, 640, 360, w[2] + grow, w[1] - half, w[1] + half, 10)
     end
     if h.band then
@@ -264,18 +258,18 @@ local function call(a, e, nearest)
     local alpha = nearest and 1 or 0.38
     if not e.rects then
         -- Slices, sticks, strings and light get thicker until the drum.
-        local h = { wedges = {}, lines = e.lines, beams = {}, thick = (e.thick or 0) * u }
+        local h = { wedges = {}, arcs = {}, lines = e.lines, thick = (e.thick or 0) * u }
         for i, w in ipairs(e.wedges or {}) do
             h.wedges[i] = { w[1], Machines.disc + (w[2] - Machines.disc) * u }
         end
-        for i, b in ipairs(e.beams or {}) do
-            h.beams[i] = { b[1], b[2], math.cos(b[3]), math.sin(b[3]) }
+        for i, b in ipairs(e.arcs or {}) do
+            h.arcs[i] = { b[1], b[2], b[3], b[3] + (b[4] - b[3]) * u, b[5], b[6] }
         end
+        -- Light already turns the way it will burn.
+        h.beams = e.beams and Machines.shape(e, t).beams
         tint(amber, (0.16 + 0.2 * u) * alpha)
         V.slab(h, "fill")
-        if e.wedges then
-            h.wedges = e.wedges
-        end
+        h.wedges, h.arcs = e.wedges, e.arcs
         h.thick = e.thick
         tint(amber, 0.1 * alpha)
         V.slab(h, "fill")
@@ -293,7 +287,7 @@ local function call(a, e, nearest)
             g.rectangle("fill", r[1], r[2], w / 2 * u, h)
             g.rectangle("fill", r[3] - w / 2 * u, r[2], w / 2 * u, h)
         else
-            g.rectangle("fill", r[1], r[4] - h * u, w, h * u)
+            g.rectangle("fill", r[1], e.hang and r[2] or r[4] - h * u, w, h * u)
         end
         tint(amber, (0.45 + 0.5 * u) * alpha)
         g.setLineWidth(nearest and 2 + 2 * u or 2)
@@ -328,7 +322,7 @@ local function land(a, e)
             g.rectangle("fill", r[1], r[2], w, 4)
             g.rectangle("fill", r[1], r[4] - 4, w, 4)
         else
-            g.rectangle("fill", r[1], r[2], w, 6)
+            g.rectangle("fill", r[1], e.hang and r[4] - 6 or r[2], w, 6)
         end
     end
 end
@@ -810,8 +804,7 @@ end
 function body.spot(a, scene, size)
     local t = a.time
     local x, y = Route.at(a.chart.plan.route, t)
-    local star = a.chart.plan.profile.difficulty
-    local r = Machines.light[star]
+    local r = Machines.glow(a.chart, a.chart.plan.profile.difficulty)
     g.stencil(function()
         g.circle("fill", x, y, r)
     end, "replace", 1)
@@ -826,6 +819,16 @@ function body.spot(a, scene, size)
     g.setColor(0.9, 0.88, 1, 0.6 * size)
     g.setLineWidth(2)
     g.circle("line", x, y, r)
+end
+
+--- A dark cloud of sound hangs under the ceiling and swells with the song.
+function body.rain(a, _, size, pulse)
+    for i = 0, 31 do
+        local key = Machines.keys[1 + i % #Machines.keys]
+        local h = (8 + 26 * sim.value(a.chart, key, a.time) + 6 * pulse) * size
+        g.setColor(0.62, 0.5, 1, 0.42)
+        g.rectangle("fill", 66 + 36 * i, 72, 32, h, 6)
+    end
 end
 
 --- The room flies to the right: light streams by, faster with every beat.
@@ -1303,6 +1306,10 @@ function V.banner(a)
             label(24, q.debut and mark.name or mark.name .. "  +  " .. mark.other, 0, 586, { 1, 1, 1, 0.8 * alpha }, 1280)
             break
         end
+    end
+    local healed = a.healed and a.time - a.healed or 9
+    if healed < 1.6 then
+        label(14, "CLEAN SCENE   +1", 320, 24, { mint[1], mint[2], mint[3], math.min(1, 3.2 - 2 * healed) }, 220, "left")
     end
     -- Say out loud what the Director noticed about the player.
     local note = a.notice

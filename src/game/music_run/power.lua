@@ -2,6 +2,7 @@ local Shots = require("music_run.shots")
 local Score = require("music_run.score")
 local Report = require("music_run.report")
 local Voices = require("music_run.voices")
+local balance = require("music_run.balance")
 -- A full Flow ring is one last-moment escape. It takes a hit for the player
 -- and pushes nearby shots out of the world.
 local P = { reach = 210, mercy = 150 }
@@ -121,6 +122,13 @@ function P.deal(a, amount)
     end
 end
 
+--- On the relaxed mode a clean scene gives one life back.
+function P.heal(a)
+    if balance.show[a.chart.mode or "normal"].heal and a.hp > 0 and a.hp < balance.lives then
+        a.hp, a.healed = a.hp + 1, a.time
+    end
+end
+
 --- Every bar played without a hit damages the machine once.
 function P.bar(a, hit)
     local i, scene = P.at(a)
@@ -139,6 +147,9 @@ function P.bar(a, hit)
                 a.score.flow = math.min(100, a.score.flow + 2 * (bar.stop - bar.time))
                 a.landed = { time = a.time }
                 P.deal(a, 1)
+                if b == #scene.bars and (mine.spoiled or -9) < scene.time and a.from <= scene.time + 0.1 then
+                    P.heal(a)
+                end
             end
         end
     end

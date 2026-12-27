@@ -11,6 +11,7 @@ local dim = { 0.63, 0.69, 0.83 }
 local colors = { pink, violet, mint, gold }
 local layers = { "drums", "bass", "vocals", "other" }
 local Stage = require("music_run.stage")
+local Orchestra = require("music_run.orchestra")
 local BarrageView = require("music_run.barrage_view")
 local MachineView = require("music_run.machine_view")
 local Glow = require("front.glow")
@@ -387,12 +388,19 @@ local function result(_, r, a)
         label(24, tostring(x[2]), px, 446, x[3], 170)
         label(14, x[1], px, 478, dim, 170)
     end
-    label(19, require("music_run.report").comment(a), 190, 516, { 0.78, 0.7, 1 }, 900)
+    label(19, require("music_run.report").comment(a), 190, 506, { 0.78, 0.7, 1 }, 900)
+    local told = {}
+    for i, x in ipairs(require("music_run.coach").story(a)) do
+        told[i] = x.text
+    end
+    if #told > 0 then
+        label(14, "WHAT THE AI DID      " .. table.concat(told, "      "), 190, 539, dim, 900)
+    end
     local keys = r.mode == "lost"
             and #m.checkpoints > 1
             and "Enter   Checkpoint      R   Restart      Esc   Menu"
         or "R   Play again      Esc   Menu"
-    label(16, keys .. (r.unsaved and "      Score not saved" or ""), 170, 566, dim, 940)
+    label(16, keys .. (r.unsaved and "      Score not saved" or ""), 170, 571, dim, 940)
 end
 
 return function(s)
@@ -534,13 +542,35 @@ return function(s)
         475,
         "right"
     )
-    if r.f1 then
+    local scene = scenes and Orchestra.scene(a.chart.plan, t)
+    local pick = scene and a.coach and a.coach.picks[scene.index]
+    if r.f1 and pick then
+        -- The whole decision: the chance of a hit for every choice and the aim.
+        local Coach = require("music_run.coach")
+        local x, y = p.x < 480 and 836 or 80, 486
+        card(x, y, 364, 142)
+        label(14, "AI DIRECTOR   /   " .. a.director.style, x + 14, y + 10, violet, 336, "left")
+        for i, choice in ipairs(Coach.choices) do
+            local row, chance = y + 14 + 20 * i, pick.chances and pick.chances[choice]
+            local color = choice == pick.choice and mint or dim
+            label(14, choice, x + 14, row, color, 60, "left")
+            if chance then
+                g.setColor(color[1], color[2], color[3], 0.75)
+                g.rectangle("fill", x + 78, row + 4, 210 * chance, 8)
+                label(14, string.format("%.0f%%", 100 * chance), x + 296, row, color, 54, "right")
+            end
+        end
+        if pick.target then
+            g.setColor(1, 1, 1, 0.8)
+            g.rectangle("fill", x + 77 + 210 * pick.target, y + 34, 2, 78)
+        end
+        label(14, pick.reason or "as the song wrote it", x + 14, y + 118, dim, 336, "left")
+    elseif r.f1 and not scenes then
         label(
             14,
             a.decision
                 .. "   ·   "
-                .. a.director.style
-                .. (a.risk and string.format("   Risk %.0f%%", 100 * a.risk) or ""),
+                .. a.director.style,
             70,
             5,
             dim

@@ -5,6 +5,7 @@ local Route = require("music_run.route")
 local Power = require("music_run.power")
 local Body = require("music_run.machine_body")
 local Orchestra = require("music_run.orchestra")
+local Coach = require("music_run.coach")
 local label = require("front.menu").label
 -- Pink hurts, amber warns, mint is safe. Nothing else may use those colors.
 local V = {}
@@ -546,6 +547,14 @@ function V.banner(a)
             360,
             "right"
         )
+    end
+    -- What the AI changed in this scene, and why.
+    local pick = a.coach and a.coach.picks[scene.index]
+    local text = pick and age < 3 and Coach.text(pick)
+    if text then
+        local color = pick.choice == "calm" and mint or amber
+        local alpha = math.min(1, age * 4, (3 - age) * 2)
+        label(16, text, 0, 630, { color[1], color[2], color[3], alpha }, 1280)
     end
     if age < 2.2 and not signing and (not before or before.machine ~= scene.machine) then
         local alpha = math.min(1, age * 4, (2.2 - age) * 2)

@@ -19,7 +19,11 @@ S.leads = {
     turntable = "vocals",
     strings = "other",
     lasers = "vocals",
+    rush = "other",
 }
+-- The drop: how long after a gate the next column follows, and how much wider than
+-- in a pattern its shots stand.
+S.clear, S.lane = 0.55, 1.4
 local special = { rush = true, cover = true, spot = true }
 -- Some ideas need more time between two strikes than others.
 local slow = { cover = 1.75, spot = 1.45, rush = 1.1 }
@@ -224,6 +228,58 @@ local function play(c, plan, scene, v, beats, space, from, to)
     return waves
 end
 
+--- The moment when the clock that moves the shots reaches a value.
+local function when(c, clock, t)
+    local list = c.features.flowClock
+    local i = max(1, floor(t * c.fps))
+    while list[i + 1] and list[i + 1] < clock do
+        i = i + 1
+    end
+    local gain = (list[i + 1] or clock) - list[i]
+    return (i - 1 + (gain > 0 and min(1, max(0, (clock - list[i]) / gain)) or 0)) / c.fps
+end
+
+--- Between the gates of the drop the melody flies along, one column per note. Like
+-- a gate it reaches the player on its beat. It leaves after the gate before it and
+-- before the next one, so the two never meet on the way.
+local function stream(c, plan, scene, v, gates, mode, emit)
+    local first = gates[1]
+    if not first then
+        return
+    end
+    local to = scene.clear - 0.2
+    local beats = flow(c, plan, scene, v, plan.unit, first.arrive, to)
+    local function clock(t)
+        return v(c, "flowClock", t)
+    end
+    for _, h in ipairs(play(c, plan, scene, v, beats, plan.unit, first.arrive, to)) do
+        local a, b = first, nil
+        for _, q in ipairs(gates) do
+            if q.arrive <= h.time then
+                a = q
+            else
+                b = b or q
+            end
+        end
+        local at, land, start = clock(h.time), clock(a.arrive), clock(a.time)
+        local free = at - land > S.clear and (not b or clock(b.arrive) - at > S.clear)
+        if free then
+            local u = b and (at - land) / (clock(b.arrive) - land)
+            local leave = b and start + u * (clock(b.time) - start) or at - (land - start)
+            local t = when(c, leave, a.time)
+            emit({
+                shot = "stream",
+                arrive = h.time,
+                impactTime = h.time,
+                speed = 870 / max(0.2, at - clock(t)),
+                gap = S.lane * mode.gap,
+                -- First only a few notes, later whole columns.
+                thin = h.time < scene.time + 0.36 * (scene.stop - scene.time),
+            }, t, 0.9)
+        end
+    end
+end
+
 --- How fast the shots of a scene fly and how far apart they stand. A chorus is
 -- faster and fuller than a verse.
 local function tune(scene, mode)
@@ -273,6 +329,7 @@ function S.compose(c, plan, v)
             local space = mode.pause * calm * slow[idea]
             local from = scene.time + mode.warn
             if idea == "rush" then
+                local gates = {}
                 for _, h in ipairs(moments(c, scene, v, space, scene.time + mode.flight, scene.clear - 0.2)) do
                     local start
                     for _, t in ipairs(plan.steps or plan.beats) do
@@ -284,8 +341,10 @@ function S.compose(c, plan, v)
                             impactTime = h.time,
                             soft = c.mode == "easy" and step % 4 == 1,
                         }, start, 0.9)
+                        gates[#gates + 1] = events[#events]
                     end
                 end
+                stream(c, plan, scene, v, gates, mode, emit)
             else
                 for _, h in ipairs(moments(c, scene, v, space, from, to)) do
                     emit({ drum = h.voice, impactTime = h.time }, h.time, min(mode.warn, h.time - scene.time))
@@ -484,6 +543,14 @@ function waves.equalizer(e, q, lead)
             end
             x = x + q.gap
         end
+    end
+end
+function waves.rush(e, q, lead)
+    -- A column of notes from the right. The melody lifts it or lets it sink.
+    local n = floor(576 / q.gap + 0.5)
+    local wide = 576 / n
+    for i = 0, n - 1 do
+        Voices.add(e, 1250, 72 + ((i + 0.5) * wide - lead) % 576, pi, q.speed, "orb")
     end
 end
 function waves.strings(e, q, lead)

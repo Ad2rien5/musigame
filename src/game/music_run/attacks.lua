@@ -122,7 +122,7 @@ function A.make(a, q, v)
     if q.shot == "trap" then
         return { trap(a, q) }
     end
-    local list = { q.scene.special and build[q.machine](a.chart, q, v) or Show.make(a, q, v) }
+    local list = { q.scene.special and not q.shot and build[q.machine](a.chart, q, v) or Show.make(a, q, v) }
     if a.hot ~= q.scene then
         a.hot = q.scene
         list[#list + 1] = body(q)

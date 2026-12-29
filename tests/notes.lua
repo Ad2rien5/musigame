@@ -1,8 +1,9 @@
--- The waves of a scene play the notes of its instrument.
+-- The waves of a scene play the notes of its instrument, and the drop is never empty.
 package.path = "./src/game/?.lua;" .. package.path
 local M = require("music_run.runtime")
 local J = require("vendor.json")
 local Groove = require("music_run.groove")
+local Show = require("music_run.show")
 local balance = require("music_run.balance")
 local function read(id)
     local pipe = assert(io.open("src/game/assets/mr-" .. id .. "-htdemucs-1.json"))
@@ -117,4 +118,30 @@ do
     end
 end
 
-print("PASS: every instrument plays its notes")
+-- Between the gates of the drop there is always something in the air, and every
+-- column keeps away from the gates.
+for _, mode in ipairs({ "easy", "normal", "hell" }) do
+    local c, found = level(mode), false
+    for _, scene in ipairs(c.plan.scenes) do
+        if scene.special == "rush" then
+            found = true
+            local gates, columns = {}, {}
+            for _, q in ipairs(c.plan.events) do
+                if q.scene == scene then
+                    local list = q.shot == "stream" and columns or gates
+                    list[#list + 1] = q
+                end
+            end
+            assert(#gates >= 2 and #columns >= 2)
+            for _, q in ipairs(columns) do
+                assert(q.gap >= 1.15 * balance.show[mode].gap)
+                for _, gate in ipairs(gates) do
+                    local apart = M.value(c, "flowClock", q.arrive) - M.value(c, "flowClock", gate.arrive)
+                    assert(math.abs(apart) > Show.clear)
+                end
+            end
+        end
+    end
+    assert(found)
+end
+print("PASS: every instrument plays its notes and the drop is filled")

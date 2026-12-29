@@ -307,10 +307,16 @@ local function strike(a, e)
             g.rectangle("fill", r[3] + 16 * (k - 1), r[2], 16, r[4] - r[2])
         end
         if r[4] - r[2] > 4 then
-            tint(pink, 0.8)
+            -- A neon frame with bars of light. The frame is exactly what hurts.
+            tint(pink, 0.55)
             g.rectangle("fill", r[1], r[2], r[3] - r[1], r[4] - r[2])
+            g.setColor(1, 0.75, 0.85, 0.55)
+            for y = r[2] + 8, r[4] - 10, 18 do
+                g.rectangle("fill", r[1] + 10, y, r[3] - r[1] - 20, 8)
+            end
             g.setColor(1, 0.92, 0.95)
-            g.rectangle("fill", r[1], r[2], 4, r[4] - r[2])
+            g.setLineWidth(4)
+            g.rectangle("line", r[1] + 2, r[2] + 2, r[3] - r[1] - 4, r[4] - r[2] - 4)
             g.rectangle("fill", r[1] - 5, i == 1 and r[4] - 6 or r[2], r[3] - r[1] + 10, 6)
         end
     end
@@ -431,7 +437,9 @@ function V.scene(a)
     -- Dim the scenery while a machine is performing.
     -- The room wakes up with the song: dark and slow, then bright and fast.
     local heat = sim.value(a.chart, "heat", t)
-    g.setColor(0.01, 0.01, 0.04, (t < scene.clear and 0.7 or 0.5) - 0.28 * heat)
+    -- After a blow of the player it stays bright for a few bars.
+    local glow = a.blast and 0.2 * math.max(0, 1 - (t - a.blast.time) / 6) or 0
+    g.setColor(0.01, 0.01, 0.04, math.max(0.12, (t < scene.clear and 0.7 or 0.5) - 0.28 * heat - glow))
     g.rectangle("fill", 64, 72, 1152, 576)
     local nearest = {}
     for _, e in ipairs(a.active) do

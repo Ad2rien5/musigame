@@ -148,7 +148,7 @@ end
 -- keeps the route safe, is announced and never takes the climax.
 do
     local seen, real = { rush = 0, cover = 0, spot = 0 }, Show.cast
-    for kind in pairs(seen) do
+    for _, kind in ipairs({ "rush", "cover", "spot" }) do
         Show.cast = function(chart, level, v)
             real(chart, level, v)
             local s = level.scenes[3]
@@ -165,7 +165,22 @@ do
             )
         end
         for _, cue in ipairs(list.events) do
-            if cue.arrive then
+            if cue.shot == "stream" then
+                -- Between two gates the notes fly. They reach the player on time and never
+                -- meet a gate on the way.
+                local e = Attacks.make(g, cue, M.value)[1]
+                assert(math.abs(M.shape(s, e, cue.arrive, true).distance * cue.speed - 870) < 30)
+                for _, gate in ipairs(list.events) do
+                    if gate.arrive and not gate.shot and gate.scene == cue.scene then
+                        local wall = Attacks.make(g, gate, M.value)[1]
+                        for t = math.max(cue.time, gate.time), math.min(e.stop, wall.stop, cue.arrive), 0.05 do
+                            local x = 1250 - M.shape(s, e, t, true).distance * cue.speed
+                            assert((x - M.shape(s, wall, t).x) * (cue.arrive - gate.arrive) >= -1)
+                        end
+                    end
+                end
+                seen.stream = (seen.stream or 0) + 1
+            elseif cue.arrive then
                 local e, near = Attacks.make(g, cue, M.value)[1], math.huge
                 local x, y = Route.at(list.route, cue.arrive)
                 assert(math.abs(M.shape(s, e, cue.arrive).x - x) < 1 and cue.arrive < cue.scene.clear)
@@ -189,6 +204,7 @@ do
         end
     end
     Show.cast = real
+    assert(seen.stream and seen.stream >= 3)
     for kind, n in pairs(seen) do
         assert(n >= 2, kind .. n)
     end

@@ -4,6 +4,7 @@ local Machines = require("music_run.machines")
 local Route = require("music_run.route")
 local Power = require("music_run.power")
 local Coach = require("music_run.coach")
+local Palette = require("music_run.palette")
 -- The bodies of the machines, their damage and the scenery of the three rests.
 -- Nothing here can hurt. Danger is drawn by the machine view on top of it.
 local B = {}
@@ -35,7 +36,7 @@ end
 local function note(a, scene)
     local best, wave = 0, nil
     for _, e in ipairs(a.active) do
-        if e.scene == scene and e.voice == "shape" and a.time >= e.time then
+        if e.scene == scene and (e.voice == "shape" or e.voice == "stream") and a.time >= e.time then
             local u = (e.item.thin and 0.55 or 1) * (1 - (a.time - e.time) / 0.4)
             if u > best then
                 best, wave = u, e
@@ -351,8 +352,28 @@ function body.spot(a, _, size)
 end
 
 --- The room flies to the right: light streams by, faster with every beat.
-function body.rush(a, _, size, pulse)
+function body.rush(a, scene, size, pulse)
     local far = 540 * sim.value(a.chart, "flowClock", a.time)
+    -- A tunnel of light in the colors of the song. It grows brighter to the end.
+    local k, ring = Palette.of(a.chart.plan), note(a, scene)
+    local u = math.max(0, math.min(1, (a.time - scene.time) / (scene.stop - scene.time)))
+    g.stencil(function()
+        g.rectangle("fill", 64, 72, 1152, 576)
+    end, "replace", 1)
+    g.setStencilTest("equal", 1)
+    for i = 0, 5 do
+        local x = 1500 - (far + 288 * i) % 1728
+        local c = (math.floor((far + 288 * i) / 1728) + i) % 2 == 0 and k.line or k.beam
+        local points = { x, 72, x + 110, 72, x + 230, 360, x + 110, 648, x, 648, x + 120, 360 }
+        g.setColor(c[1], c[2], c[3], (0.07 + 0.09 * u + 0.1 * pulse + 0.06 * ring) * size)
+        -- Two halves, because a bent band is not a convex shape.
+        g.polygon("fill", x, 72, x + 110, 72, x + 230, 360, x + 120, 360)
+        g.polygon("fill", x + 120, 360, x + 230, 360, x + 110, 648, x, 648)
+        g.setColor(c[1], c[2], c[3], (0.25 + 0.25 * u + 0.25 * pulse) * size)
+        g.setLineWidth(2 + 2 * ring)
+        g.polygon("line", points)
+    end
+    g.setStencilTest()
     for i = 1, 70 do
         local depth = 0.35 + 0.65 * ((i * 37) % 100) / 100
         local x = 1216 - (far * depth * 1.5 + i * 211) % 1152

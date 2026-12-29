@@ -552,13 +552,13 @@ function S.compose(c, plan, v, only)
             if scene.theme then
                 Themes.steer(c, scene, mode, v)
             end
-            local function snares(space, after)
+            local function snares(space, later)
                 return moments(
                     c,
                     scene,
                     v,
                     max(unit, space),
-                    max(from, scene.time + after),
+                    max(from, scene.time + later),
                     stop - 0.3,
                     "snare"
                 )

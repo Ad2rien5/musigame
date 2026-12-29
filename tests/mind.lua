@@ -153,8 +153,7 @@ do
             M.update(a, a.time + 0.05, 0.6 * dx, 0.6 * dy)
             if e and a.time >= e.time and a.time < e.stop and not e.counted then
                 e.counted = true
-                hits = hits
-                    + (M.danger(e.kind, M.shape(c, e, a.time), a.player.x, a.player.y, 11) and 1 or 0)
+                hits = hits + (M.danger(e.kind, M.shape(c, e, a.time), a.player.x, a.player.y, 11) and 1 or 0)
             end
         end
         return a.coach.mind.right / a.coach.mind.total, hits / n, a.coach.mind

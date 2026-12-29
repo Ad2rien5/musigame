@@ -20,7 +20,8 @@ end
 
 --- `prior` is the share of every move in earlier runs.
 function M.new(prior)
-    local m = { counts = {}, far = {}, path = {}, prior = {}, fled = {}, new = {}, right = 0, total = 0, row = 0 }
+    local m =
+        { counts = {}, far = {}, path = {}, prior = {}, fled = {}, new = {}, right = 0, total = 0, row = 0 }
     for _, move in ipairs(M.moves) do
         m.prior[move] = prior and prior[move] or 0.25
         m.far[move], m.fled[move], m.new[move] = rule.far, 0, 0

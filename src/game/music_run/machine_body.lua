@@ -594,7 +594,8 @@ local function eye(a, scene, size)
     end
     local pick, at = a.coach.picks[scene.index], B.eye(a, scene)
     local guess, lost = a.coach.mind.pending, Mind.stunned(a, a.time)
-    local now, old = looks[lost and "lost" or guess and "read" or pick and pick.choice or "plain"], looks.plain
+    local now, old =
+        looks[lost and "lost" or guess and "read" or pick and pick.choice or "plain"], looks.plain
     local since = pick and a.time - pick.time or 9
     local u = not guess and not lost and pick and math.min(1, since / 0.25) or 1
     local open, wide = old[1] + (now[1] - old[1]) * u, (old[2] + (now[2] - old[2]) * u) * 34 * size

@@ -103,10 +103,7 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
         local seen = Coach.look(a, scene)
         assert(#Coach.vector(a, scene, seen) == #Coach.inputs)
         local p = Coach.chances(a, scene, seen)
-        assert(
-            p.calm < p.plain and p.plain < p.grow,
-            "a calmer scene looks more dangerous"
-        )
+        assert(p.calm < p.plain and p.plain < p.grow, "a calmer scene looks more dangerous")
         seen.ratio = 2
         assert(Coach.chances(a, scene, seen).plain > p.plain, "the memory of earlier runs is ignored")
     end

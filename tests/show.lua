@@ -48,10 +48,7 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
     for _, q in ipairs(plan.events) do
         heard = heard + (Steps.heard(c, q.impactTime, M.value) and 1 or 0)
         waves = waves + ((q.shot == "shape" or q.shot == "sign") and 1 or 0)
-        assert(
-            q.impactTime - q.warningTime >= 0.85 - 1e-6
-                and q.impactTime < q.scene.stop
-        )
+        assert(q.impactTime - q.warningTime >= 0.85 - 1e-6 and q.impactTime < q.scene.stop)
         if q.drum and not q.scene.special then
             assert(not big[q.scene], "a scene ends with one strike only")
             big[q.scene] = true

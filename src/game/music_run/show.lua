@@ -25,6 +25,8 @@ S.leads = {
 -- The drop: how long after a gate the next column follows, and how much wider than
 -- in a pattern its shots stand.
 S.clear, S.lane = 0.55, 1.4
+-- How far one wave of a known machine flies before the next may follow.
+S.pace = 150
 -- Half the opening of a gate, from one to five stars.
 S.opening = { 105, 95, 78, 74, 65 }
 local special = { rush = true, cover = true, spot = true }
@@ -103,8 +105,8 @@ function S.cast(c, plan, v)
 end
 
 --- A song with attacks of its own plays them in most scenes: the main theme in the
--- verses, the second one in the chorus and both together at the peak. Two of the
--- known machines are its guests. Rests stay where they are.
+-- verses, the second one in the chorus and both together at the peak. One of the
+-- known machines is its guest. Rests stay where they are.
 function S.arrange(plan)
     local themes = plan.themes
     if not themes then
@@ -122,7 +124,10 @@ function S.arrange(plan)
             elseif before ~= "main" then
                 pick = "main"
             end
-            if not pick or all > 2 and own / all > 0.7 and not loud and pick ~= "duet" then
+            if not pick and guest > 0 and before ~= "own" then
+                -- The guest had its turn, so the theme of the chorus looks in.
+                pick = before == "main" and "chorus" or "main"
+            elseif not pick or all > 2 and own / all > 0.8 and not loud and pick ~= "duet" then
                 guest, pick = guest + 1, nil
             end
             all = all + 1
@@ -132,7 +137,7 @@ function S.arrange(plan)
                 scene.machine = "own"
                 scene.theme = pick
             else
-                key = plan.cast[1 + (guest - 1) % 2]
+                key = plan.cast[1]
                 scene.machine, scene.theme = key, nil
             end
             count[key] = (count[key] or 0) + 1
@@ -140,6 +145,29 @@ function S.arrange(plan)
         end
     end
 end
+
+--- A song is told in acts. It introduces itself with the plain pattern and nothing
+-- else, it grows, and after every peak there is room to breathe.
+function S.acts(plan)
+    local peak, breath = false, 0
+    for i, scene in ipairs(plan.scenes) do
+        local loud = scene.style.name == "chorus" or scene.special == "rush"
+        scene.act = i == 1 and "meet" or loud and "peak" or "grow"
+        if not loud and peak and i < #plan.scenes and scene ~= plan.climax and not scene.blast then
+            scene.act, breath = "breathe", breath + 1
+        end
+        peak = loud
+    end
+    return breath
+end
+-- What an act does to the pattern: the space between shots, the time between waves
+-- whether the big strike rests and whether aimed shots do, too.
+local acts = {
+    meet = { gap = 1.12, wait = 1, alone = true, silent = true },
+    grow = { gap = 1, wait = 1 },
+    peak = { gap = 1, wait = 1 },
+    breathe = { gap = 1.25, wait = 1.4, alone = true },
+}
 
 --- The theme of one wave. At the peak both take turns.
 local function theme(plan, scene, step)
@@ -433,6 +461,8 @@ function S.compose(c, plan, v, only)
             end
         else
             local speed, gap = tune(scene, mode)
+            local act = acts[scene.act or "grow"]
+            gap = act.gap * gap
             local from, last = scene.time - 0.01, scene.bars[#scene.bars]
             -- The last bar belongs to the big strike, or to the shots that are about
             -- to be blown away.
@@ -440,6 +470,7 @@ function S.compose(c, plan, v, only)
             for _, h in
                 ipairs(
                     #scene.bars > 2
+                            and not act.alone
                             and idea ~= "lasers"
                             and not (after and after.blast)
                             and moments(c, scene, v, 0.3, last.time + 0.2, to)
@@ -462,7 +493,11 @@ function S.compose(c, plan, v, only)
                 local every = max(theme(plan, scene, 1).every, theme(plan, scene, 2).every)
                 local far = max(Themes.pace(theme(plan, scene, 1)), Themes.pace(theme(plan, scene, 2)))
                 wait = unit * max(every, ceil(far / speed / unit - 0.3))
+            elseif idea ~= "turntable" then
+                -- Lines need air between them, or they melt into single dots.
+                wait = unit * max(wait / unit, ceil(S.pace / speed / unit - 0.3))
             end
+            wait = unit * floor(act.wait * wait / unit + 0.5)
             if scene.blast then
                 -- After every blow the song signs with the figure of its own melody.
                 for _, t in ipairs(plan.steps or plan.beats) do
@@ -485,13 +520,13 @@ function S.compose(c, plan, v, only)
             local list = flow(c, plan, scene, v, wait, from, stop)
             list = play(c, plan, scene, v, list, wait, from, stop)
             scene.parts = course(scene, #scene.bars - (strike and 1 or 0))
-            local part = 1
+            local part, reached = 1, 9
             for i, h in ipairs(list) do
                 local turned = false
                 while scene.parts[part + 1] and scene.parts[part + 1].time <= h.time + 0.05 do
                     part, turned = part + 1, true
                 end
-                local level = scene.parts[part].level
+                local level = scene.act == "meet" and part == 1 and 1 or min(act.alone and 2 or 4, scene.parts[part].level)
                 emit({
                     shot = "shape",
                     step = i,
@@ -499,9 +534,11 @@ function S.compose(c, plan, v, only)
                     speed = speed,
                     gap = gap,
                     level = level,
-                    turned = turned,
+                    -- A calm act may hold the pattern back, then nothing turns.
+                    turned = turned and level > reached,
                     theme = scene.theme and theme(plan, scene, i),
                 }, h.time, 0.9)
+                reached = level
             end
             if scene.theme then
                 Themes.steer(c, scene.shapes, mode, v)
@@ -517,7 +554,18 @@ function S.compose(c, plan, v, only)
                     "snare"
                 )
             end
-            local aims = snares(mode.aim * plan.beat)
+            -- Never more than two dangers at once: the pattern and one accent. So aimed
+            -- shots rest while beams burn and long before the big strike is called.
+            local aims = {}
+            for _, h in ipairs(act.silent and {} or snares(mode.aim * plan.beat)) do
+                local calm = not strike or h.time < strike.time - mode.warn - 1.1
+                for i, bar in ipairs(idea == "lasers" and scene.bars or {}) do
+                    -- Beams burn for two bars and rest for one.
+                    local rests = (i - (scene.blast and 2 or 1)) % 3 == 2
+                    calm = calm and (rests or h.time < bar.time or h.time >= bar.stop)
+                end
+                aims[#aims + 1] = calm and h or nil
+            end
             for n, h in ipairs(aims) do
                 emit({ shot = "aim", step = n, speed = speed }, h.time, 0.5)
             end
@@ -590,6 +638,18 @@ S.waves = waves
 local function odd(q, n)
     return floor((q.step - 1) / (n or 1)) % 2 == 1
 end
+-- Three shots make one stroke, so the eye sees a line. A thin wave leaves every
+-- other stroke out.
+local stroke = Themes.stroke
+local function quiet(q, i)
+    return q.thin and (i + q.step) % 2 == 0
+end
+local function train(e, q, i, x, y, angle, speed)
+    for k = 0, quiet(q, i) and -1 or 2 do
+        local wait = k * stroke / speed
+        Voices.add(e, x, y, angle, speed, "orb", k > 0 and { clock = e.origin + wait, wait = wait } or nil)
+    end
+end
 function waves.turntable(e, q, lead)
     -- Arms of a spiral. Fly around the record together with them. Later a second
     -- spiral turns against the first, and at the peak they gain an arm.
@@ -612,9 +672,15 @@ function waves.drumkit(e, q, lead)
     local side = odd(q, q.level > 2 and 2 or 1) == (q.scene.visit % 2 == 1) and "snare" or "hat"
     e.drum = (q.level == 1 or q.level > 2 and not odd(q)) and "kick" or side
     local d = Machines.drums[e.drum]
-    local n = max(5, floor(pi * 330 / q.gap + 0.5))
+    local n = max(4, floor(pi * 330 / (q.gap + 2 * stroke) + 0.5))
     -- A high tune leads to the right, below the drums that is against the angle.
-    Voices.fan(e, d[1], d[2], d[3], -0.12 + -lead / 330 % (pi / n), pi, n, q.speed, "orb")
+    local from = -0.12 + -lead / 330 % (pi / n)
+    for i = 0, n - 1 do
+        for k = -1, quiet(q, i) and -2 or 1 do
+            local u = from + pi * (i + 0.5) / n + k * stroke / 330
+            Voices.add(e, d[1] + d[3] * cos(u), d[2] + d[3] * sin(u), u, q.speed, "orb")
+        end
+    end
 end
 function waves.equalizer(e, q, lead)
     -- A curtain that sways as it falls. Later it opens in the middle and its halves
@@ -624,15 +690,20 @@ function waves.equalizer(e, q, lead)
         or { 64, 448, 832, 1216 }
     for k = 1, #edges - 1 do
         local from, to = edges[k], edges[k + 1]
-        local x = from + ((k % 2 == 1) == (q.level == 1) and 1 or -1) * lead % q.gap
-        while x < to do
-            if
-                x > max(70, from + (k > 1 and q.gap / 2 or 0))
-                and x < min(1210, to - (k < #edges - 1 and q.gap / 2 or 0))
-            then
-                Voices.add(e, x, 78, pi / 2, q.speed, "orb")
+        local wide, i = q.gap + 2 * stroke, 0
+        local x = from + ((k % 2 == 1) == (q.level == 1) and 1 or -1) * lead % wide - wide
+        while x < to + wide do
+            i = i + 1
+            for j = -1, quiet(q, i) and -2 or 1 do
+                local at = x + j * stroke
+                if
+                    at > max(70, from + (k > 1 and q.gap / 2 or 0))
+                    and at < min(1210, to - (k < #edges - 1 and q.gap / 2 or 0))
+                then
+                    Voices.add(e, at, 78, pi / 2, q.speed, "orb")
+                end
             end
-            x = x + q.gap
+            x = x + wide
         end
     end
 end
@@ -660,7 +731,7 @@ function waves.strings(e, q, lead)
         local y = 72 + ((i + 0.5) * wide - lead) % (rows * wide)
         local right = (i + swap) % 2 == 0
         if y > 84 and y < 636 then
-            Voices.add(e, right and 70 or 1210, y, right and 0 or pi, 1.35 * q.speed, "orb")
+            train(e, q, i, right and 70 or 1210, y, right and 0 or pi, 1.35 * q.speed)
         end
     end
 end
@@ -675,7 +746,7 @@ function waves.lasers(e, q, lead)
             local u = (0.5 + k + (split and 0 or 0.12 * i)) * wide / n - side * lead / 300
             u = pi / 2 - wide / 2 + (split and i == 3 and wide / 2 or u % wide)
             if k == 0 or not (split and i == 3) then
-                Voices.add(e, x + 14 * cos(u), 72 + 14 * sin(u), u, q.speed, "orb")
+                train(e, q, i + k, x + 14 * cos(u), 72 + 14 * sin(u), u, q.speed)
             end
         end
     end
@@ -779,7 +850,7 @@ function S.shoot(a, q, v)
     else
         waves[q.machine](e, q, v(c, "lead", q.time))
         for i = #e.shots, 1, -1 do
-            if q.thin and q.machine ~= "turntable" and (i + q.step) % 2 == 0 then
+            if q.thin and q.machine == "rush" and (i + q.step) % 2 == 0 then
                 table.remove(e.shots, i)
             end
         end

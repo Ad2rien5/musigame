@@ -103,6 +103,7 @@ function I.shape(c, e, t, v, forecast)
                     dy = b.dy * b.speed,
                     out = b.out,
                     from = b.from,
+                    bent = b.bent,
                     px = b.px,
                     py = b.py,
                     kind = b.kind,

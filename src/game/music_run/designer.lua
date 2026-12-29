@@ -6,6 +6,9 @@ local Themes = require("music_run.themes")
 local Composer = require("music_run.composer")
 local sim = require("music_run.runtime")
 
+-- Somebody is waiting for this one, so the search is a little smaller.
+Composer.crowd, Composer.rounds = 10, 3
+
 local cache = {}
 local function fresh(mode)
     if not cache[mode] then

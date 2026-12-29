@@ -42,6 +42,7 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | `power.lua`, `score.lua`, `memory.lua`, `report.lua` | Power, blows, checkpoints, points, the sentence on the result screen |
 | `view.lua`, `machine_view.lua`, `machine_body.lua`, `stage.lua` | Draw the run. None of them changes it |
 | `director.lua`, `habits.lua` | Watch the player, in a run and across runs |
+| `dance.lua` | The current of the melody, and the steps of a player who flies with it |
 | `mind.lua` | Learn which way the player flees, bet on it and judge the bet |
 | `coach.lua`, `risk.lua` | Choose how a scene answers the player and why, see [AI](AI_SYSTEM.md) |
 | `barrage.lua`, `barrage_view.lua`, `guide.lua` | The tutorial, which still uses shots of version 17 |

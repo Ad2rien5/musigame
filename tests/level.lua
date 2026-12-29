@@ -49,7 +49,8 @@ for _, fps in ipairs({ 30, 60, 144 }) do
             if g.time >= event.time and not event.machine then
                 active = active + 1
             end
-            if g.time >= event.impactTime and not seen[event] then
+            -- Whether a guess leaves a way out is judged on the exact frame, so it may differ.
+            if event.kind ~= "trap" and g.time >= event.impactTime and not seen[event] then
                 assert(g.time - event.impactTime <= 0.05)
                 seen[event] = true
                 impacts[#impacts + 1] = event.kind

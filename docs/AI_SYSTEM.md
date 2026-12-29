@@ -23,13 +23,14 @@ We did not train the two audio networks. We use their published weights.
 
 ## Designing attacks
 
-`composer.lua` gives a song two attacks of its own: a main theme and a chorus theme. The 14 bundled songs bring theirs along. A new song gets its own when it is opened for the first time: a thread designs for one or two minutes, the screen shows what it hears, and Enter starts at once with the known machines. The result stays in the save folder and is made once more when the full analysis is there.
+`composer.lua` gives a song three attacks of its own: a main theme, a chorus theme and one for the parts in between. The 14 bundled songs bring theirs along. A new song gets its own when it is opened for the first time: a thread designs for a few minutes, the screen shows what it hears, and Enter starts at once with the known machines. The result stays in the save folder and is made once more when the full analysis is there.
 
 1. **Listen.** The shares of drums, bass, voice, melody and cymbals say which parts suit the song, for example a heavy bass suits shots from the floor.
-2. **Invent.** An attack is a small set of parts (`themes.lua`): where the shots come from, the shape of their front, its ways through, what changes later and the instrument it plays.
+2. **Invent.** An attack is a small set of parts (`themes.lua`): where the shots come from, the shape of their front, its ways through, how it flies, what changes later and the instrument it plays.
 3. **Try.** A search through space and time rejects attacks without a way out. Then two simulated players play them on real scenes of the song.
 4. **Judge.** The score counts how well the parts suit the song, how unlike all other attacks it looks, how easy its lines are to read, whether standing still is punished and whether it is as hard as the known machines.
-5. **Improve.** The best are crossed and changed for four rounds, about 130 attacks per theme pair. The winner must keep a way out in all modes and with every answer of the Director.
+5. **Improve.** The best are crossed and changed for four rounds, about 170 attacks per song. The winner must keep a way out in all modes and with every answer of the Director.
+6. **Fit.** Simulated players play the whole song in every mode. A search over one number, which moves the space between shots and their speed, stops when they are hit as often as the mode wants. A result that would close every way out is taken back step by step.
 
 The dice start from the audio, so a recording always gets the same attacks. No rule knows a title or an artist. A new song is compared with the bundled ones and with all songs designed on this computer before, so two of them do not feel alike. If no place is left at full distance, the distance shrinks step by step.
 
@@ -82,20 +83,20 @@ How well it predicts, for simulated players on 16 songs: 32 to 36 percent of all
 
 `scripts/coach_runs.lua` lets players with four different reaction times play every song in every mode. Their choices are **drawn by lot**. If the Director had chosen, calm scenes would follow hits, and the data would say that calm is dangerous. With a lot the difference between two choices is what the choice did.
 
-`analysis/train.py` learns two things from it: a tree on 25 inputs that judges the situation, and one number per choice that says how it changes the odds of a hit after the decision. Songs never appear on both sides of a split. There are 9,216 scenes from 32 private recordings and the 14 bundled songs, all with the attacks designed for them. On nine songs that chose neither the tree nor its depth, both together have a Brier score of 0.220, against 0.236 for always guessing the average. That is a modest advantage, and a hit in nine seconds is mostly chance. The effect of the choices points the same way on songs that were not used for training:
+`analysis/train.py` learns two things from it: a tree on 25 inputs that judges the situation, and one number per choice that says how it changes the odds of a hit after the decision. Songs never appear on both sides of a split. There are 13,728 scenes from 32 private recordings and the 14 bundled songs, all with the attacks designed for them. On nine songs that chose neither the tree nor its depth, both together have a Brier score of 0.216, against 0.241 for always guessing the average. That is a modest advantage, and a hit in nine seconds is mostly chance. The effect of the choices points the same way on songs that were not used for training:
 
 | Odds of a hit, compared with the plain scene | Training songs | Unseen songs |
 | --- | ---: | ---: |
-| Calm | 0.57 | 0.49 |
-| Grow | 1.30 | 1.31 |
+| Calm | 0.55 | 0.48 |
+| Grow | 1.42 | 1.21 |
 
 What the Director changes on 18 songs the tree had not seen, for four simulated players:
 
 | Mode | Runs finished without | With | Hits per minute without | With |
 | --- | ---: | ---: | ---: | ---: |
-| Relaxed | 67 of 72 | 72 | 0.55 | 0.36 |
-| Normal | 46 of 72 | 56 | 2.78 | 2.13 |
-| Hell | 35 of 72 | 31 | 3.46 | 3.53 |
+| Relaxed | 71 of 72 | 71 | 0.24 | 0.33 |
+| Normal | 35 of 72 | 43 | 2.56 | 2.05 |
+| Hell | 11 of 72 | 11 | 4.77 | 5.04 |
 
 The tree sees all three choices mixed. So the plain scene has a number of its own, and the game multiplies the odds of the tree with the number of the choice. An earlier version took the mix for the plain scene. It believed every player was in trouble and almost never let a scene grow.
 

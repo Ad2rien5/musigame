@@ -1,3 +1,4 @@
+local balance = require("music_run.balance")
 local Fair = require("music_run.fair")
 local Show = require("music_run.show")
 local Themes = require("music_run.themes")
@@ -8,8 +9,9 @@ local sim = require("music_run.runtime")
 -- the mix, invents attacks, lets simulated players try every one of them on the
 -- song itself, keeps the best, crosses and changes them, and starts over. Its dice
 -- start from the audio, so the same recording always gets the same attacks.
-local C = { crowd = 14, elite = 4, rounds = 4 }
-local floor, max, min, abs, exp = math.floor, math.max, math.min, math.abs, math.exp
+-- `crew` is how many simulated players fit the finished song to its modes.
+local C = { crowd = 14, elite = 4, rounds = 4, crew = 2 }
+local ceil, floor, max, min, abs, exp = math.ceil, math.floor, math.max, math.min, math.abs, math.exp
 local sqrt, sin = math.sqrt, math.sin
 
 -- ---------------------------------------------------------------- Dice
@@ -113,6 +115,14 @@ function C.listen(c, scenes)
             steps = w(z.hat - 0.5 * sway),
         },
         ways = { comb = w(0.5 * sway), door = w(z.vocals), doors = w(z.drums) },
+        flight = {
+            straight = w(-0.6),
+            turn = w(0.7 * z.drums),
+            ["return"] = w(z.other),
+            hover = w(0.6 * z.drums + 0.4 * z.hat),
+            snake = w(0.6 * z.vocals + 0.4 * sway),
+            swirl = w(0.5 * z.other + 0.5 * sway),
+        },
         lead = {
             drums = w(1.5 * z.drums),
             bass = w(1.5 * z.bass),
@@ -141,6 +151,9 @@ local genes = {
     ways = function(d, m)
         return d.pick(Themes.ways, m.ways)
     end,
+    flight = function(d, m)
+        return d.pick(Themes.flight, m.flight)
+    end,
     first = function(d)
         return d.pick(Themes.grow)
     end,
@@ -167,7 +180,7 @@ local genes = {
     end,
 }
 local order =
-    { "from", "front", "ways", "first", "second", "strike", "lead", "bend", "tilt", "waves", "every" }
+    { "from", "front", "ways", "flight", "first", "second", "strike", "lead", "bend", "tilt", "waves", "every" }
 
 --- Parts that cannot go together are put right, so no try is wasted. With `doors` the
 -- theme has to be a wall whose way out moves with the melody.
@@ -185,6 +198,14 @@ local function tidy(x, doors)
     if x.ways ~= "comb" then
         -- Walls need time to pass their doors, and doors keep still while they lean.
         x.every, x.tilt = max(2, x.every), 0
+    end
+    if x.flight == "snake" or x.flight == "swirl" then
+        -- Lines that wind stay lines only if they start as one.
+        x.front = "flat"
+    end
+    if x.flight ~= "straight" then
+        -- Everybody has to be in the room before the bend.
+        x.tilt, x.bend = 0, min(x.bend, 140)
     end
     if x.front == "flat" then
         x.bend, x.waves = 0, 1
@@ -245,7 +266,14 @@ local function look(send)
             local k, part = floor(u), u % 1
             for age = 0.5, 6, 0.5 do
                 local x, y = b.x + b.dx * b.speed * age, b.y + b.dy * b.speed * age
-                if x > 64 and x < 1216 and y > 72 and y < 648 then
+                if
+                    (not b.out or age < b.out)
+                    and age >= (b.from or 0)
+                    and x > 64
+                    and x < 1216
+                    and y > 72
+                    and y < 648
+                then
                     local cell = floor((y - 72) / 144) * wide + floor((x - 64) / 192)
                     local at = cell * turns + 1
                     f[at + k % turns] = f[at + k % turns] + 1 - part
@@ -281,6 +309,7 @@ function C.look(theme, mark)
         front = theme.front,
         ways = theme.ways,
         from = theme.from,
+        flight = theme.flight,
     }
 end
 
@@ -300,7 +329,8 @@ function C.clear(theme, mark)
             local far = pace * (now - step + 0.5)
             for _, b in ipairs(e.shots) do
                 local x, y = b.x + b.dx * far, b.y + b.dy * far
-                if (not b.from or far / 100 >= b.from) and x > 64 and x < 1216 and y > 72 and y < 648 then
+                local here = far / 100 >= (b.from or 0) and (not b.out or far / 100 < b.out)
+                if here and x > 64 and x < 1216 and y > 72 and y < 648 then
                     list[#list + 1] = { x, y, step }
                 end
             end
@@ -322,6 +352,21 @@ function C.clear(theme, mark)
     return good / max(1, all)
 end
 
+--- The closest distance between two waves at which a theme stays easy to read. So as
+-- many notes as possible send one.
+function C.close(theme, mark)
+    theme.pace = nil
+    local most = Themes.pace(theme)
+    for pace = floor(0.68 * most), most, 10 do
+        theme.pace = pace
+        if C.clear(theme, mark) >= 0.7 then
+            return pace
+        end
+    end
+    theme.pace = most
+    return most
+end
+
 --- The same for one of the known machines.
 function C.known(name)
     return {
@@ -332,6 +377,7 @@ function C.known(name)
         end),
         front = "flat",
         ways = "comb",
+        flight = "straight",
     }
 end
 
@@ -341,7 +387,10 @@ function C.apart(a, b)
     for i, x in ipairs(a.flow) do
         same = same + x * b.flow[i]
     end
-    return 0.6 * (1 - same) + (a.front ~= b.front and 0.2 or 0) + (a.ways ~= b.ways and 0.2 or 0)
+    local function other(k)
+        return a[k] ~= b[k] and 0.15 or 0
+    end
+    return 0.55 * (1 - same) + other("front") + other("ways") + other("flight")
 end
 
 -- ---------------------------------------------------------------- Trying
@@ -368,7 +417,12 @@ local function rehearse(c, scene, themes, change)
     return chart
 end
 
-local players = { { delay = 0.25, x = 560, y = 520 }, { delay = 0.42, x = 720, y = 420 } }
+local players = {
+    { delay = 0.25, x = 560, y = 520 },
+    { delay = 0.42, x = 720, y = 420 },
+    { delay = 0.33, x = 640, y = 560 },
+    { delay = 0.17, x = 500, y = 440 },
+}
 
 --- Play it. Returns what simulated players and the search for ways found. The search
 -- is quick, so the players only come if `worth` it.
@@ -392,7 +446,8 @@ local function try(c, scenes, themes, change, worth)
         return out
     end
     for i, chart in ipairs(charts) do
-        for _, p in ipairs(players) do
+        for k = 1, 2 do
+            local p = players[k]
             local _, game = pilot(chart, "human", {
                 delay = p.delay,
                 x = p.x,
@@ -429,12 +484,12 @@ end
 
 local function fit(music, x)
     local sum = 0
-    for _, k in ipairs({ "from", "front", "ways", "lead" }) do
+    for _, k in ipairs({ "from", "front", "ways", "lead", "flight" }) do
         local top = 0
         for _, w in pairs(music[k]) do
             top = max(top, w)
         end
-        sum = sum + music[k][x[k]] / top / 4
+        sum = sum + music[k][x[k]] / top / 5
     end
     return sum
 end
@@ -452,8 +507,8 @@ local function search(c, d, scenes, others, goal, far, rules, tell)
         end
         seen[id] = true
         tried = tried + 1
-        -- The two themes of one song never come from the same place.
-        local own, near, new, clear = C.look(x, mark), 1, 1, x.from ~= rules.avoid
+        -- The themes of one song never come from the same place or fly the same way.
+        local own, near, new, clear = C.look(x, mark), 1, 1, not rules.avoid[x.from] and not rules.flown[x.flight]
         local taken, same = 0, 0
         for _, o in ipairs(others) do
             -- Main themes keep their full distance, all others at least half of it.
@@ -477,7 +532,7 @@ local function search(c, d, scenes, others, goal, far, rules, tell)
             return (#crowd < keep or score > crowd[keep].score) and score
         end
         if clear and worth({ idle = 0 }) then
-            h.run = try(c, scenes, { main = x, chorus = x }, { machine = "own", theme = "main" }, worth)
+            h.run = try(c, scenes, { main = x, chorus = x, bridge = x }, { machine = "own", theme = "main" }, worth)
             if h.run.rate then
                 h.score = worth(h.run) - 0.12 * abs(h.run.rate - goal)
                 crowd[#crowd + 1] = h
@@ -491,7 +546,7 @@ local function search(c, d, scenes, others, goal, far, rules, tell)
     for _ = 1, 2 * C.crowd do
         judge(invent(d, music, rules.doors))
     end
-    for _ = 1, C.rounds do
+    for _ = 1, rules.rounds or C.rounds do
         local top = min(C.elite, #crowd)
         for _ = 1, C.crowd do
             if top < 2 then
@@ -513,7 +568,7 @@ C.sounds = {
     hat = "busy cymbals",
 }
 
---- Design both themes. `fresh(mode)` returns the song compiled for a mode, without
+--- Design all three themes. `fresh(mode)` returns the song compiled for a mode, without
 -- themes, and `others` holds the looks that are taken already and the role of each: a theme
 -- keeps its full distance to all others of its own role.
 function C.design(fresh, seed, others, tell)
@@ -528,21 +583,24 @@ function C.design(fresh, seed, others, tell)
     local limit = C.limit()
     local out, looks, total =
         { version = Themes.version, contour = plan.signature.contour, reason = {} }, {}, 0
-    for _, role in ipairs({ "main", "chorus" }) do
-        local scenes, taken = role == "main" and verse or loud, {}
+    local avoid, flown = {}, {}
+    for _, role in ipairs(Themes.roles) do
+        local scenes, taken = role == "chorus" and loud or verse, {}
         for i, o in ipairs(others or {}) do
             taken[i] = { look = o.look, close = o.of ~= role }
         end
-        if out.main then
-            taken[#taken + 1] = { look = looks.main }
+        for _, own in ipairs(Themes.roles) do
+            taken[#taken + 1] = looks[own] and { look = looks[own] } or nil
         end
         -- A new attack should be about as hard as the known machines of this song.
         local goal = 0
         for i = 1, 2 do
             goal = goal + try(c, scenes, nil, { machine = plan.cast[i] }).rate / 2
         end
-        -- One of the two themes always has the way out that follows the melody.
-        local rules = { doors = out.main and out.main.ways == "comb", avoid = out.main and out.main.from }
+        -- One of the first two themes always has the way out that follows the melody.
+        local rules = { doors = role == "chorus" and out.main.ways == "comb", avoid = avoid, flown = flown }
+        -- The third theme only has to fill in, so it gets half of the search.
+        rules.rounds = role == "bridge" and ceil(C.rounds / 2) or nil
         -- Among many songs a place of its own can be hard to find. Then the distance shrinks.
         local best, music, tried
         for _, near in ipairs({ 1, 0.75, 0.5, 0.3 }) do
@@ -553,7 +611,7 @@ function C.design(fresh, seed, others, tell)
                 end)
             total = total + tried
             for _, h in ipairs(list) do
-                if not best and C.proof(fresh, { main = out.main or h.theme, chorus = h.theme }, role) then
+                if not best and C.proof(fresh, { main = out.main or h.theme, chorus = out.chorus or h.theme, bridge = h.theme }, role) then
                     best = h
                 end
             end
@@ -565,11 +623,16 @@ function C.design(fresh, seed, others, tell)
             return nil, "no fair " .. role .. " theme"
         end
         out[role], looks[role] = best.theme, best.look
+        C.close(best.theme, plan.signature)
+        avoid[best.theme.from], flown[best.theme.flight] = true, true
         out.reason[role] = C.sounds[music.loudest]
         out[role .. "Score"] =
             { score = best.score, goal = goal, rate = best.run.rate, near = best.near, clear = best.clear }
     end
     out.tried = total
+    out.tune = C.balance(fresh, out, tell and function()
+        tell(nil, total, "balance")
+    end)
     return out, looks
 end
 
@@ -593,7 +656,7 @@ function C.library(list, skip)
     end
     table.sort(ids)
     for _, id in ipairs(ids) do
-        for _, role in ipairs({ "main", "chorus" }) do
+        for _, role in ipairs(Themes.roles) do
             out[#out + 1] = { look = C.look(list[id][role], { contour = list[id].contour }), of = role }
         end
     end
@@ -610,6 +673,93 @@ function C.limit()
         end
     end
     return 0.75 * sum / n
+end
+
+--- The whole song as it will be played, with a force from the balance.
+local function whole(fresh, mode, out, force)
+    local c, plan = fresh(mode), {}
+    for k, v in pairs(c.plan) do
+        plan[k] = v
+    end
+    plan.themes, plan.scenes = {}, {}
+    for k, v in pairs(out) do
+        plan.themes[k] = v
+    end
+    plan.themes.tune = { [mode] = force }
+    for i, s in ipairs(c.plan.scenes) do
+        plan.scenes[i] = {}
+        for k, v in pairs(s) do
+            plan.scenes[i][k] = v
+        end
+        plan.climax = s == c.plan.climax and plan.scenes[i] or plan.climax
+        plan.last = s == c.plan.last and plan.scenes[i] or plan.last
+    end
+    Show.arrange(plan)
+    plan.events = Show.compose(c, plan, sim.value)
+    return setmetatable({ plan = plan, selectedStart = plan.start }, { __index = c })
+end
+
+--- Songs differ, but a mode should be as hard as its name on all of them. Simulated
+-- players play the whole song, and the shots get faster and closer until they are hit as
+-- often as the mode wants. The result is one number per mode.
+function C.balance(fresh, out, tell)
+    local rule, tune = balance.fit, {}
+    local make = require("music_run.attacks").make
+    for _, mode in ipairs({ "easy", "normal", "hell" }) do
+        local want = rule.hits[mode] * (0.85 + 0.075 * (fresh(mode).plan.profile.difficulty - 1))
+        local force, lo, hi = rule.first[mode], rule.least, rule.most
+        local best, off
+        for _ = 1, rule.tries do
+            if tell then
+                tell()
+            end
+            local chart = whole(fresh, mode, out, force)
+            local n, seconds = 0, 0
+            for k = 1, C.crew do
+                local p = players[k]
+                local _, game = pilot(chart, "human", {
+                    delay = p.delay,
+                    x = p.x,
+                    y = p.y,
+                    homeX = p.x,
+                    homeY = p.y,
+                    coach = require("music_run.coach").new(),
+                    endless = true,
+                })
+                for _, m in ipairs(game.memory.marks or {}) do
+                    n = n + ((m.kind == "hit" or m.kind == "rescue") and 1 or 0)
+                end
+                seconds = seconds + chart.plan.finish - chart.plan.start
+            end
+            local rate = 60 * n / seconds
+            local far = abs(math.log((rate + 0.3) / (want + 0.3)))
+            if not best or far < off then
+                best, off = force, far
+            end
+            if rate < want then
+                lo = force
+            else
+                hi = force
+            end
+            if far < 0.1 or hi - lo < 0.04 then
+                break
+            end
+            force = max(lo + 0.02, min(hi - 0.02, force * ((want + 0.5) / (rate + 0.5)) ^ 0.4))
+        end
+        -- Hard is fine, closed is not.
+        while best > rule.least do
+            local chart = whole(fresh, mode, out, best)
+            local a = sim.new(chart, chart.plan.start, chart.duration)
+            a.player.y = 560
+            local _, lost = Fair.measure(a, sim, make)
+            if #lost == 0 then
+                break
+            end
+            best = max(rule.least, best - 0.08)
+        end
+        tune[mode] = floor(100 * best + 0.5) / 100
+    end
+    return tune
 end
 
 --- Nobody may be trapped, in no mode and whatever the AI answers.

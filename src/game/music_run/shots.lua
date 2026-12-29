@@ -146,8 +146,12 @@ function S.graze(a, e, h)
             elseif r <= zone then
                 grazed[i] = "near"
             elseif state then
+                local heir = own and own[i].heir
                 if own and own[i].gone then
                     grazed[i] = true
+                elseif heir and clock >= own[i].out then
+                    -- The same shot after its bend. It is judged when it leaves.
+                    grazed[i], grazed[heir.order] = true, grazed[heir.order] or "near"
                 elseif a.time >= a.immune then
                     grazed[i] = true
                     s.grazes = s.grazes + 1

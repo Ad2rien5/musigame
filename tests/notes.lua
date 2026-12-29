@@ -102,7 +102,8 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
             end
         end
     end
-    assert(played >= 5 and on / waves > 0.5 and on / waves > 1.4 * chance / moments, on / waves)
+    -- On Hell more waves fly than the instrument has notes. Beats fill the space between.
+    assert(played >= 5 and on / waves > (mode == "hell" and 0.45 or 0.5) and on / waves > 1.4 * chance / moments, on / waves)
 end
 
 -- A map with an empty layer still makes a level. Nobody plays what is not there.

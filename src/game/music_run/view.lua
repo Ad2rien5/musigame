@@ -55,10 +55,10 @@ local function selection(_, r)
         -- The AI at work: what it hears and how far it is.
         local tried = r.tried or 0
         label(36, "Designing the attacks of this song", 0, 257, mint, 1280)
-        label(19, r.heard and "It hears " .. r.heard or "It listens to the song", 0, 317, dim, 1280)
+        label(19, r.heard == "balance" and "It fits the song to all three modes" or r.heard and "It hears " .. r.heard or "It listens to the song", 0, 317, dim, 1280)
         card(260, 363, 760, 8)
         g.setColor(mint)
-        g.rectangle("fill", 260, 363, 760 * math.min(1, tried / 150), 8)
+        g.rectangle("fill", 260, 363, 760 * math.min(1, tried / 240), 8)
         label(16, "Simulated players tried " .. tried .. " attacks", 0, 388, dim, 1280)
         label(16, "Enter   Start now with known machines        Esc   Menu", 0, 440, dim, 1280)
         return
@@ -392,14 +392,15 @@ local function result(_, r, a)
     local list = {
         { "Clean patterns", clean .. " / " .. all, mint },
         { "Your best", math.max(r.cleanBest or 0, clean) .. " / " .. all, gold },
+        { "In step", math.floor(100 * require("music_run.dance").share(a) + 0.5) .. "%", { 0.62, 0.7, 1 } },
         { "Machine damage", math.floor(100 * math.min(1, n / need)) .. "%", { 1, 1, 1 } },
         { "Close shots", score.grazes, mint },
         { "Hits", m.hits, pink },
     }
     for i, x in ipairs(list) do
-        local px = 214 + (i - 1) * 170
-        label(24, tostring(x[2]), px, 446, x[3], 170)
-        label(14, x[1], px, 478, dim, 170)
+        local px = 190 + (i - 1) * 150
+        label(24, tostring(x[2]), px, 446, x[3], 150)
+        label(14, x[1], px, 478, dim, 150)
     end
     label(19, require("music_run.report").comment(a), 190, 506, { 0.78, 0.7, 1 }, 900)
     local told = { require("music_run.mind").story(a) }

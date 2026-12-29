@@ -202,6 +202,31 @@ Playtest: the enemy should sense the player, and the player should be able to pr
 - The Director lost its hunting choice and was trained again on 46 songs with their own attacks. Its Brier score on unseen songs is 0.220 against 0.236 for guessing the average, a clearer lead than before.
 - A guess that showed itself early forced the Director to decide too soon. Now it waits for its own moment.
 
+### 24. Longer songs, more attacks, and a dance
+
+Playtest: hardly a change was felt, some songs were easy even on Hell, some levels were very short, and songs repeated each other.
+
+Measured causes:
+
+- Songs with one star played only 60 to 90 seconds, even of a four-minute recording.
+- On Hell the attacks of a song stood as far apart as on Normal. Simulated players were hit 0.9 to 8.1 times per minute, and on some songs less often than on Normal.
+- All shots flew straight. However different the attacks were on paper, they moved alike.
+
+Changes:
+
+- A level is most of the song, whatever its stars.
+- Every song is fitted to each mode by simulated players.
+- Waves turn, come back, wait in the air, wind and curl. A flight that opened every stroke like a fan was removed again, because its lines dissolved into single dots.
+- Every song has a third attack, and the known machines visit only once.
+- Flying with the melody fills a ring that clears the shots nearby.
+- A good guess of the machine is told to the player as well, not only a wrong one.
+
+Results on 46 songs:
+
+- The median level lasts 186 seconds.
+- Simulated players are hit 3.4 to 7.2 times per minute on Hell, and more often than on Normal on every song.
+- They finish 2 of 64 runs on Hell, where it was 26. Whether that is too much has to be told by people.
+
 ## Version 17
 
 ### Version 17 timing checks

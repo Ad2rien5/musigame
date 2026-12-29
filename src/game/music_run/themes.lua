@@ -7,10 +7,15 @@ local T = {}
 local pi, sin, cos, tan = math.pi, math.sin, math.cos, math.tan
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 
+-- The verses, the chorus, and the parts in between.
+T.roles = { "main", "chorus", "bridge" }
 T.from = { "top", "bottom", "left", "right", "sides", "ends", "center", "corners", "rover" }
 T.front = { "flat", "arrow", "melody", "steps" }
 T.ways = { "comb", "door", "doors" }
 T.grow = { "mirror", "sway", "echo" }
+-- What a wave does on its way: it flies on, turns on a beat, comes back, stands still
+-- for a moment, winds, or curls.
+T.flight = { "straight", "turn", "return", "hover", "snake", "swirl" }
 T.strikes = { "equalizer", "strings", "turntable", "drumkit" }
 
 local opposite = {
@@ -98,11 +103,20 @@ local noun = {
     melody = { comb = "SONG", door = "TIDE", doors = "WAVES" },
     steps = { comb = "STAIRS", door = "TOWER", doors = "STEPS" },
 }
+local flying = {
+    turn = { "TURNING", "It turns on the beat" },
+    ["return"] = { "RETURNING", "It comes back" },
+    hover = { "HOVERING", "It waits in the air, then goes on" },
+    snake = { "WINDING", "Follow its bends" },
+    swirl = { "CURLING", "Fly around with it" },
+}
 function T.name(theme)
-    return lead[theme.from] .. " " .. noun[theme.front][theme.ways]
+    return (flying[theme.flight] and flying[theme.flight][1] or lead[theme.from]) .. " " .. noun[theme.front][theme.ways]
 end
 function T.hint(theme, quick)
-    if quick then
+    if flying[theme.flight] then
+        return flying[theme.flight][2]
+    elseif quick then
         return theme.ways == "comb" and "Sway with the song" or "The way out swings with the bars"
     elseif theme.ways == "comb" then
         return theme.from == "rover" and "It walks with the melody" or "Sway with the melody"
@@ -138,6 +152,7 @@ function T.valid(x)
         and one(T.from, x.from)
         and one(T.front, x.front)
         and one(T.ways, x.ways)
+        and one(T.flight, x.flight)
         and one(T.grow, x.first)
         and one(T.grow, x.second)
         and one(T.strikes, x.strike)
@@ -146,11 +161,12 @@ function T.valid(x)
         and number(x.tilt, -0.4, 0.4)
         and number(x.waves, 1, 6)
         and number(x.every, 1, 4)
+        and (x.pace == nil or number(x.pace, 80, 300))
         and (x.from ~= "rover" or x.ways == "comb")
 end
 
 -- Themes of another version are designed again.
-T.version = 2
+T.version = 3
 function T.file(id)
     return "themes18-" .. id .. ".json"
 end
@@ -226,14 +242,9 @@ function T.attach(c)
     if x and x.none then
         -- The search found nothing fair, so it need not run again.
         c.themes = false
-    elseif x and type(x.contour) == "table" and T.valid(x.main) and T.valid(x.chorus) then
+    elseif x and type(x.contour) == "table" and T.valid(x.main) and T.valid(x.chorus) and T.valid(x.bridge) then
         c.themes = x
     end
-end
-
---- How wide the ways of a theme are, for a promised gap.
-function T.open(theme, gap)
-    return theme.ways == "doors" and 1.3 * gap or 1.55 * gap
 end
 
 local function span(theme)
@@ -244,6 +255,12 @@ local function span(theme)
     end
     local p = points[from]
     return p[4] * p[5]
+end
+
+--- How wide the ways of a theme are, for a promised gap. Half of a wall always stays.
+function T.open(theme, gap)
+    local long = span(theme)
+    return theme.ways == "doors" and min(1.3 * gap, 0.26 * long) or min(1.55 * gap, 0.52 * long)
 end
 
 --- Place the doors of a scene. High notes lead one way and low notes the other,
@@ -298,7 +315,66 @@ local function wall(gap)
 end
 --- How far one wave flies before the next may follow, or the fronts blur.
 function T.pace(theme)
-    return theme.ways == "comb" and 125 or 190
+    if theme.pace then
+        return theme.pace
+    end
+    -- A wave that stands still must be gone before the next one stands there.
+    return (theme.ways == "comb" and 125 or 190) + (theme.flight == "hover" and 60 or 0)
+end
+
+-- Where a wave bends: the distance from its start, the new direction, and whether every
+-- shot counts from its own entry. Otherwise all of them bend at the same moment.
+local reaches = { top = 290, bottom = 290, left = 480, right = 480, center = 230 }
+local function bends(theme, q, from)
+    local kind, beat = theme.flight, q.unit and q.speed * q.unit
+    local reach = reaches[from] or 330
+    local side = floor((q.step - 1) / 2) % 2 == 0 and 1 or -1
+    -- All shots jump on the beat, so that is when they bend.
+    local function at(far)
+        return beat and max(1, floor(far / beat + 0.7)) * beat or far
+    end
+    if kind == "turn" then
+        return { { at(reach), 0.95 * side } }
+    elseif kind == "return" then
+        return { { at(1.4 * reach), pi } }
+    elseif kind == "hover" then
+        local far = at(0.85 * reach)
+        return { { far, 0, stop = true }, { far + (beat and max(1, floor(120 / beat + 0.5)) * beat or 100), 0 } }
+    elseif kind == "snake" then
+        local list = {}
+        for k = 1, 5 do
+            list[k] = { at(200 * k - 110), (k % 2 == 1 and 0.7 or -0.7) * side, true }
+        end
+        return list
+    elseif kind == "swirl" then
+        local list, way = {}, q.level > 2 and side or 1
+        for k = 1, 4 do
+            list[k] = { at(85 * k), 0.3 * k * way, true }
+        end
+        return list
+    end
+end
+
+--- One shot with all its bends. Every stretch is a straight ray of its own.
+local function launch(e, q, b, path, add)
+    local wait = b[4] / q.speed
+    add(e, b[1], b[2], b[3], q.speed, "orb", wait > 0 and { clock = e.origin + wait, wait = wait } or nil)
+    local shot, x, y, angle, last, pace = e.shots[#e.shots], b[1], b[2], b[3], wait, q.speed
+    for _, k in ipairs(path or {}) do
+        local t = (k[3] and wait or 0) + k[1] / q.speed
+        if t > last + 0.01 then
+            x, y = x + cos(angle) * (t - last) * pace, y + sin(angle) * (t - last) * pace
+            if x < 60 or x > 1220 or y < 68 or y > 652 then
+                return
+            end
+            angle, last, pace = b[3] + k[2], t, k.stop and 0 or q.speed
+            shot.out = e.origin + t
+            add(e, x, y, angle, pace, "orb", { clock = e.origin + t, wait = t })
+            shot.heir = e.shots[#e.shots]
+            shot = shot.heir
+            shot.bent = true
+        end
+    end
 end
 
 --- One wave of a theme. `slide` is how far the melody has pushed, in pixels.
@@ -376,7 +452,7 @@ function T.wave(e, q, mark, slide, tune, add)
         end
         while w < long + past + step do
             i = i + 1
-            if not (q.thin and comb and (i + q.step) % 2 == 0) then
+            if not (q.thin and comb and long > 3 * step and (i + q.step) % 2 == 0) then
                 for j = -side, side do
                     shot(w + j * T.stroke / cos(tilt))
                 end
@@ -422,9 +498,21 @@ function T.wave(e, q, mark, slide, tune, add)
         end
         return a[1] < b[1] or a[1] == b[1] and a[2] < b[2]
     end)
+    local path = bends(theme, q, from)
     for _, b in ipairs(list) do
-        local wait = b[4] / q.speed
-        add(e, b[1], b[2], b[3], q.speed, "orb", wait > 0 and { clock = e.origin + wait, wait = wait } or nil)
+        launch(e, q, b, path, add)
+    end
+    if theme.flight ~= "straight" then
+        for i, b in ipairs(e.shots) do
+            b.order = i
+        end
+        table.sort(e.shots, function(a, b)
+            local s, t = a.from or e.origin, b.from or e.origin
+            return s < t or s == t and a.order < b.order
+        end)
+        for i, b in ipairs(e.shots) do
+            b.order = i
+        end
     end
 end
 

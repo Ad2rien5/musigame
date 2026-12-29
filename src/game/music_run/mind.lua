@@ -164,6 +164,9 @@ local function judge(a, m, e)
     m.total = m.total + 1
     if e.damaged or went == g.move or went == "still" then
         m.right, m.row = m.right + 1, 0
+        if e.damaged and went == g.move then
+            a.caught = { time = a.time, x = p.x, y = p.y, move = went }
+        end
         return
     elseif g.sure < rule.sure then
         return

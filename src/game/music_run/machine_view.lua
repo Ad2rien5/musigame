@@ -7,6 +7,9 @@ local Power = require("music_run.power")
 local Body = require("music_run.machine_body")
 local Orchestra = require("music_run.orchestra")
 local Coach = require("music_run.coach")
+local Dance = require("music_run.dance")
+local Palette = require("music_run.palette")
+local balance = require("music_run.balance")
 local label = require("front.menu").label
 -- Pink hurts, amber warns, mint is safe. Nothing else may use those colors.
 local V = {}
@@ -65,7 +68,9 @@ local function shots(a, e, faint)
         if clock < b.out and clock >= (b.from or 0) then
             local image = sprites[b.kind or "orb"]
             local x, y = b.x + b.dx * rays.distance, b.y + b.dy * rays.distance
-            g.draw(image, x, y, b.angle, scale, scale, 72, 72)
+            -- A bend shows itself with a short swell.
+            local swell = b.bent and scale * (1 + 0.5 * math.max(0, 1 - (clock - b.from) / 0.15)) or scale
+            g.draw(image, x, y, b.angle, swell, swell, 72, 72)
         end
     end
 end
@@ -78,7 +83,9 @@ local function gather(a, e)
     end
     tint(amber, 0.7 * w)
     for _, b in ipairs(e.shots) do
-        g.circle("fill", b.px or b.x, b.py or b.y, (e.turned and 4 or 2) + (e.turned and 9 or 5) * w)
+        if not b.bent then
+            g.circle("fill", b.px or b.x, b.py or b.y, (e.turned and 4 or 2) + (e.turned and 9 or 5) * w)
+        end
     end
 end
 
@@ -424,10 +431,74 @@ local function blast(a)
     end
 end
 
+--- The current of the song: faint dashes drift the way the melody pushes.
+local function current(a, scene)
+    local c, t = a.chart, a.time
+    local turn = c.features.turn and sim.value(c, "turn", t)
+    local k = Palette.of(c.plan).beam
+    local drift = sim.value(c, "lead", t)
+    local dim = 0.42 * (1 - 0.5 * (a.crowd and a.crowd.level or 0))
+    g.setLineWidth(3)
+    for i = 0, 27 do
+        local x, y = 120 + (i * 353) % 1040, 120 + (i * i * 37 + i * 131) % 480
+        local dx, dy, force = Dance.current(c, scene, x, y, turn)
+        if force == 0 then
+            return
+        end
+        -- They move with the pattern, but faster, so the way is easy to see.
+        local side = turn < 0 and -1 or 1
+        local far = (3 * side * drift + 57 * i) % 160 - 80
+        local fade = 1 - math.abs(far) / 80
+        x, y = x + dx * far, y + dy * far
+        g.setColor(k[1], k[2], k[3], dim * force * fade)
+        g.line(x - 16 * dx, y - 16 * dy, x + 16 * dx, y + 16 * dy)
+        g.line(x + 6 * dx - 8 * dy, y + 6 * dy + 8 * dx, x + 16 * dx, y + 16 * dy)
+        g.line(x + 6 * dx + 8 * dy, y + 6 * dy - 8 * dx, x + 16 * dx, y + 16 * dy)
+    end
+end
+
+--- Steps in time fill a dotted ring around the ship. The full ring bursts.
+local function dance(a)
+    local d, p = a.dance, a.player
+    if not d then
+        return
+    end
+    local steps = balance.dance.steps
+    local k = Palette.of(a.chart.plan).beam
+    local fresh = d.at and math.max(0, 1 - (a.time - d.at) / 0.25) or 0
+    if d.row > 0 then
+        for i = 1, d.row do
+            local u = -pi / 2 + 2 * pi * (i - 1) / steps
+            g.setColor(k[1], k[2], k[3], i == d.row and 1 or 0.75)
+            g.circle("fill", p.x + 30 * math.cos(u), p.y + 30 * math.sin(u), i == d.row and 3 + 3 * fresh or 3)
+        end
+    end
+    local w = d.wave
+    if w and a.time - w.time < 0.9 then
+        local u = (a.time - w.time) / 0.9
+        g.setColor(k[1], k[2], k[3], 1 - u)
+        g.setLineWidth(6 * (1 - u) + 1)
+        g.circle("line", w.x, w.y, 30 + (balance.dance.reach - 30) * math.sqrt(u))
+        for _, s in ipairs(w.shots) do
+            tint(mint, 1 - u)
+            g.circle("fill", s.x, s.y, 7 * (1 - u))
+        end
+        label(24, "IN STEP", w.x - 100, w.y - 70 - 18 * u, { k[1], k[2], k[3], math.min(1, 2 - 2 * u) }, 200)
+    end
+end
+
 --- A full Flow ring paid for one hit. The shield bursts outward.
 function V.power(a)
     wreck(a)
     blast(a)
+    dance(a)
+    local caught = a.caught
+    if caught and a.time - caught.time < 1.1 then
+        local u = (a.time - caught.time) / 1.1
+        local color = { amber[1], amber[2], amber[3], math.min(1, 2 - 2 * u) }
+        label(24, "READ YOU", caught.x - 100, caught.y - 80 - 18 * u, color, 200)
+        label(16, "It knew you go " .. caught.move, caught.x - 160, caught.y - 50 - 18 * u, color, 320)
+    end
     local fooled = a.misread
     if fooled and a.time - fooled.time < 0.9 then
         local u = (a.time - fooled.time) / 0.9
@@ -457,7 +528,9 @@ end
 function V.crowd(a)
     local n = 0
     for _, e in ipairs(a.active) do
-        n = n + (e.shots and a.time >= e.time and #e.shots or 0)
+        for _, b in ipairs(e.shots and a.time >= e.time and e.shots or {}) do
+            n = n + (b.bent and 0 or 1)
+        end
     end
     local last = a.crowd or { level = 0, time = a.time }
     local step = math.min(0.1, math.abs(a.time - last.time)) * 1.5
@@ -482,6 +555,7 @@ function V.scene(a)
     local shade = math.max(0.12, (t < scene.clear and 0.7 or 0.5) - 0.28 * heat - glow)
     g.setColor(0.01, 0.01, 0.04, math.min(0.82, shade + 0.25 * (a.crowd and a.crowd.level or 0)))
     g.rectangle("fill", 64, 72, 1152, 576)
+    current(a, scene)
     local nearest = {}
     for _, e in ipairs(a.active) do
         if e.machine and t < e.time and not e.disc and e.kind ~= "trap" then
@@ -598,6 +672,9 @@ function V.banner(a)
         hint = n >= need and "Cracked through! It breaks on the last beat" or hint
     end
     -- What the AI changes from here on, and why. Nothing else is written meanwhile.
+    if scene.index == 1 then
+        hint = "Fly with the arrows. Steps in time fill the ring around you"
+    end
     local pick = a.coach and a.coach.picks[scene.index]
     local told = pick and a.time - pick.time or 9
     local title, why = nil, nil

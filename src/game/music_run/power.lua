@@ -1,6 +1,7 @@
 local Shots = require("music_run.shots")
 local Score = require("music_run.score")
 local Report = require("music_run.report")
+local Voices = require("music_run.voices")
 local balance = require("music_run.balance")
 -- A full Flow ring is one last-moment escape. It takes a hit for the player
 -- and pushes nearby shots out of the world.
@@ -15,7 +16,7 @@ function P.clear(a, shape, x, y, reach, before)
             local h = shape(a.chart, e, t, true)
             for i, b in ipairs(e.shots) do
                 if Shots.live(h, h.shots[i]) and Shots.distance(h, h.shots[i], x, y) < reach * reach then
-                    b.out, b.gone = h.clock, true
+                    Voices.drop(b, h.clock)
                     local r = h.shots[i]
                     list[#list + 1] = { x = r.x + r.dx * h.distance, y = r.y + r.dy * h.distance }
                 elseif before and not b.gone and h.clock < (b.from or 0) then
@@ -64,9 +65,10 @@ function P.deal(a, amount)
     end
 end
 
---- On the relaxed mode a clean scene gives one life back.
-function P.heal(a)
-    if balance.show[a.chart.mode or "normal"].heal and a.hp > 0 and a.hp < balance.lives then
+--- A clean scene gives one life back, on the harder modes only at a peak of the song.
+function P.heal(a, scene)
+    local heal = balance.show[a.chart.mode or "normal"].heal
+    if (heal == "all" or heal == "peak" and scene.act == "peak") and a.hp > 0 and a.hp < balance.lives then
         a.hp, a.healed = a.hp + 1, a.time
     end
 end
@@ -90,7 +92,7 @@ function P.bar(a, hit)
                 a.score.flow = math.min(100, a.score.flow + balance.duel.calm * (bar.stop - bar.time))
                 if b == #scene.bars and (mine.spoiled or -9) < scene.time and a.from <= scene.time + 0.1 then
                     mine.clean = true
-                    P.heal(a)
+                    P.heal(a, scene)
                 end
             end
         end

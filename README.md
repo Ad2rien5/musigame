@@ -26,6 +26,7 @@ Pink hurts, amber warns, mint is on your side. You have six lives.
 
 - Fly through the gaps. The patterns move on the beat, and the melody pushes them left and right.
 - Watch the eye. The machine learns which way you flee and reaches there with an amber claw. Go another way, and a wrong guess gives you power.
+- Fly with the faint arrows. They show where the melody pushes, and twelve beats in step clear the shots around you.
 - Fly close to shots. It fills your power, more so on the beat.
 - When the song opens up, your power hits the machine and clears the room. Full power also absorbs one hit.
 - Break the machine before the song ends.

@@ -6,6 +6,8 @@ local Composer = require("music_run.composer")
 local Themes = require("music_run.themes")
 local sim = require("music_run.runtime")
 local path = "src/game/assets/themes.json"
+-- There is time here, so more players fit the song.
+Composer.crew = 4
 
 local function read(name)
     local f = io.open(name, "rb")

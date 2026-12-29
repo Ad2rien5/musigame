@@ -51,6 +51,11 @@ local function respond(s, r, a)
         FX.play(s, "arrival")
     end
     r.stun = a.stun
+    local wave = a.dance and a.dance.wave
+    if wave and wave ~= r.wave then
+        FX.play(s, "streak")
+    end
+    r.wave = wave
 end
 
 local function stop(s)

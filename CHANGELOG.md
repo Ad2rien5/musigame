@@ -4,10 +4,13 @@
 
 - Every song is a fight against one machine. Its scenes are named bullet patterns that step on the beat: Spiral, Shockwave, Curtain, Weave and Crosslight. Gates, cover and a spotlight give a rest.
 - Every pattern plays the notes of its own instrument, and the machine is seen playing them. The Drop fills up with notes between its gates.
-- Every song has attacks of its own, designed by an evolutionary search, and a machine drawn by its melody. New songs are designed while they load. Songs are told in acts, with less noise at once. Every gate of the Drop asks for a move.
+- Every song has three attacks of its own, designed by an evolutionary search, and a machine drawn by its melody. New songs are designed while they load. Songs are told in acts, with less noise at once. Every gate of the Drop asks for a move.
 - The melody steers the patterns, scenes grow in parts at bar lines, and a chorus is faster and fuller than a verse.
 - Close shots charge power. At a drop it strikes the machine and clears the room. Enough of it breaks the machine.
 - The AI Director acts again. It watches the first part of every scene. Then it can make the pattern calmer or fuller. The eye of the machine, a sound and a large line show it and say why. A tree trained on simulated players and a memory of earlier runs decide.
+- Waves turn, come back, wait in the air, wind and curl on the beat.
+- Levels play most of a song. Every song is fitted to all three modes by simulated players, so Hell is hard on each of them.
+- Dance with the song: flying the way the melody pushes fills a ring that clears the shots nearby.
 - The machine plays a mind game. It learns which way the player flees, shows its guess and closes that way on the snare. Fooling it gives power, three times in a row stuns it.
 - Three modes, Relaxed, Normal and Hell, with their own records. Hold Shift to move slowly.
 - Each song gets its own colours, a figure drawn by its melody and a result screen with the map of the run.

@@ -1,16 +1,16 @@
 {
     "can": { "boss": "Conductor", "difficulty": 2, "id": "8b82ce589b487e8579140a30a3a5706588f1f85d330aa180bd70c5e9926e4daf", "length": 106.88 },
-    "cipher": { "boss": "Conductor", "difficulty": 1, "id": "926325c3fb1e002174aa67ea688f4bcab3f2f0ac93bbe23ea97cd95425f0243e", "length": 65.20 },
-    "cloud": { "boss": "Architect", "difficulty": 2, "id": "0f01d1cb1082ed2013121852fd2f565f3fb2194cff7c741c829226b22d91aae2", "length": 114.52 },
-    "complex": { "boss": "Hunter", "difficulty": 3, "id": "6d21c9237b5cc8afc2f49835ecb21f809203a397946c7b585525bd3941f6a9f0", "length": 140.48 },
+    "cipher": { "boss": "Conductor", "difficulty": 1, "id": "926325c3fb1e002174aa67ea688f4bcab3f2f0ac93bbe23ea97cd95425f0243e", "length": 192.04 },
+    "cloud": { "boss": "Architect", "difficulty": 2, "id": "0f01d1cb1082ed2013121852fd2f565f3fb2194cff7c741c829226b22d91aae2", "length": 182.24 },
+    "complex": { "boss": "Hunter", "difficulty": 3, "id": "6d21c9237b5cc8afc2f49835ecb21f809203a397946c7b585525bd3941f6a9f0", "length": 220.24 },
     "demo": { "boss": "Architect", "difficulty": 3, "id": "a158b245353a356e53a50096680d8fa0bbae503a36859ab0cc05699fa5a114e0", "length": 32.00 },
-    "king": { "boss": "Conductor", "difficulty": 1, "id": "3bfa7424d3a148f1482a44688b77eb9138a7cea6cff7474799f1329181ab3342", "length": 73.89 },
+    "king": { "boss": "Conductor", "difficulty": 1, "id": "3bfa7424d3a148f1482a44688b77eb9138a7cea6cff7474799f1329181ab3342", "length": 148.09 },
     "latin": { "boss": "Conductor", "difficulty": 2, "id": "62a2b2bdeb6a00b437c51288b883a57d55fce8b16c0a539add1901c96be34e49", "length": 61.81 },
-    "monkeys": { "boss": "Conductor", "difficulty": 1, "id": "2d3b46ec9170df2eed8c5e7b95eba1764492451b3017462e312d131560c74f81", "length": 71.67 },
+    "monkeys": { "boss": "Conductor", "difficulty": 1, "id": "2d3b46ec9170df2eed8c5e7b95eba1764492451b3017462e312d131560c74f81", "length": 125.07 },
     "nova": { "boss": "Architect", "difficulty": 2, "id": "ca17761e26a9089b9ec8c3aa6b8f048ef5b2a6265da5dc317d4062cc28c62579", "length": 90.00 },
     "orbit": { "boss": "Architect", "difficulty": 2, "id": "db010cec1c497f3a65218a597f66daabc3a1bf28f19999993d74c4d67da584d5", "length": 64.00 },
-    "pompeii": { "boss": "Conductor", "difficulty": 1, "id": "baf5b2983269a2967225d8bc1878b518dec5e44fb24bccac2fa4f0ed198522d9", "length": 66.00 },
-    "rag": { "boss": "Conductor", "difficulty": 1, "id": "4c2fcc99029e86bb0db849b140eb8de7cda9b1fad0f1849119e134e056bd2fee", "length": 74.44 },
-    "rap": { "boss": "Architect", "difficulty": 3, "id": "94cfd23eb13868440b8be4ed0e089ac744cd54be7eb19fa352edf7daf4a7b440", "length": 141.28 },
-    "turca": { "boss": "Conductor", "difficulty": 2, "id": "65d728bec126d533d383ae77d533a6dba2c93f56510219faac37f15faa2dec77", "length": 112.12 }
+    "pompeii": { "boss": "Conductor", "difficulty": 1, "id": "baf5b2983269a2967225d8bc1878b518dec5e44fb24bccac2fa4f0ed198522d9", "length": 186.00 },
+    "rag": { "boss": "Conductor", "difficulty": 1, "id": "4c2fcc99029e86bb0db849b140eb8de7cda9b1fad0f1849119e134e056bd2fee", "length": 182.20 },
+    "rap": { "boss": "Architect", "difficulty": 3, "id": "94cfd23eb13868440b8be4ed0e089ac744cd54be7eb19fa352edf7daf4a7b440", "length": 173.80 },
+    "turca": { "boss": "Conductor", "difficulty": 2, "id": "65d728bec126d533d383ae77d533a6dba2c93f56510219faac37f15faa2dec77", "length": 158.48 }
 }

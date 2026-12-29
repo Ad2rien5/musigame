@@ -12,7 +12,26 @@
 
 Lua 5.4 or newer is needed for the first and the fourth line. `lua scripts/coach_runs.lua <map> <model>` prints what every simulated player reaches on one song, without and with the AI.
 
-## Version 18 on 32 local songs
+## Version 18, longer songs and fitted modes
+
+Two simulated players with endless lives, each on 32 local and 14 bundled songs:
+
+| Mode | Hits per minute, median song | Easiest song | Hardest song |
+| --- | ---: | ---: | ---: |
+| Relaxed | 1.5 | 0.7 | 2.5 |
+| Normal | 2.4 | 1.3 | 4.3 |
+| Hell | 5.2 | 3.4 | 7.2 |
+
+Before, the songs lay between 0.9 and 8.1 on Hell, and some were easier there than on Normal. Now Hell hits more often than Normal on all 46, on one short song only 17 percent more.
+
+- A level lasts 186 seconds on the median song and 244 at most. The shortest is a recording of 32 seconds.
+- Four players with real lives finish 63, 38 and 2 of 64 runs on 16 songs, from Relaxed to Hell, without going back to a checkpoint. It was 62, 45 and 26 before.
+- Players that stand still finish none of these runs. During training one of them came through a single song on Relaxed.
+- 828 checks, on 46 songs in all modes with every answer of the Director, with and without guesses of the machine, found no moment without a way out.
+- 6,714 of 6,841 strikes land on the beat or half beat, all are announced.
+- 77 to 82 percent of the waves leave on a note. It was 85 before shots could turn.
+
+## Before the longer songs, on 32 local songs
 
 Four human-like players with reaction times from 0.17 to 0.42 seconds, each on all 32 songs, with the Director. The last change puts the waves on the notes of the instruments and fills the Drop:
 
@@ -39,7 +58,7 @@ There are about 15 percent fewer waves than before. A note is a clear rise in th
 
 Before that change, the Director answered in 57 percent of the pattern scenes on Relaxed, 54 on Normal and 24 on Hell.
 
-- Players that stand still or hide in a corner never finish.
+- Players that stood still or hid in a corner never finished.
 - The first answer of the Director comes after 14 seconds on Relaxed and Normal, 27 on Hell (medians of 33 runs each).
 - The machine guesses 3.8 to 5.4 times a minute. Simulated players without a habit walk into 10 to 16 percent of its claws and fool it, when it is sure of itself, in 44 to 47 percent of all guesses. It is stunned about once in two to three minutes. On 16 songs they finish 62, 45 and 26 of 64 runs from Relaxed to Hell.
 - No level has a moment without a way out, in any mode and with any answer of the Director.

@@ -32,6 +32,15 @@ return {
     -- the share of the ship's speed that two gates may ask for.
     -- The melody pushes every pattern `slide` pixels per beat at most. A chorus and a verse fly at their own share
     -- of the speed and the gap. The figure of the song leaves at `sign` of the speed.
+    -- Every song is fitted to its mode: `hits` per minute for simulated players on a song with three stars. The
+    -- search starts at `first` and stays between `least` and `most`. One is the table below as it stands.
+    fit = {
+        hits = { easy = 0.9, normal = 2.6, hell = 5.5 },
+        first = { easy = 0.75, normal = 0.95, hell = 1.3 },
+        least = 0.5,
+        most = 1.9,
+        tries = 4,
+    },
     story = { slide = 40, chorus = { 1.07, 1 }, verse = { 0.95, 1.08 }, sign = 0.8 },
     show = {
         easy = {
@@ -49,7 +58,8 @@ return {
             sticks = 380,
             rings = 1,
             light = 38,
-            heal = true,
+            heal = "all",
+            least = 104,
         },
         normal = {
             speed = { 128, 170 },
@@ -66,6 +76,8 @@ return {
             sticks = 290,
             light = 25,
             rings = 2,
+            heal = "peak",
+            least = 86,
         },
         hell = {
             speed = { 160, 220 },
@@ -84,6 +96,8 @@ return {
             sticks = 220,
             light = 20,
             rings = 2,
+            heal = "peak",
+            least = 72,
         },
     },
     -- What the AI may change from the second part of a scene on: the gap between the shots and their speed, how many
@@ -118,6 +132,9 @@ return {
         sure = 0.45,
         row = 3,
     },
+    -- Dancing: whoever flies at least `far` pixels per beat the way the melody pushes is in step. After `steps`
+    -- of them a wave clears the shots within `reach`. Every step gives a little power, the wave more.
+    dance = { far = 45, steps = 12, reach = 175, power = 1, wave = 15, wall = 60 },
     recovery = 3,
     aimCooldown = 3,
     pace = {

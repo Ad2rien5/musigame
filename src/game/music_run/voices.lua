@@ -41,13 +41,21 @@ function V.fan(e, x, y, r, from, span, n, speed, kind)
     end
 end
 
+--- Take a shot out of the world, with every bend that still lies ahead of it.
+function V.drop(b, clock)
+    while b do
+        b.out, b.gone, b = clock, true, b.heir
+    end
+end
+
 --- No shot may appear on top of the player. Runs while an event is alive.
 function V.guard(a, e, clock)
     local shots, i = e.shots, e.born or 1
     while shots[i] and (shots[i].from or 0) <= clock do
         local b = shots[i]
-        if (a.player.x - (b.px or b.x)) ^ 2 + (a.player.y - (b.py or b.y)) ^ 2 < 85 ^ 2 then
-            b.out, b.gone, e.projectedFrom = -1, true, nil
+        if not b.bent and (a.player.x - (b.px or b.x)) ^ 2 + (a.player.y - (b.py or b.y)) ^ 2 < 85 ^ 2 then
+            V.drop(b, -1)
+            e.projectedFrom = nil
         end
         i = i + 1
     end

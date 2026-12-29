@@ -111,9 +111,9 @@ local function window(c, z)
     if c.duration <= 60 then
         return 0, c.duration
     end
-    local low = ({ 60, 90, 120, 150, 210 })[z.difficulty]
-    local high = ({ 90, 135, 150, 210, 300 })[z.difficulty]
-    local goal = math.min(c.duration, low + (high - low) * z.complexity)
+    -- Most of the song, whatever its stars. The very long ones keep their best four minutes.
+    local low, high = math.min(c.duration, 130), 270
+    local goal = math.min(c.duration, clamp(0.85 * c.duration, 150, 240))
     local first, last, best = 0, math.min(high, c.duration), -math.huge
     for i, b in ipairs(z.blocks) do
         local weight, peaks = 0, 0

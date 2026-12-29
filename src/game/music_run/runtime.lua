@@ -19,6 +19,7 @@ local B = require("music_run.barrage")
 local Hunters = require("music_run.hunters")
 local Director = require("music_run.director")
 local Coach = require("music_run.coach")
+local Dance = require("music_run.dance")
 local Mind = require("music_run.mind")
 local Shots = require("music_run.shots")
 local Score = require("music_run.score")
@@ -623,6 +624,9 @@ function M.update(a, at, dx, dy)
             local scene = require("music_run.orchestra").scene(c.plan, t)
             Coach.watch(a, scene)
             Mind.observe(a, scene)
+        end
+        if c.plan and c.plan.scenes and c.features.turn then
+            Dance.observe(a, require("music_run.orchestra").scene(c.plan, t), M.value, M.shape)
         end
         for i = #a.active, 1, -1 do
             local e = a.active[i]

@@ -86,11 +86,15 @@ for id, x in pairs(json.decode(read("src/game/assets/themes.json"))) do
         end
         assert(before and own / all >= 0.5, "the song hardly plays its own attacks")
     end
-    local round = x.main.ways ~= "comb" and x.main.from == "center" or x.chorus.ways ~= "comb" and x.chorus.from == "center"
+    local round = x.main.ways ~= "comb" and x.main.from == "center"
+        or x.chorus.ways ~= "comb" and x.chorus.from == "center"
     assert(round or moves > 5, "the way out never moves")
     assert(up >= 0.8 * moves, "the way out ignores the melody")
 end
-assert(count == #json.decode(read("src/game/assets/catalog.json")), "a bundled song has no attacks of its own")
+assert(
+    count == #json.decode(read("src/game/assets/catalog.json")),
+    "a bundled song has no attacks of its own"
+)
 -- The search may shrink the distance when no place is left, but never to nothing.
 local full, pairs_ = 0, 0
 for i, a in ipairs(looks) do

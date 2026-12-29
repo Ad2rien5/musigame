@@ -66,7 +66,7 @@ local layers = { "drums", "bass", "vocals", "other", "hat" }
 
 --- What stands out in these scenes, and which parts of an attack suit that.
 function C.listen(c, scenes)
-    local z, sum, usual = {}, 1e-6, c.basic and rough or usual
+    local z, sum, norm = {}, 1e-6, c.basic and rough or usual
     local steps, turns = 0, 0
     for _, k in ipairs(layers) do
         z[k] = 0
@@ -83,11 +83,11 @@ function C.listen(c, scenes)
     end
     local best
     for _, k in ipairs(layers) do
-        z[k] = max(-1.5, min(2, (z[k] / sum - usual[k][1]) / usual[k][2]))
+        z[k] = max(-1.5, min(2, (z[k] / sum - norm[k][1]) / norm[k][2]))
         best = (not best or z[k] > z[best]) and k or best
     end
     -- How far the tune wanders per second.
-    local sway = max(-1.5, min(1.5, (turns / max(1, steps) / 0.2 - usual.sway[1]) / usual.sway[2]))
+    local sway = max(-1.5, min(1.5, (turns / max(1, steps) / 0.2 - norm.sway[1]) / norm.sway[2]))
     local function w(x)
         return exp(0.8 * x)
     end
@@ -526,7 +526,8 @@ function C.design(fresh, seed, others, tell)
         return nil
     end
     local limit = C.limit()
-    local out, looks, total = { version = Themes.version, contour = plan.signature.contour, reason = {} }, {}, 0
+    local out, looks, total =
+        { version = Themes.version, contour = plan.signature.contour, reason = {} }, {}, 0
     for _, role in ipairs({ "main", "chorus" }) do
         local scenes, taken = role == "main" and verse or loud, {}
         for i, o in ipairs(others or {}) do
@@ -546,9 +547,10 @@ function C.design(fresh, seed, others, tell)
         local best, music, tried
         for _, near in ipairs({ 1, 0.75, 0.5, 0.3 }) do
             local list
-            list, music, tried = search(c, d, scenes, taken, goal, near * limit, rules, tell and function(h, n, heard)
-                tell(h, total + n, heard)
-            end)
+            list, music, tried =
+                search(c, d, scenes, taken, goal, near * limit, rules, tell and function(h, n, heard)
+                    tell(h, total + n, heard)
+                end)
             total = total + tried
             for _, h in ipairs(list) do
                 if not best and C.proof(fresh, { main = out.main or h.theme, chorus = h.theme }, role) then

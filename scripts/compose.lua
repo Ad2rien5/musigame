@@ -69,15 +69,16 @@ for _, name in ipairs(arg) do
     local time = os.clock()
     local x, why = Composer.design(song(id), id, others)
     known[id] = x
-    print(not x and name .. " FAILED: " .. tostring(why) or
-        string.format(
-            "%-8s %s | %s   %d tried, %.0f s",
-            name,
-            Themes.name(x.main),
-            Themes.name(x.chorus),
-            x.tried,
-            os.clock() - time
-        )
+    print(
+        not x and name .. " FAILED: " .. tostring(why)
+            or string.format(
+                "%-8s %s | %s   %d tried, %.0f s",
+                name,
+                Themes.name(x.main),
+                Themes.name(x.chorus),
+                x.tried,
+                os.clock() - time
+            )
     )
     io.stdout:flush()
     -- Save after every song, a long run may stop in between.

@@ -533,7 +533,8 @@ function S.compose(c, plan, v, only)
                 while scene.parts[part + 1] and scene.parts[part + 1].time <= h.time + 0.05 do
                     part, turned = part + 1, true
                 end
-                local level = scene.act == "meet" and part == 1 and 1 or min(act.alone and 2 or 4, scene.parts[part].level)
+                local level = scene.act == "meet" and part == 1 and 1
+                    or min(act.alone and 2 or 4, scene.parts[part].level)
                 emit({
                     shot = "shape",
                     step = i,
@@ -565,13 +566,13 @@ function S.compose(c, plan, v, only)
             -- shots rest while beams burn and long before the big strike is called.
             local aims = {}
             for _, h in ipairs(act.silent and {} or snares(mode.aim * plan.beat)) do
-                local calm = not strike or h.time < strike.time - mode.warn - 1.1
+                local free = not strike or h.time < strike.time - mode.warn - 1.1
                 for i, bar in ipairs(idea == "lasers" and scene.bars or {}) do
                     -- Beams burn for two bars and rest for one.
                     local rests = (i - (scene.blast and 2 or 1)) % 3 == 2
-                    calm = calm and (rests or h.time < bar.time or h.time >= bar.stop)
+                    free = free and (rests or h.time < bar.time or h.time >= bar.stop)
                 end
-                aims[#aims + 1] = calm and h or nil
+                aims[#aims + 1] = free and h or nil
             end
             for n, h in ipairs(aims) do
                 emit({ shot = "aim", step = n, speed = speed }, h.time, 0.5)

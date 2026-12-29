@@ -47,7 +47,10 @@ for _, layer in pairs(ear) do
 end
 assert(mean(ear.vocals, 0, 4) > 0.6 and mean(ear.vocals, 5, 6) < 0.1, "the voice was not told apart")
 for second = 1, 3 do
-    assert(mean(ear.pitch, second, second + 1) > mean(ear.pitch, second - 1, second) + 0.05, "the tune climbs")
+    assert(
+        mean(ear.pitch, second, second + 1) > mean(ear.pitch, second - 1, second) + 0.05,
+        "the tune climbs"
+    )
 end
 
 -- A quick estimate uses the ear, and still works without one.

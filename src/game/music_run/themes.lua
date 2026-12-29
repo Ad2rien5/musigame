@@ -204,7 +204,14 @@ function T.all()
         local id = name:match("^themes18%-(%x+)%.json$")
         if id then
             local ok, x = pcall(json.decode, fs.read(name))
-            if ok and type(x) == "table" and x.version == T.version and type(x.contour) == "table" and T.valid(x.main) and T.valid(x.chorus) then
+            if
+                ok
+                and type(x) == "table"
+                and x.version == T.version
+                and type(x.contour) == "table"
+                and T.valid(x.main)
+                and T.valid(x.chorus)
+            then
                 list[id] = x
             end
         end

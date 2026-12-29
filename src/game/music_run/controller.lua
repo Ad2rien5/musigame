@@ -56,7 +56,12 @@ end
 --- Design the attacks of a new song in a thread. It writes them into the save folder,
 -- so they are there next time even if the player did not wait.
 local function compose(c)
-    if design and design.id == c.audioId and design.quick == Themes.quick(c) and design.thread:isRunning() then
+    if
+        design
+        and design.id == c.audioId
+        and design.quick == Themes.quick(c)
+        and design.thread:isRunning()
+    then
         return
     end
     if design then

@@ -2,6 +2,7 @@ local balance = require("music_run.balance")
 local Show = require("music_run.show")
 local Machines = require("music_run.machines")
 local Route = require("music_run.route")
+local Themes = require("music_run.themes")
 -- The three rests between the bullet patterns: cover, spotlight and gates. Each
 -- one is a big shape with a single way out, which lies on the composed route.
 -- Everything else a scene fires comes from the show.
@@ -82,10 +83,11 @@ function build.rush(c, q, v)
     return e
 end
 
---- The body of the turntable and of the kick drum stay hot for the scene.
-local function body(q)
+--- A body in the middle of the room and the kick drum stay hot for the scene.
+local function body(c, q)
     local d = q.machine == "turntable" and { 640, 360, Machines.disc }
         or q.machine == "drumkit" and Machines.drums.kick
+        or q.scene.theme and Themes.core(c.plan.themes, q.scene.theme)
     if not d then
         return nil
     end
@@ -110,7 +112,7 @@ function A.make(a, q, v)
     local list = { q.scene.special and not q.shot and build[q.machine](a.chart, q, v) or Show.make(a, q, v) }
     if a.hot ~= q.scene then
         a.hot = q.scene
-        list[#list + 1] = body(q)
+        list[#list + 1] = body(a.chart, q)
     end
     for i, e in ipairs(list) do
         e.scored = i == 1 and q.shot ~= "aim"

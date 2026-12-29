@@ -1,6 +1,7 @@
 local g = love.graphics
 local sim = require("music_run.runtime")
 local Machines = require("music_run.machines")
+local Themes = require("music_run.themes")
 local Route = require("music_run.route")
 local Power = require("music_run.power")
 local Body = require("music_run.machine_body")
@@ -223,7 +224,7 @@ local function trap(a, e)
         return
     end
     local u = 1 - math.max(0, math.min(1, (e.time - a.time) / (e.time - e.warningTime)))
-    local from = Body.eye(e.scene)
+    local from = Body.eye(a, e.scene)
     tint(amber, 0.5 * (1 - u))
     g.setLineWidth(3)
     g.line(from[1], from[2], x, y)
@@ -326,7 +327,7 @@ end
 local function wreck(a)
     local t = a.broken and a.time - a.broken or 9
     if t < 2.2 then
-        local h, u = Body.heart(a.chart.plan.last), t / 2.2
+        local h, u = Body.heart(a, a.chart.plan.last), t / 2.2
         g.setColor(1, 1, 1, 0.5 * math.max(0, 1 - t / 0.25))
         g.rectangle("fill", 64, 72, 1152, 576)
         for k = 0, 2 do
@@ -362,7 +363,7 @@ local function blast(a)
         return
     end
     local scene = Orchestra.scene(a.chart.plan, b.time)
-    local h, k = Body.heart(scene), b.power / 100
+    local h, k = Body.heart(a, scene), b.power / 100
     if t < 0.5 then
         local u = t / 0.5
         g.setColor(0.8, 1, 0.95, (0.08 + 0.18 * k) * (1 - u) ^ 2)
@@ -548,6 +549,9 @@ function V.banner(a)
         return
     end
     local info, age = Machines.info[scene.machine], a.time - scene.time
+    if scene.theme then
+        info = Themes.info(a.chart.plan.themes, scene.theme)
+    end
     local hint, before = info.hint, a.chart.plan.scenes[scene.index - 1]
     if scene == a.chart.plan.last and not a.broken then
         local n, need = Power.cracks(a)
@@ -602,7 +606,7 @@ function V.banner(a)
             "right"
         )
     end
-    if age < 2.2 and not signing and not title and (not before or before.machine ~= scene.machine) then
+    if age < 2.2 and not signing and not title and (not before or before.machine ~= scene.machine or before.theme ~= scene.theme) then
         local alpha = math.min(1, age * 4, (2.2 - age) * 2)
         label(36, info.name, 0, 548, { 1, 1, 1, alpha }, 1280)
         label(19, hint, 0, 598, { mint[1], mint[2], mint[3], alpha }, 1280)

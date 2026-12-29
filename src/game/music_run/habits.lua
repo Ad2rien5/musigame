@@ -14,6 +14,7 @@ local usual = {
     cover = 2.4,
     spot = 1.9,
     rush = 1.2,
+    own = 1.1,
     enemies = 0.15,
 }
 -- Hits of the same players on the other modes, compared with Normal.

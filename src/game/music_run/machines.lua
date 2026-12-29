@@ -16,6 +16,7 @@ M.info = {
     lasers = { name = "CROSSLIGHT", hint = "Move with the room between the beams" },
     cover = { name = "SPEAKER WALL", hint = "Hide in the shadow of a block" },
     spot = { name = "SPOTLIGHT", hint = "Stay in the light" },
+    own = { name = "THE SONG", hint = "Listen to the melody" },
     rush = { name = "THE DROP", hint = "Fly through the gates" },
 }
 --- The balance of the mix casts the machines, so a song always keeps its own.

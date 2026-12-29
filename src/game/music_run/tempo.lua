@@ -121,6 +121,26 @@ local function follow(c, plan)
         lead[i], turn[i] = far, now
     end
     c.features.lead, c.features.turn = lead, turn
+    -- How high the tune is right now among all of its notes, from 0 to 1. It holds
+    -- the last note while nobody sings and glides from one to the next.
+    local tune, high, glide = {}, 0.5, 0.5
+    for i = 1, count do
+        if smooth[i] then
+            local lo, hi = 1, #sorted
+            while lo < hi do
+                local mid = math.floor((lo + hi) / 2)
+                if sorted[mid] < smooth[i] then
+                    lo = mid + 1
+                else
+                    hi = mid
+                end
+            end
+            high = (lo - 1) / math.max(1, #sorted - 1)
+        end
+        glide = glide + clamp(high - glide, -1.6 / c.fps, 1.6 / c.fps)
+        tune[i] = glide
+    end
+    c.features.tune = tune
 end
 
 --- One curve drives the whole level: how hot the song is right now, compared

@@ -6,6 +6,7 @@ What decides something here, how, and what it does not do.
 | --- | --- | --- | --- |
 | Hearing the song | Trained neural networks: Demucs separates four layers, Beat This! finds beats and bar starts | Once per song, optional, on the player's computer | Yes |
 | Writing the level | Rules and scoring over measured sound | Before the run | Yes |
+| Designing attacks | Evolutionary search with simulated players | Once per song, three songs so far | Yes |
 | Keeping a way out | Search through space and time | For every big strike, while playing | Yes |
 | Simulated players | Look-ahead search with reaction time and mistakes | During development | Yes, through balancing |
 | Director | Watches the last 15 seconds of movement by rules, then picks one of four choices per scene | While playing | Yes |
@@ -19,13 +20,25 @@ We did not train the two audio networks. We use their published weights.
 
 `show.lua` compares the share of drums, bass, voice, harmony and cymbals in a scene with the usual share over 32 varied songs. The idea that stands out most wins, minus a penalty for ideas already used. No idea follows itself, a chorus keeps its own, and a rest is only allowed where nothing important happens. `signature.lua` turns the melody of the loudest scene into a figure and picks one of five families for it. All of this is deterministic: the same song always gives the same level.
 
+## Designing attacks
+
+`composer.lua` gives a song two attacks of its own: a main theme and a chorus theme. So far Mountain King, 2012 and The Entertainer have them, as a trial.
+
+1. **Listen.** The shares of drums, bass, voice, melody and cymbals say which parts suit the song, for example a heavy bass suits shots from the floor.
+2. **Invent.** An attack is a small set of parts (`themes.lua`): where the shots come from, the shape of their front, its ways through, what changes later and the instrument it plays.
+3. **Try.** A search through space and time rejects attacks without a way out. Then two simulated players play them on real scenes of the song.
+4. **Judge.** The score counts how well the parts suit the song, how unlike all other attacks it looks, how easy its lines are to read, whether standing still is punished and whether it is as hard as the known machines.
+5. **Improve.** The best are crossed and changed for four rounds, about 130 attacks per theme pair. The winner must keep a way out in all modes and with every answer of the Director.
+
+The dice start from the audio, so a recording always gets the same attacks. No rule knows a title or an artist. `lua scripts/compose.lua king rap rag` designs songs again and writes `assets/themes.json`.
+
 ## Keeping a way out
 
-Before a big strike appears, `steps.lua` floods a grid of 48 × 24 cells through time, from the player's place, at 60 percent of the ship's speed. If the strike closed every path and there was one before, it is dropped. In development `scripts/fair.lua` proves for whole levels that a large part of the room stays reachable at every moment.
+Before a big strike appears, `steps.lua` floods a grid of 48 × 24 cells through time, from the player's place, at 60 percent of the ship's speed. If the strike closed every path and there was one before, it is dropped. In development `src/game/music_run/fair.lua` proves for whole levels that a large part of the room stays reachable at every moment.
 
 ## Simulated players
 
-`scripts/run_bot.lua` plays with a reaction delay, a limited view into the future, one plan at a time and repeatable slips. It is how a change is measured before a person plays it. Others stand still, hide in a corner, sway or circle, and must lose. These players see the exact shapes of attacks, so they are no proof that a person has fun.
+`src/game/music_run/pilot.lua` plays with a reaction delay, a limited view into the future, one plan at a time and repeatable slips. It is how a change is measured before a person plays it. Others stand still, hide in a corner, sway or circle, and must lose. These players see the exact shapes of attacks, so they are no proof that a person has fun.
 
 ## The Director answers the player
 

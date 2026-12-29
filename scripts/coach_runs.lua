@@ -7,7 +7,7 @@ package.path = "./src/game/?.lua;" .. package.path
 local M = require("music_run.runtime")
 local J = require("vendor.json")
 local Coach = require("music_run.coach")
-local run = require("scripts.run_bot")
+local run = require("music_run.pilot")
 local function read(path)
     local f = assert(io.open(path))
     local bytes = f:read("*a")

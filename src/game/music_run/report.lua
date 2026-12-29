@@ -9,6 +9,7 @@ local names = {
     cover = "the Speaker Wall",
     spot = "the Spotlight",
     rush = "the Drop gates",
+    own = "the machine of this song",
     ["aimed shots"] = "aimed shots",
     ["the trap"] = "the Hunter",
 }

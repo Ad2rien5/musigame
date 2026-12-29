@@ -219,6 +219,7 @@ function L.install(c, v, boss)
         finish = finish,
         parts = phases(z, start, finish, boss),
         bossStage = boss,
+        themes = c.themes,
     }
     grid(c, plan)
     plan.events = require("music_run.orchestra").compose(c, plan, v)

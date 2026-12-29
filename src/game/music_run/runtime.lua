@@ -10,6 +10,7 @@ local Steps = require("music_run.steps")
 local Voices = require("music_run.voices")
 function M.compile(c, boss, path)
     require("music_run.timeline").attach(c, path)
+    require("music_run.themes").attach(c)
     M.prepare(c)
     Level.install(c, M.value, boss)
     return c

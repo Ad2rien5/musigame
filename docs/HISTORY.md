@@ -166,6 +166,15 @@ Measured cause: three of four waves left in even steps, and only a third of the 
 - The waves leave on the notes of the instrument that owns the scene, and the machine moves with them.
 - The Drop gets columns of notes between its gates and a tunnel in the colours of the song. The first draft hit players three times as often as other scenes, so its shots stand wider and keep away from the gates.
 - Train the tree again, because the new rhythm made it expect too many hits.
+- Playtest: not bad, but most of the Drop could be passed without moving, and all songs felt like shades of one game.
+
+### 21. Songs with attacks of their own
+
+Measured cause: 25 of 32 songs used the same five patterns, and on Relaxed 84 percent of all gates in a row could be passed from one place.
+
+- Every gate lies beside the one before it. None can be passed from the same place as its neighbour any more.
+- An evolutionary search designs a main theme and a chorus theme per song. Three contrasting songs try it first.
+- The first themes flew as single dots and looked random. Shots now fly in short strokes with clear distance between waves, and the search measures how easy the lines are to read.
 
 ## Version 17
 

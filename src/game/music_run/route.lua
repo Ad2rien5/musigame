@@ -30,6 +30,9 @@ end
 function rooms.lasers(u, side)
     return u, 490 + 50 * side
 end
+function rooms.own(u, side)
+    return u, 470 + 60 * side
+end
 function rooms.cover(u, side)
     return u, 480 + 60 * side
 end

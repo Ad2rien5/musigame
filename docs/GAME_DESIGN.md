@@ -15,6 +15,7 @@ The song is cut into scenes of 8 to 18 seconds at its bar lines. Each scene has 
 | Curtain | Bass | Sway with the falling notes |
 | Weave | Harmony | Swing between the strings |
 | Crosslight | Voice and cymbals | Move with the room between the beams |
+| The song's own machine | The strongest instrument | Listen: the way out follows the melody |
 | The Drop | A rise | Fly through the gates and the notes between them |
 | Speaker Wall, Spotlight | A heavy beat, a quiet voice | Take cover, follow the light |
 
@@ -25,6 +26,7 @@ How the song shows in the play:
 - **The machine plays:** drums dent, strings swing, columns jump and the record lights up with every wave they send.
 - **Melody:** up pushes the pattern one way and down the other, at most 40 pixels per beat. The machine leans along.
 - **Form:** a scene has up to three parts at bar lines: plain, one thing turned around, both together. A pattern that comes back starts one part further. A chorus flies about 18 percent faster than a verse and stands a little closer.
+- **Own attacks:** three songs have a main theme for the verses, another one for the chorus and both at the peak. Their machine is drawn by the melody. In one of the two attacks the way out moves right or up with high notes and back with low ones. It is never marked.
 - **Silence:** everything freezes and nothing hurts.
 - **The Drop** grows: first gates, then a few notes between them, then whole columns. Like a gate, every column reaches the player on its note. A tunnel in the colours of the song gets brighter to the end.
 - **Drop:** the power of the player hits the machine, every shot in the air turns into points, and the song signs with a figure drawn by its own melody. The stage stays brighter for a few bars.

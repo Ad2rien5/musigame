@@ -28,8 +28,7 @@ KNOWN = [-1, 1, 1, 1] + [0] * (INPUTS - 4)
 def play(chart, number=0, model=None):
     """One round of all simulated players on a song. Slow, so it is kept."""
     target = WORK / f"{chart.stem}-{number}.json"
-    sources = [chart, *(ROOT / "src/game/music_run").glob("*.lua"), ROOT / "scripts/run_bot.lua",
-               ROOT / "scripts/coach_runs.lua"]
+    sources = [chart, *(ROOT / "src/game/music_run").glob("*.lua"), ROOT / "scripts/coach_runs.lua"]
     if not model and target.exists() and all(p.stat().st_mtime < target.stat().st_mtime for p in sources):
         return json.loads(target.read_text())
     command = [shutil.which("lua") or "lua5.4", "scripts/coach_runs.lua", chart]

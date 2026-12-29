@@ -52,7 +52,7 @@ assert(not M.danger("gate", { x = 640, y = 360, gap = 100 }, 640, 360, 7))
 assert(M.danger("beam", { angle = 0 }, 640, 360, 7))
 assert(not M.danger("ring", { r = 200, angle = 0, arc = 0.7 }, 840, 360, 7))
 
-local run = require("scripts.run_bot")
+local run = require("music_run.pilot")
 local path =
     "src/game/assets/mr-a158b245353a356e53a50096680d8fa0bbae503a36859ab0cc05699fa5a114e0-htdemucs-1.json"
 local function check(file)

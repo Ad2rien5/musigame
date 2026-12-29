@@ -8,9 +8,11 @@ local size, wide, high = 24, 48, 24
 local tick = 0.05
 -- Share of the room that must stay reachable at every moment.
 F.room = 0.3
+F.cells = wide * high
 
 --- Play one level without a player. `a` is a fresh run, `sim` the runtime.
--- Returns the smallest reachable share per bar and the moments without any way.
+-- Returns the smallest reachable share per bar, the moments without any way, the
+-- average share, and how often somebody who never moves is hit in every cell.
 function F.measure(a, sim, make)
     local c, plan = a.chart, a.chart.plan
     local live, index, events = {}, 1, plan.events
@@ -19,6 +21,7 @@ function F.measure(a, sim, make)
         here[i] = true
     end
     local worst, lost, average, steps = {}, {}, 0, 0
+    local stay, safe = {}, {}
     local t = plan.start
     while t < plan.finish do
         while events[index] and events[index].warningTime <= t do
@@ -67,6 +70,11 @@ function F.measure(a, sim, make)
                 end
             end
         end
+        for cell in pairs(blocked) do
+            if t >= (safe[cell] or 0) then
+                stay[cell], safe[cell] = (stay[cell] or 0) + 1, t + 2
+            end
+        end
         -- One cell per tick is about the speed of the ship.
         local after, n = {}, 0
         for cell = 0, count - 1 do
@@ -100,7 +108,7 @@ function F.measure(a, sim, make)
         end
         here, t = after, t + tick
     end
-    return worst, lost, average / max(1, steps)
+    return worst, lost, average / max(1, steps), stay
 end
 
 return F

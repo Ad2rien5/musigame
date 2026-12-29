@@ -3,6 +3,7 @@ local Groove = require("music_run.groove")
 local Machines = require("music_run.machines")
 local Signature = require("music_run.signature")
 local Steps = require("music_run.steps")
+local Themes = require("music_run.themes")
 local Voices = require("music_run.voices")
 -- A song is a fight against one machine. Every scene is a pattern of bullets
 -- with a name: one shape that fills the room and one shot aimed at the player.
@@ -101,6 +102,54 @@ function S.cast(c, plan, v)
     end
 end
 
+--- A song with attacks of its own plays them in most scenes: the main theme in the
+-- verses, the second one in the chorus and both together at the peak. Two of the
+-- known machines are its guests. Rests stay where they are.
+function S.arrange(plan)
+    local themes = plan.themes
+    if not themes then
+        return
+    end
+    local count, guest, before = {}, 0, nil
+    local own, all = 0, 0
+    for _, scene in ipairs(plan.scenes) do
+        if not scene.special then
+            local loud, pick = scene.style.name == "chorus", nil
+            if scene == plan.climax and scene.index > 2 and before ~= "duet" then
+                pick = "duet"
+            elseif loud then
+                pick = before ~= "chorus" and "chorus" or "main"
+            elseif before ~= "main" then
+                pick = "main"
+            end
+            if not pick or all > 2 and own / all > 0.7 and not loud and pick ~= "duet" then
+                guest, pick = guest + 1, nil
+            end
+            all = all + 1
+            local key = pick
+            if pick then
+                own = own + 1
+                scene.machine = "own"
+                scene.theme = pick
+            else
+                key = plan.cast[1 + (guest - 1) % 2]
+                scene.machine, scene.theme = key, nil
+            end
+            count[key] = (count[key] or 0) + 1
+            scene.visit, before = count[key], key
+        end
+    end
+end
+
+--- The theme of one wave. At the peak both take turns.
+local function voice(plan, scene, step)
+    local name = scene.theme
+    if name == "duet" then
+        name = step % 2 == 1 and "main" or "chorus"
+    end
+    return plan.themes[name]
+end
+
 -- ---------------------------------------------------------------- Timing
 
 --- The moments a scene plays: the same places of every bar, if they sound.
@@ -184,7 +233,8 @@ end
 -- one that plays the most notes wins. Where the instrument rests, soft beats go on:
 -- close together in a chorus, with more air in a verse so the part is easy to hear.
 local function play(c, plan, scene, v, beats, space, from, to)
-    local key = Groove.lead(c, scene, S.leads[scene.machine], v)
+    local key = scene.theme and voice(plan, scene, 1).lead or S.leads[scene.machine]
+    key = Groove.lead(c, scene, key, v)
     local list, best = {}, nil
     for _, n in ipairs(key and Groove.part(c, plan, scene, v, key) or {}) do
         if n.time >= from and n.time < to and v(c, "hush", n.time + 0.05) < 0.1 then
@@ -333,13 +383,13 @@ local function course(scene, count)
     return parts
 end
 
-function S.compose(c, plan, v)
+function S.compose(c, plan, v, only)
     local mode, events = balance.show[c.mode or "normal"], {}
     local unit, signs = plan.unit, 0
     if plan.signature.family == "wheel" then
         Signature.thin(plan.signature, (1.12 * balance.story.verse[2] * mode.gap + 2 * S.core) / 250)
     end
-    for _, scene in ipairs(plan.scenes) do
+    for _, scene in ipairs(only or plan.scenes) do
         local idea, star = scene.machine, scene.star
         local chorus, step = scene.style.name == "chorus", 0
         scene.shapes, scene.spares, scene.aims = {}, {}, 0
@@ -408,6 +458,11 @@ function S.compose(c, plan, v)
             if idea == "turntable" then
                 wait = unit
             end
+            if scene.theme then
+                local slow = max(voice(plan, scene, 1).every, voice(plan, scene, 2).every)
+                local far = max(Themes.pace(voice(plan, scene, 1)), Themes.pace(voice(plan, scene, 2)))
+                wait = unit * max(slow, ceil(far / speed / unit - 0.3))
+            end
             if scene.blast then
                 -- After every blow the song signs with the figure of its own melody.
                 for _, t in ipairs(plan.steps or plan.beats) do
@@ -445,7 +500,11 @@ function S.compose(c, plan, v)
                     gap = gap,
                     level = level,
                     turned = turned,
+                    theme = scene.theme and voice(plan, scene, i),
                 }, h.time, 0.9)
+            end
+            if scene.theme then
+                Themes.steer(c, scene.shapes, mode, v)
             end
             local function snares(space)
                 return moments(
@@ -527,6 +586,7 @@ end
 -- `lead` is how far it has pushed so far, in pixels. The level of a wave says
 -- which part of the scene it belongs to, see `course`.
 local waves = {}
+S.waves = waves
 local function odd(q, n)
     return floor((q.step - 1) / (n or 1)) % 2 == 1
 end
@@ -706,10 +766,16 @@ function S.shoot(a, q, v)
     e.show, e.voice, e.core, e.shots = true, q.shot, S.core, {}
     e.origin = v(c, "flowClock", q.time)
     e.turned = q.turned
+    if q.scene.theme then
+        q.voice = voice(c.plan, q.scene, q.step)
+        q.x, q.y = Themes.at(q.voice, v(c, "tune", q.time))
+    end
     if q.shot == "aim" then
         aim(a, e, q, balance.show[c.mode or "normal"])
     elseif q.shot == "sign" then
         sign(e, q, c.plan.signature, e.origin)
+    elseif q.theme then
+        Themes.wave(e, q, c.plan.signature, v(c, "lead", q.time), v(c, "tune", q.time), Voices.add)
     else
         waves[q.machine](e, q, v(c, "lead", q.time))
         for i = #e.shots, 1, -1 do
@@ -802,6 +868,10 @@ function shapes.drumkit(e, q, _, mode)
     end
 end
 
+function shapes.own(e, q, hard, mode)
+    shapes[q.scene.theme == "chorus" and q.themes.chorus.strike or q.themes.main.strike](e, q, hard, mode)
+end
+
 --- One strike. It is skipped when shots and strike together would trap somebody.
 function S.make(a, q, v)
     local mode = balance.show[a.chart.mode or "normal"]
@@ -812,6 +882,7 @@ function S.make(a, q, v)
     end
     local e = Machines.event(q, "step")
     e.steps, e.round, e.scored = true, true, true
+    q.themes = a.chart.plan.themes
     e.impactTime, e.rise, e.hold = q.impactTime, Steps.rise, mode.hold
     shapes[q.machine](e, q, a.chart.mode == "hell", mode)
     e.stop = q.impactTime + e.hold

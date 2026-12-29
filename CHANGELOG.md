@@ -4,6 +4,7 @@
 
 - Every song is a fight against one machine. Its scenes are named bullet patterns that step on the beat: Spiral, Shockwave, Curtain, Weave and Crosslight. Gates, cover and a spotlight give a rest.
 - Every pattern plays the notes of its own instrument, and the machine is seen playing them. The Drop fills up with notes between its gates.
+- Three songs have attacks of their own, designed by an evolutionary search, and a machine drawn by their melody. Every gate of the Drop asks for a move.
 - The melody steers the patterns, scenes grow in parts at bar lines, and a chorus is faster and fuller than a verse.
 - Close shots charge power. At a drop it strikes the machine and clears the room. Enough of it breaks the machine.
 - The AI Director acts again. It watches the first part of every scene. Then it can make the pattern calmer or fuller, or close the place where the player waits. The eye of the machine, a sound and a large line show it and say why. A tree trained on simulated players and a memory of earlier runs decide.

@@ -1,4 +1,5 @@
 local Machines = require("music_run.machines")
+local Themes = require("music_run.themes")
 -- What a scene sounds like, and the few ways a shot can leave a machine.
 local V = {}
 local cos, sin = math.cos, math.sin
@@ -45,6 +46,14 @@ end
 --- Where shots aimed at the player leave the machine.
 function V.muzzle(q, p)
     local name = q.machine
+    if name == "own" then
+        -- Of two bodies the one farther away takes aim.
+        local x, y = Themes.twin(q.voice)
+        if x and (p.x - x) ^ 2 + (p.y - y) ^ 2 > (p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 then
+            return x, y
+        end
+        return q.x, q.y
+    end
     if name == "turntable" then
         local u = (math.atan2 or math.atan)(p.y - 360, p.x - 640)
         return 640 + Machines.disc * cos(u), 360 + Machines.disc * sin(u)

@@ -1,7 +1,7 @@
 package.path = "./src/game/?.lua;" .. package.path
 local sim = require("music_run.runtime")
 local json = require("vendor.json")
-local bot = require("scripts.run_bot")
+local bot = require("music_run.pilot")
 local f = assert(io.open(arg[1], "r"))
 local c = sim.compile(json.decode(f:read("*a")), nil, arg[1])
 f:close()

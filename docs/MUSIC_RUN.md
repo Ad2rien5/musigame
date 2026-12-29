@@ -51,7 +51,7 @@ Never add commercial recordings or their maps. The repository is public.
 | `scripts/map_songs.py`, `scripts/cards.lua` | Maps and cards of the bundled songs |
 | `scripts/check_sync.lua` | Are all strikes announced and on a sound? |
 | `scripts/coach_runs.lua`, `scripts/report.lua` | Simulated players on one map. The first compares playing with and without the AI when it gets a model |
-| `scripts/run_bot.lua`, `scripts/fair.lua` | The simulated players and the proof of a way out, used by tests |
+| `src/game/music_run/pilot.lua`, `src/game/music_run/fair.lua` | The simulated players and the proof of a way out, used by tests |
 | `scripts/music_lab.py` | Analyse a folder of songs one by one and test each. `--linked` takes the songs opened in the game |
 | `scripts/refresh_training.py` | Index `~/Music/Musigame`, analyse what is new, train the Director |
 | `scripts/check_timing.py` | Beat This! on an artificial click track |

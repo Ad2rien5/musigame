@@ -8,8 +8,8 @@ local Steps = require("music_run.steps")
 local Machines = require("music_run.machines")
 local balance = require("music_run.balance")
 local Signature = require("music_run.signature")
-local pilot = require("scripts.run_bot")
-local Fair = require("scripts.fair")
+local pilot = require("music_run.pilot")
+local Fair = require("music_run.fair")
 local Attacks = require("music_run.attacks")
 local f = assert(
     io.open(

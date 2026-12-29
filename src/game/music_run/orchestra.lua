@@ -147,6 +147,7 @@ function O.compose(c, plan, v)
     hang(c, plan, scenes)
     drops(plan, scenes)
     Show.cast(c, plan, v)
+    Show.arrange(plan)
     for i, scene in ipairs(scenes) do
         -- Shots outlive their scene, so patterns flow into each other. Only
         -- a quiet scene wants an empty room.

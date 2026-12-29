@@ -5,6 +5,8 @@ local Route = require("music_run.route")
 local Power = require("music_run.power")
 local Coach = require("music_run.coach")
 local Palette = require("music_run.palette")
+local Signature = require("music_run.signature")
+local Themes = require("music_run.themes")
 -- The bodies of the machines, their damage and the scenery of the three rests.
 -- Nothing here can hurt. Danger is drawn by the machine view on top of it.
 local B = {}
@@ -335,6 +337,84 @@ function body.cover(a, _, size, pulse)
     g.circle("fill", 640, 84, r * (0.2 + 0.12 * blow))
 end
 
+--- The themes a scene plays. At the peak there are two machines on the stage.
+local function cast(a, scene)
+    local t = a.chart.plan.themes
+    if scene.theme == "duet" then
+        return { t.main, t.chorus }
+    end
+    return { t[scene.theme] }
+end
+local function stand(a, scene)
+    local theme = cast(a, scene)[1]
+    local x, y = Themes.at(theme, sim.value(a.chart, "tune", a.time))
+    return x, y, theme
+end
+
+--- One emblem: the melody of the song bent into a closed curve.
+local function emblem(mark, x, y, r, turn, color, size, ring)
+    local line = {}
+    for i = 0, 47 do
+        local u = i / 48
+        local far = r * (0.6 + 0.5 * Signature.outline(mark, u * mark.arms))
+        line[2 * i + 1] = x + far * math.cos(2 * pi * u + turn)
+        line[2 * i + 2] = y + far * math.sin(2 * pi * u + turn)
+    end
+    for i = 0, 47 do
+        -- The curve is hollow in places, so it is filled slice by slice.
+        local k = (2 * i + 2) % 96
+        g.setColor(0.04 + 0.5 * ring * color[1], 0.02 + 0.5 * ring * color[2], 0.1 + 0.5 * ring * color[3], 0.94 * size)
+        g.polygon("fill", x, y, line[2 * i + 1], line[2 * i + 2], line[k + 1], line[k + 2])
+    end
+    tint(color, size)
+    g.setLineWidth(3 + 3 * ring)
+    g.polygon("line", line)
+end
+
+--- The edge from which a theme fires shows the melody as a line of light.
+local walls = { top = { 72, 1, 0 }, bottom = { 648, -1, 0 }, left = { 64, 1, 1 }, right = { 1216, -1, 1 } }
+local function rail(mark, name, theme, slide, color, size, ring)
+    local w = walls[name]
+    local long = w[3] == 0 and 1152 or 576
+    local line = {}
+    for i = 0, 72 do
+        local u = i / 72
+        local high = 8 + (20 + 16 * ring) * Signature.outline(mark, u * theme.waves * 2 - slide / 576)
+        local p, q = u * long, w[1] + w[2] * high
+        line[2 * i + 1] = w[3] == 0 and 64 + p or q
+        line[2 * i + 2] = w[3] == 0 and q or 648 - p
+        g.setColor(color[1], color[2], color[3], (0.2 + 0.4 * ring) * size)
+        g.setLineWidth(5)
+        g.line(line[2 * i + 1], line[2 * i + 2], w[3] == 0 and 64 + p or w[1], w[3] == 0 and w[1] or 648 - p)
+    end
+    tint(color, size)
+    g.setLineWidth(2 + 2 * ring)
+    g.line(line)
+end
+
+--- The machine of this song. Its body is the melody itself.
+function body.own(a, scene, size, pulse)
+    local c, ring = a.chart, note(a, scene)
+    local mark, colors, slide = c.plan.signature, Palette.of(c.plan), sim.value(c, "lead", a.time)
+    for i, theme in ipairs(cast(a, scene)) do
+        local color = (i == 2 or scene.theme == "chorus") and colors.beam or colors.line
+        local sides = theme.from == "sides" and { "left", "right" }
+            or theme.from == "ends" and { "top", "bottom" }
+            or walls[theme.from] and { theme.from }
+            or {}
+        for _, name in ipairs(sides) do
+            rail(mark, name, theme, slide, color, size, ring)
+        end
+        local r = (theme.from == "center" and 58 or 50) * (0.9 + 0.08 * pulse + 0.14 * ring) * size
+        local x, y = Themes.at(theme, sim.value(c, "tune", a.time))
+        emblem(mark, x, y, r, slide / 90, color, size, ring)
+        x, y = Themes.twin(theme)
+        if x then
+            emblem(mark, x, y, r, -slide / 90, color, size, ring)
+        end
+    end
+end
+
 --- Darkness with one light. The light is the only thing that shows the stage.
 function body.spot(a, _, size)
     local t = a.time
@@ -406,7 +486,11 @@ local hearts = {
     strings = { 100, 360, 150 },
     lasers = { 640, 84, 130 },
 }
-function B.heart(scene)
+function B.heart(a, scene)
+    if scene.theme then
+        local x, y = stand(a, scene)
+        return { x, y, 70 }
+    end
     if scene.machine == "drumkit" then
         local d = Machines.drums.kick
         return { d[1], d[2], 1.35 * d[3] }
@@ -417,9 +501,10 @@ end
 --- A thin ring on the machine empties as it takes damage.
 local function durability(a, scene, size)
     local n, need = Power.cracks(a)
-    local h = B.heart(scene)
+    local h = B.heart(a, scene)
     local r = scene.machine == "turntable" and Machines.disc + 14
         or scene.machine == "drumkit" and h[3] / 1.35 + 12
+        or scene.theme and 64
         or 46
     -- Machines on the edge only have half a ring inside the room.
     local from, span = -pi / 2, 2 * pi
@@ -445,7 +530,7 @@ local function cracks(a, scene, size, pulse)
     if stage < 1 then
         return
     end
-    local h, full = B.heart(scene), n >= need
+    local h, full = B.heart(a, scene), n >= need
     local new = a.cracked and math.max(0, 1 - (a.time - a.cracked) / 0.6) or 0
     local count = 3 * stage
     -- Wide machines crack in several places along their body.
@@ -488,7 +573,10 @@ local looks = {
     grow = { 1, 1.4, { 1, 0.95, 0.5 } },
     hunt = { 0.42, 1.4, { 1, 0.74, 0.26 } },
 }
-function B.eye(scene)
+function B.eye(a, scene)
+    if scene.theme then
+        return { stand(a, scene) }
+    end
     return eyes[scene.machine] or Machines.drums.kick
 end
 
@@ -497,7 +585,7 @@ local function eye(a, scene, size)
     if not a.coach or not Coach.turn(scene) then
         return
     end
-    local pick, at = a.coach.picks[scene.index], B.eye(scene)
+    local pick, at = a.coach.picks[scene.index], B.eye(a, scene)
     local now, old = looks[pick and pick.choice or "plain"], looks.plain
     local since = pick and a.time - pick.time or 9
     local u = pick and math.min(1, since / 0.25) or 1

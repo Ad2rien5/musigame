@@ -34,6 +34,8 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | `orchestra.lua` | Cut the song into bars and scenes, mark the drops, hang everything before a chorus |
 | `groove.lua`, `signature.lua` | The repeating drum pattern and the figure of the melody |
 | `show.lua` | Give every scene an idea, put its waves on the notes of its instrument, and write aimed shots, beams, strikes and the notes of the drop |
+| `themes.lua`, `composer.lua` | The language of a song's own attacks and the search that writes them |
+| `pilot.lua`, `fair.lua` | Simulated players and the proof of a way out, for the search, tests and training |
 | `attacks.lua`, `route.lua` | The three rests with a composed way out: gates, cover, spotlight |
 | `steps.lua` | Refuse a strike that would leave no way out |
 | `runtime.lua`, `machines.lua`, `impact.lua`, `shots.lua` | Move, collide, count close shots |

@@ -10,7 +10,7 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 - [ ] Playtest the notes: which instrument did the bullets play, could the next wave be heard coming, is the Drop full or too much?
 - [ ] Playtest the Director again: was an answer noticed without being told, did its reason feel right, is the ring fair or annoying?
 - [ ] Rewrite the tutorial, which still shows attacks of version 17. After that `barrage.lua`, `barrage_view.lua` and `hunters.lua` can go.
-- [ ] Look again at Hell. The bot finishes 11 of 32 songs.
+- [ ] Look again at Hell. The simulated players finish 26 of 64 runs. On Relaxed it is 122 of 128 and on Normal 79 of 128.
 
 ## Ideas, in this order, one per playtest
 

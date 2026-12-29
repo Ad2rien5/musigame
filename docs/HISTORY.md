@@ -186,6 +186,9 @@ Measured cause: of the shots of the known machines only 3 to 19 percent flew nex
 - Songs are told in acts, with a plain opening and a breath after every peak.
 - All bundled songs have attacks of their own. New songs are designed in the background while a screen shows the search.
 - Without the full analysis the game heard no voice at all. A light ear now tells it from the music.
+- With all songs designed, Hell got too hard: 26 of 128 simulated runs were finished instead of 63. Its own attacks are slower and wider now, 26 of 64.
+- No attack closes the last way out, on 32 varied songs, in three modes and with all four answers of the Director. 85 percent of the waves leave on a note.
+- The compiler of Lua made the search faster but crashed LÖVE on a Mac with Apple Silicon, so the game leaves it as LÖVE sets it.
 - The Drop sends notes through the gate before them. The best place to stand still is hit 1.3 times on Relaxed. The goal was two, but its gates are wide on purpose.
 
 ## Version 17

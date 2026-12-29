@@ -71,6 +71,8 @@ return {
         },
         hell = {
             speed = { 160, 220 },
+            -- Speed and gap of the attacks that belong to one song.
+            own = { 0.9, 1.35 },
             gap = 92,
             rows = 0.45,
             aim = 3,

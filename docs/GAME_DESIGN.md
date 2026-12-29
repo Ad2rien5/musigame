@@ -54,6 +54,8 @@ The song sets the rhythm and one to five stars. The mode sets how much flies.
 | Warning before a big strike, seconds | 1.4 | 1.15 | 0.95 |
 | A clean scene gives a life back | yes | no | no |
 
+The attacks a song owns are balanced on Normal. On Hell they fly 10 percent slower and stand 35 percent wider than the table says, because simulated players finished only 26 of 128 runs without it.
+
 The player flies at 430 pixels per second, 215 with Shift. Relaxed is the default.
 
 ## The machine answers

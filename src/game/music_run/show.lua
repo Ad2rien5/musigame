@@ -398,8 +398,11 @@ end
 local function tune(scene, mode)
     local u = (scene.star - 1) / 4
     local story = balance.story[scene.style.name == "chorus" and "chorus" or "verse"]
-    return story[1] * (mode.speed[1] + (mode.speed[2] - mode.speed[1]) * (0.6 * u + 0.4 * scene.heat)),
-        story[2] * mode.gap * (1.12 - 0.12 * u)
+    local speed = mode.speed[1] + (mode.speed[2] - mode.speed[1]) * (0.6 * u + 0.4 * scene.heat)
+    local gap = mode.gap * (1.12 - 0.12 * u)
+    -- The attacks of a song are balanced on Normal, so Hell needs an easing of its own.
+    local own = scene.theme and mode.own or { 1, 1 }
+    return story[1] * speed * own[1], story[2] * gap * own[2]
 end
 
 --- A scene tells its pattern in parts of whole bars: first plain, then with one

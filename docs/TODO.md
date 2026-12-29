@@ -5,8 +5,8 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 ## Next
 
 - [ ] Playtest version 18: did the melody lead the bullets? Did the change inside a scene help or confuse? Did the chorus grow? Did two songs feel different?
-- [ ] Playtest the own attacks of Mountain King, 2012 and The Entertainer: do they feel like three games, is the main theme known when it returns, does the way out follow the melody?
-- [ ] If they are liked: design all bundled songs, prepare new ones while they load, and train the Director with the new machine.
+- [ ] Playtest own songs of several kinds: do they feel like different fights, is the screen calmer, can the opening, the peak and the end be felt?
+- [ ] Then the mind game: the machine learns which way a player escapes, shows its guess, and can be fooled. Train the Director again with the new attacks.
 - [ ] Playtest the notes: which instrument did the bullets play, could the next wave be heard coming, is the Drop full or too much?
 - [ ] Playtest the Director again: was an answer noticed without being told, did its reason feel right, is the ring fair or annoying?
 - [ ] Rewrite the tutorial, which still shows attacks of version 17. After that `barrage.lua`, `barrage_view.lua` and `hunters.lua` can go.
@@ -16,7 +16,6 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 
 - [ ] Dance with the song: flying the way the melody pushes gives power.
 - [ ] The finale brings two machines together, and other scenes get their own light.
-- [ ] The Director learns which way a player escapes and turns the pattern to match.
 
 ## Look and sound
 

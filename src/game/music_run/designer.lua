@@ -1,0 +1,27 @@
+require("love.filesystem")
+-- The thread in which the AI designs the attacks of a new song.
+local bytes, channel, stop = ...
+local json = require("vendor.json")
+local Themes = require("music_run.themes")
+local Composer = require("music_run.composer")
+local sim = require("music_run.runtime")
+
+local cache = {}
+local function fresh(mode)
+    if not cache[mode] then
+        local c = json.decode(bytes)
+        c.mode, c.themes = mode, false
+        cache[mode] = sim.compile(c)
+    end
+    return cache[mode]
+end
+local first = fresh("normal")
+local x = Composer.design(fresh, first.audioId, Composer.library(Themes.all(), first.audioId), function(_, tried, heard)
+    if stop:getCount() > 0 then
+        error("stopped", 0)
+    end
+    channel:push({ tried = tried, heard = heard })
+end)
+x = x or { none = true, version = Themes.version }
+x.quick = Themes.quick(first)
+assert(love.filesystem.write(Themes.file(first.audioId), json.encode(x)))

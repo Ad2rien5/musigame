@@ -33,37 +33,12 @@ local function song(id)
     end
 end
 
+for id, x in pairs(known) do
+    known[id] = x.version == Themes.version and x or nil
+end
 for _, name in ipairs(arg) do
     known[assert(ids[name], "unknown song " .. name)] = nil
 end
-for _, name in ipairs(arg) do
-    local id = ids[name]
-    local others, order = {}, {}
-    for other in pairs(known) do
-        order[#order + 1] = other
-    end
-    table.sort(order)
-    for _, other in ipairs(order) do
-        local mark = song(other)("normal").plan.signature
-        others[#others + 1] = { look = Composer.look(known[other].main, mark), of = "main" }
-        others[#others + 1] = { look = Composer.look(known[other].chorus, mark), of = "chorus" }
-    end
-    local time = os.clock()
-    local x = assert(Composer.design(song(id), id, others), "no themes for " .. name)
-    known[id] = x
-    print(
-        string.format(
-            "%-8s %s | %s   %d tried, %.0f s",
-            name,
-            Themes.name(x.main),
-            Themes.name(x.chorus),
-            x.tried,
-            os.clock() - time
-        )
-    )
-    io.stdout:flush()
-end
-
 -- Sorted keys keep the file the same on every computer.
 local function write(x)
     if type(x) == "number" then
@@ -72,6 +47,12 @@ local function write(x)
         return json.encode(x)
     end
     local keys, out = {}, {}
+    if x[1] then
+        for i, v in ipairs(x) do
+            out[i] = write(v)
+        end
+        return "[" .. table.concat(out, ",") .. "]"
+    end
     for k in pairs(x) do
         keys[#keys + 1] = k
     end
@@ -82,6 +63,25 @@ local function write(x)
     return "{" .. table.concat(out, ",") .. "}"
 end
 local target = os.getenv("OUT") or path
-local f = assert(io.open(target, "wb"))
-f:write(write(known), "\n")
-f:close()
+for _, name in ipairs(arg) do
+    local id = ids[name]
+    local others = Composer.library(known)
+    local time = os.clock()
+    local x, why = Composer.design(song(id), id, others)
+    known[id] = x
+    print(not x and name .. " FAILED: " .. tostring(why) or
+        string.format(
+            "%-8s %s | %s   %d tried, %.0f s",
+            name,
+            Themes.name(x.main),
+            Themes.name(x.chorus),
+            x.tried,
+            os.clock() - time
+        )
+    )
+    io.stdout:flush()
+    -- Save after every song, a long run may stop in between.
+    local f = assert(io.open(target, "wb"))
+    f:write(write(known), "\n")
+    f:close()
+end

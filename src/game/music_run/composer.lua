@@ -8,7 +8,7 @@ local sim = require("music_run.runtime")
 -- the mix, invents attacks, lets simulated players try every one of them on the
 -- song itself, keeps the best, crosses and changes them, and starts over. Its dice
 -- start from the audio, so the same recording always gets the same attacks.
-local C = { version = 1, crowd = 14, elite = 4, rounds = 4 }
+local C = { crowd = 14, elite = 4, rounds = 4 }
 local floor, max, min, abs, exp = math.floor, math.max, math.min, math.abs, math.exp
 local sqrt, sin = math.sqrt, math.sin
 
@@ -51,12 +51,22 @@ local usual = {
     vocals = { 0.233, 0.088 },
     other = { 0.308, 0.089 },
     hat = { 0.043, 0.015 },
+    sway = { 0.35, 0.15 },
+}
+-- The same for quick estimates, which hear the layers less apart.
+local rough = {
+    drums = { 0.197, 0.025 },
+    bass = { 0.182, 0.036 },
+    vocals = { 0.197, 0.026 },
+    other = { 0.245, 0.02 },
+    hat = { 0.18, 0.026 },
+    sway = { 0.095, 0.074 },
 }
 local layers = { "drums", "bass", "vocals", "other", "hat" }
 
 --- What stands out in these scenes, and which parts of an attack suit that.
 function C.listen(c, scenes)
-    local z, sum = {}, 1e-6
+    local z, sum, usual = {}, 1e-6, c.basic and rough or usual
     local steps, turns = 0, 0
     for _, k in ipairs(layers) do
         z[k] = 0
@@ -77,7 +87,7 @@ function C.listen(c, scenes)
         best = (not best or z[k] > z[best]) and k or best
     end
     -- How far the tune wanders per second.
-    local sway = max(-1.5, min(1.5, (turns / max(1, steps) / 0.2 - 0.35) / 0.15))
+    local sway = max(-1.5, min(1.5, (turns / max(1, steps) / 0.2 - usual.sway[1]) / usual.sway[2]))
     local function w(x)
         return exp(0.8 * x)
     end
@@ -444,13 +454,14 @@ local function search(c, d, scenes, others, goal, far, rules, tell)
         tried = tried + 1
         -- The two themes of one song never come from the same place.
         local own, near, new, clear = C.look(x, mark), 1, 1, x.from ~= rules.avoid
-        local taken = 0
+        local taken, same = 0, 0
         for _, o in ipairs(others) do
             -- Main themes keep their full distance, all others at least half of it.
             local away = C.apart(own, o.look)
-            near, clear = min(near, away), clear and away >= (o.close and 0.6 or 1) * far
+            near, clear = min(near, away), clear and away >= (o.close and 0.5 or 1) * far
             -- Songs share out the places, so two in a row do not start alike.
             taken = taken + (not o.close and o.look.from == x.from and 1 or 0)
+            same = same + (o.close and 0 or 1)
         end
         for _, o in ipairs(C.guests()) do
             new = min(new, C.apart(own, o))
@@ -458,6 +469,7 @@ local function search(c, d, scenes, others, goal, far, rules, tell)
         local h = { theme = x, look = own, near = near, new = new, fit = fit(music, x) }
         h.clear = C.clear(x, mark)
         clear = clear and h.clear > 0.6
+        taken = taken / (1 + same / #Themes.from)
         -- What it can reach at best. Without a chance to be kept it is not played.
         local best = 1.2 * h.fit + 1.2 * near + 1.5 * new + 2 * h.clear - 0.7 * taken
         local function worth(r)
@@ -473,7 +485,7 @@ local function search(c, d, scenes, others, goal, far, rules, tell)
             end
         end
         if tell then
-            tell(h, tried)
+            tell(h, tried, C.sounds[music.loudest])
         end
     end
     for _ = 1, 2 * C.crowd do
@@ -493,7 +505,7 @@ local function search(c, d, scenes, others, goal, far, rules, tell)
     return crowd, music, tried
 end
 
-local sounds = {
+C.sounds = {
     drums = "strong drums",
     bass = "a heavy bass",
     vocals = "a leading voice",
@@ -514,7 +526,7 @@ function C.design(fresh, seed, others, tell)
         return nil
     end
     local limit = C.limit()
-    local out, looks, total = { version = C.version, reason = {} }, {}, 0
+    local out, looks, total = { version = Themes.version, contour = plan.signature.contour, reason = {} }, {}, 0
     for _, role in ipairs({ "main", "chorus" }) do
         local scenes, taken = role == "main" and verse or loud, {}
         for i, o in ipairs(others or {}) do
@@ -530,19 +542,28 @@ function C.design(fresh, seed, others, tell)
         end
         -- One of the two themes always has the way out that follows the melody.
         local rules = { doors = out.main and out.main.ways == "comb", avoid = out.main and out.main.from }
-        local list, music, tried = search(c, d, scenes, taken, goal, limit, rules, tell)
-        total = total + tried
-        local best
-        for _, h in ipairs(list) do
-            if not best and C.proof(fresh, { main = out.main or h.theme, chorus = h.theme }, role) then
-                best = h
+        -- Among many songs a place of its own can be hard to find. Then the distance shrinks.
+        local best, music, tried
+        for _, near in ipairs({ 1, 0.75, 0.5, 0.3 }) do
+            local list
+            list, music, tried = search(c, d, scenes, taken, goal, near * limit, rules, tell and function(h, n, heard)
+                tell(h, total + n, heard)
+            end)
+            total = total + tried
+            for _, h in ipairs(list) do
+                if not best and C.proof(fresh, { main = out.main or h.theme, chorus = h.theme }, role) then
+                    best = h
+                end
+            end
+            if best then
+                break
             end
         end
         if not best then
-            return nil
+            return nil, "no fair " .. role .. " theme"
         end
         out[role], looks[role] = best.theme, best.look
-        out.reason[role] = sounds[music.loudest]
+        out.reason[role] = C.sounds[music.loudest]
         out[role .. "Score"] =
             { score = best.score, goal = goal, rate = best.run.rate, near = best.near, clear = best.clear }
     end
@@ -562,8 +583,23 @@ function C.guests()
     return guests
 end
 
+--- The looks of all themes in a list, for `C.design`. The list is sorted by audio.
+function C.library(list, skip)
+    local ids, out = {}, {}
+    for id in pairs(list) do
+        ids[#ids + 1] = id ~= skip and id or nil
+    end
+    table.sort(ids)
+    for _, id in ipairs(ids) do
+        for _, role in ipairs({ "main", "chorus" }) do
+            out[#out + 1] = { look = C.look(list[id][role], { contour = list[id].contour }), of = role }
+        end
+    end
+    return out
+end
+
 --- Two songs, and the two themes of one song, are at least as far apart as two of the
--- known machines usually are.
+-- known machines often are.
 function C.limit()
     local sum, n = 0, 0
     for i, a in ipairs(C.guests()) do
@@ -571,7 +607,7 @@ function C.limit()
             sum, n = sum + C.apart(a, guests[k]), n + 1
         end
     end
-    return sum / n
+    return 0.75 * sum / n
 end
 
 --- Nobody may be trapped, in no mode and whatever the AI answers.

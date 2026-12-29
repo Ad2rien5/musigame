@@ -45,10 +45,10 @@ local function script(s, full)
         coroutine.yield()
         coroutine.yield()
     end
-    local function visit(name, whole)
+    local function visit(name, whole, limit)
         wait(function()
             return s.run and s.run.arena
-        end, name)
+        end, name, limit)
         local r = s.run
         local a, plan = r.arena, r.chart.plan
         assert(#plan.scenes > 0, name .. " has no scenes")
@@ -131,8 +131,27 @@ local function script(s, full)
         end,
     }
     love.filedropped(file)
-    local r = visit("unknown")
-    assert(r.chart.basic and r.note, "no quick estimate")
+    -- The AI designs its attacks. A player may start without them.
+    wait(function()
+        return s.run and s.run.mode == "design" and (s.run.tried or 0) > 0
+    end, "design")
+    picture("design")
+    love.keypressed("return")
+    local r = visit("skipped")
+    assert(r.chart.basic and r.chart.ear and r.note, "no quick estimate")
+    assert(not r.chart.themes, "themes from nowhere")
+    leave()
+    love.filedropped(file)
+    r = visit("unknown", nil, 400)
+    local id = s.track.audioId
+    assert(love.filesystem.getInfo("themes18-" .. id .. ".json"), "the design was not saved")
+    log("ok   design     %s", r.chart.themes and "attacks of its own" or "nothing fair found")
+    leave()
+    love.filedropped(file)
+    wait(function()
+        return s.run and (s.run.arena or s.run.mode == "design")
+    end, "saved design")
+    assert(s.run.arena, "designed twice")
     leave()
     love.keypressed("t")
     coroutine.yield()
@@ -146,7 +165,7 @@ local function script(s, full)
         love.keypressed("escape")
         assert(s.state == "menu")
         love.filedropped(file)
-        local id = visit("analysis").chart.audioId or s.track.audioId
+        visit("analysis", nil, 400)
         leave()
         wait(function()
             return love.filesystem.getInfo("mr-" .. id .. "-htdemucs-1.json")

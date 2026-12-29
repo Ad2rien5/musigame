@@ -51,6 +51,18 @@ local function selection(_, r)
     -- Prepare every picture now, so the first bar never stutters.
     MachineView.warm()
     Glow.warm()
+    if r.mode == "design" then
+        -- The AI at work: what it hears and how far it is.
+        local tried = r.tried or 0
+        label(36, "Designing the attacks of this song", 0, 257, mint, 1280)
+        label(19, r.heard and "It hears " .. r.heard or "It listens to the song", 0, 317, dim, 1280)
+        card(260, 363, 760, 8)
+        g.setColor(mint)
+        g.rectangle("fill", 260, 363, 760 * math.min(1, tried / 150), 8)
+        label(16, "Simulated players tried " .. tried .. " attacks", 0, 388, dim, 1280)
+        label(16, "Enter   Start now with known machines        Esc   Menu", 0, 440, dim, 1280)
+        return
+    end
     label(36, "Preparing your run", 0, 257, mint, 1280)
     label(
         19,
@@ -230,6 +242,7 @@ local function field(s, a)
     g.push("all")
     -- Every kick punches the camera a little. Hits and controls stay unscaled.
     local kick = s.effects and a.chart.features.heat and sim.value(a.chart, "kick", t) or 0
+    kick = kick * (1 - 0.6 * (a.crowd and a.crowd.level or 0))
     local zoom = 1.052
     local jx, jy, punch = jolt(s, a)
     g.translate(640 + jx, 360 + jy)
@@ -415,7 +428,8 @@ return function(s)
     local a = r.arena
     local t, p = a.time, a.player
     -- Bloom stays inside the playfield. Text and lives are drawn crisp on top.
-    Glow.draw(s.effects, 0.55 + 0.25 * sim.value(a.chart, "pulse", t), function()
+    local crowd = MachineView.crowd(a)
+    Glow.draw(s.effects, (0.55 + 0.25 * sim.value(a.chart, "pulse", t)) * (1 - 0.45 * crowd), function()
         field(s, a)
     end)
     local scenes = a.chart.plan and a.chart.plan.scenes

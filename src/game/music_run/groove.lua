@@ -146,9 +146,9 @@ function G.pick(g, bar, count, space)
 end
 
 --- The instrument a scene plays. A voice that hardly sings hands over to the melody.
--- Quick estimates know no instruments, so they have no part.
+-- Without an ear a quick estimate knows no instruments, so it has no part.
 function G.lead(c, scene, key, v)
-    if c.basic then
+    if c.basic and not c.ear then
         return nil
     end
     local function loud(name)

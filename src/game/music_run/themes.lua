@@ -101,8 +101,10 @@ local noun = {
 function T.name(theme)
     return lead[theme.from] .. " " .. noun[theme.front][theme.ways]
 end
-function T.hint(theme)
-    if theme.ways == "comb" then
+function T.hint(theme, quick)
+    if quick then
+        return theme.ways == "comb" and "Sway with the song" or "The way out swings with the bars"
+    elseif theme.ways == "comb" then
         return theme.from == "rover" and "It walks with the melody" or "Sway with the melody"
     elseif theme.from == "center" then
         return "The melody turns the way out"
@@ -117,7 +119,7 @@ function T.info(themes, name)
     if name == "duet" then
         return { name = "THE WHOLE SONG", hint = "Both themes play together" }
     end
-    return { name = T.name(themes[name]), hint = T.hint(themes[name]) }
+    return { name = T.name(themes[name]), hint = T.hint(themes[name], themes.quick) }
 end
 
 --- Broken or old files are ignored, so a level always starts.
@@ -147,12 +149,32 @@ function T.valid(x)
         and (x.from ~= "rover" or x.ways == "comb")
 end
 
---- Songs that were designed before bring their themes along.
-local known
-function T.attach(c)
-    if c.themes ~= nil or type(c.audioId) ~= "string" then
+-- Themes of another version are designed again.
+T.version = 2
+function T.file(id)
+    return "themes18-" .. id .. ".json"
+end
+--- A quick estimate hears less than the full analysis.
+function T.quick(c)
+    return c.version ~= "htdemucs-1"
+end
+--- Themes from the save folder. Those made from a quick estimate only count until
+-- the full map of the song is there.
+local function saved(c)
+    local fs = love and love.filesystem
+    if not (fs and fs.read and fs.getInfo and fs.getInfo(T.file(c.audioId))) then
         return
     end
+    local ok, x = pcall(json.decode, fs.read(T.file(c.audioId)))
+    if ok and type(x) == "table" and x.version == T.version and (T.quick(c) or not x.quick) then
+        return x
+    end
+end
+
+--- Songs that were designed before bring their themes along.
+local known
+--- The themes of the bundled songs by audio.
+function T.shipped()
     if not known then
         local ok, list = pcall(function()
             local path, bytes = "assets/themes.json"
@@ -169,8 +191,35 @@ function T.attach(c)
         end)
         known = ok and type(list) == "table" and list or {}
     end
-    local x = known[c.audioId]
-    if x and T.valid(x.main) and T.valid(x.chorus) then
+    return known
+end
+--- All songs the AI has written for on this computer. A new one should differ from them.
+function T.all()
+    local list = {}
+    for id, x in pairs(T.shipped()) do
+        list[id] = x
+    end
+    local fs = love and love.filesystem
+    for _, name in ipairs(fs and fs.getDirectoryItems and fs.getDirectoryItems("") or {}) do
+        local id = name:match("^themes18%-(%x+)%.json$")
+        if id then
+            local ok, x = pcall(json.decode, fs.read(name))
+            if ok and type(x) == "table" and x.version == T.version and type(x.contour) == "table" and T.valid(x.main) and T.valid(x.chorus) then
+                list[id] = x
+            end
+        end
+    end
+    return list
+end
+function T.attach(c)
+    if c.themes ~= nil or type(c.audioId) ~= "string" then
+        return
+    end
+    local x = saved(c) or T.shipped()[c.audioId]
+    if x and x.none then
+        -- The search found nothing fair, so it need not run again.
+        c.themes = false
+    elseif x and type(x.contour) == "table" and T.valid(x.main) and T.valid(x.chorus) then
         c.themes = x
     end
 end
@@ -191,13 +240,23 @@ local function span(theme)
 end
 
 --- Place the doors of a scene. High notes lead one way and low notes the other,
--- never further from wave to wave than the ship can follow with ease.
-function T.steer(c, list, mode, v)
+-- never further from wave to wave than the ship can follow with ease. A quick estimate
+-- does not hear the melody well enough for that, so there the way swings with the bars.
+function T.steer(c, scene, mode, v)
+    local list, bars, quick = scene.shapes, scene.bars, T.quick(c)
     local last, at
+    local function swing(t)
+        local i = 1
+        while bars[i + 1] and bars[i + 1].time <= t do
+            i = i + 1
+        end
+        local stop = bars[i + 1] and bars[i + 1].time or scene.stop
+        return 0.5 + 0.5 * sin(pi / 2 * (i - 1 + (t - bars[i].time) / max(0.1, stop - bars[i].time)))
+    end
     for _, q in ipairs(list) do
         if q.theme.ways ~= "comb" then
             local wide = span(q.theme) - T.open(q.theme, q.gap)
-            local want = v(c, "tune", q.time)
+            local want = quick and swing(q.time) or v(c, "tune", q.time)
             if last then
                 local far = 0.8 * mode.steer * 430 * (q.time - at) / wide
                 if q.theme.from == "center" then

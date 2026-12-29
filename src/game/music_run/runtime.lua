@@ -55,6 +55,13 @@ function M.basic(track)
         f.drums[i], f.kick[i], f.hat[i], f.snare[i] = b[1], b[1], b[3], b[2]
         f.pitch[i], f.vocals[i] = 0.5 + b[2] * 0.35 - b[1] * 0.35, 0
     end
+    -- The light ear tells the voice from the music, at about the levels of the full map.
+    local ear = track.ear
+    for i = 1, ear and #track.bands or 0 do
+        local k = math.min(i, #ear.vocals)
+        f.vocals[i], f.other[i], f.drums[i] = 0.87 * ear.vocals[k], 0.85 * ear.other[k], ear.drums[k]
+        f.pitch[i] = ear.pitch[k]
+    end
     local events = {}
     for i, v in ipairs(e.list) do
         local b = track.bands[1 + math.floor(v.time * 25)] or { 0, 0, 0 }
@@ -67,6 +74,7 @@ function M.basic(track)
     end
     return {
         basic = true,
+        ear = ear ~= nil,
         features = f,
         fps = 25,
         bpm = e.bpm or 0,

@@ -30,11 +30,16 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
     local plan, ideas, count, rests = c.plan, {}, 0, 0
     for i, scene in ipairs(plan.scenes) do
         local before = plan.scenes[i - 1]
-        assert(not before or before.machine ~= scene.machine, "an idea followed itself")
+        assert(
+            not before or before.machine ~= scene.machine or scene.machine == "own",
+            "an idea followed itself"
+        )
         assert(scene.stop - scene.time < (i == #plan.scenes and 21 or 18) and Machines.info[scene.machine])
         rests = rests + (scene.special and 1 or 0)
         assert(not scene.special or not ideas[scene.machine], "a rest came twice")
-        count, ideas[scene.machine] = count + (ideas[scene.machine] and 0 or 1), true
+        -- The two themes of the song are two ideas.
+        local idea = scene.theme or scene.machine
+        count, ideas[idea] = count + (ideas[idea] and 0 or 1), true
     end
     assert(count >= math.min(4, #plan.scenes - 2) and 4 * rests <= #plan.scenes)
     local again, heard, waves = level(mode).plan, 0, 0

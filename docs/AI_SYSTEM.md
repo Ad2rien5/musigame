@@ -6,7 +6,7 @@ What decides something here, how, and what it does not do.
 | --- | --- | --- | --- |
 | Hearing the song | Trained neural networks: Demucs separates four layers, Beat This! finds beats and bar starts | Once per song, optional, on the player's computer | Yes |
 | Writing the level | Rules and scoring over measured sound | Before the run | Yes |
-| Designing attacks | Evolutionary search with simulated players | Once per song, three songs so far | Yes |
+| Designing attacks | Evolutionary search with simulated players | Once per song, new songs while they load | Yes |
 | Keeping a way out | Search through space and time | For every big strike, while playing | Yes |
 | Simulated players | Look-ahead search with reaction time and mistakes | During development | Yes, through balancing |
 | Director | Watches the last 15 seconds of movement by rules, then picks one of four choices per scene | While playing | Yes |
@@ -22,7 +22,7 @@ We did not train the two audio networks. We use their published weights.
 
 ## Designing attacks
 
-`composer.lua` gives a song two attacks of its own: a main theme and a chorus theme. So far Mountain King, 2012 and The Entertainer have them, as a trial.
+`composer.lua` gives a song two attacks of its own: a main theme and a chorus theme. The 14 bundled songs bring theirs along. A new song gets its own when it is opened for the first time: a thread designs for one or two minutes, the screen shows what it hears, and Enter starts at once with the known machines. The result stays in the save folder and is made once more when the full analysis is there.
 
 1. **Listen.** The shares of drums, bass, voice, melody and cymbals say which parts suit the song, for example a heavy bass suits shots from the floor.
 2. **Invent.** An attack is a small set of parts (`themes.lua`): where the shots come from, the shape of their front, its ways through, what changes later and the instrument it plays.
@@ -30,7 +30,9 @@ We did not train the two audio networks. We use their published weights.
 4. **Judge.** The score counts how well the parts suit the song, how unlike all other attacks it looks, how easy its lines are to read, whether standing still is punished and whether it is as hard as the known machines.
 5. **Improve.** The best are crossed and changed for four rounds, about 130 attacks per theme pair. The winner must keep a way out in all modes and with every answer of the Director.
 
-The dice start from the audio, so a recording always gets the same attacks. No rule knows a title or an artist. `lua scripts/compose.lua king rap rag` designs songs again and writes `assets/themes.json`.
+The dice start from the audio, so a recording always gets the same attacks. No rule knows a title or an artist. A new song is compared with the bundled ones and with all songs designed on this computer before, so two of them do not feel alike. If no place is left at full distance, the distance shrinks step by step.
+
+`lua scripts/compose.lua king rap rag` designs bundled songs again and writes `assets/themes.json`. Themes of other recordings never belong in the repository.
 
 ## Keeping a way out
 

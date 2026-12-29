@@ -545,7 +545,7 @@ function S.compose(c, plan, v, only)
                 reached = level
             end
             if scene.theme then
-                Themes.steer(c, scene.shapes, mode, v)
+                Themes.steer(c, scene, mode, v)
             end
             local function snares(space)
                 return moments(

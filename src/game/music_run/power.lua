@@ -18,6 +18,9 @@ function P.clear(a, shape, x, y, reach, before)
                     b.out, b.gone = h.clock, true
                     local r = h.shots[i]
                     list[#list + 1] = { x = r.x + r.dx * h.distance, y = r.y + r.dy * h.distance }
+                elseif before and not b.gone and h.clock < (b.from or 0) then
+                    -- The rest of an old wave does not enter after the blast.
+                    b.out, b.gone = h.clock, true
                 end
             end
             e.projectedFrom = nil

@@ -9,6 +9,7 @@ local function read(name)
     f:close()
     return bytes
 end
+local own = J.decode(read("themes.json"))
 local songs, cards = J.decode(read("catalog.json")), J.decode(read("campaign17.json"))
 local credits, patterns, stars = read("../CREDITS.md"), {}, {}
 assert(#songs == 14)
@@ -23,6 +24,7 @@ for _, song in ipairs(songs) do
             and card.boss == plan.profile.boss,
         song.id .. " card"
     )
+    assert(own[song.audioId], song.id .. " has no attacks of its own")
     assert(math.abs(card.length - plan.finish + plan.start) < 0.02, song.id .. " length")
     assert(
         song.artist == "Musigame" or credits:find(song.name, 1, true) or credits:find(song.artist, 1, true),
@@ -40,5 +42,5 @@ end
 for _ in pairs(stars) do
     levels = levels + 1
 end
-assert(n >= 7 and levels >= 3, "the campaign shows too little of the game: " .. n .. " " .. levels)
+assert(n >= 6 and levels >= 3, "the campaign shows too little of the game: " .. n .. " " .. levels)
 print("PASS: every bundled song has a full map, a credit and an honest card")

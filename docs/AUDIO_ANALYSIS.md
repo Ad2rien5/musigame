@@ -6,7 +6,7 @@ A song map is a list of curves with 25 values per second, all from 0 to 1, plus 
 | --- | --- | --- |
 | Full | `analysis/analyze.py` with Demucs, optional | Drums, bass, voice and the rest separately, pitch of the voice |
 | Beats | `analysis/timeline.py` with Beat This!, optional | Beats and bar starts |
-| Quick estimate | `audio/analyze.lua`, always there | Low, middle and high band, onsets, tempo |
+| Quick estimate | `audio/analyze.lua` and `audio/melody.lua`, always there | Three bands, onsets, tempo, a rough voice and melody |
 
 The 14 bundled songs carry their full map and beats, so nobody needs Python for them.
 
@@ -28,6 +28,10 @@ A second model proposes beats and bar starts. `timeline.lua` accepts them only i
 
 ## Quick estimate
 
-Two filters and a short Fourier transform find onsets in three bands, and autocorrelation over eight seconds estimates the tempo between 60 and 180 BPM. There is no voice layer, so the middle band leads the melody and the patterns follow the tune less closely. The game says so while it counts in.
+Two filters and a short Fourier transform find onsets in three bands, and autocorrelation over eight seconds estimates the tempo between 60 and 180 BPM. The game says that it is an estimate while it counts in.
+
+A light ear adds a voice. A singer usually stands in the middle of the stereo picture and has harmonics, so tones that are equally loud left and right count as voice, and everything else as music. It takes a few seconds per song and is saved.
+
+Compared with the full map of 32 songs, the voice curve has a median correlation of about 0.6, where the estimate had no voice at all before. The direction of the melody is right in only 62 percent of the clear moves. Our limit was 70, so on a quick estimate the melody does not lead the way out. There it swings from side to side with the bars.
 
 Everything runs on the player's computer. Files are keyed by a hash of the audio.

@@ -40,6 +40,7 @@ for id, x in pairs(json.decode(read("src/game/assets/themes.json"))) do
                 and Composer.clear(x.chorus, c.plan.signature) > 0.6
         )
         local own, all, before = 0, 0, nil
+        local a = sim.new(c, c.plan.start, c.duration)
         for _, scene in ipairs(c.plan.scenes) do
             if not scene.special then
                 all, own = all + 1, own + (scene.theme and 1 or 0)
@@ -47,7 +48,6 @@ for id, x in pairs(json.decode(read("src/game/assets/themes.json"))) do
             assert((scene.machine == "own") == (scene.theme ~= nil))
             local last
             for _, q in ipairs(scene.theme and scene.shapes or {}) do
-                local a = sim.new(c, c.plan.start, c.duration)
                 local e = require("music_run.show").make(a, q, sim.value)
                 assert(#e.shots > 1 and #e.shots < 110, "a wave is empty or a flood")
                 for _, b in ipairs(e.shots) do
@@ -64,8 +64,19 @@ for id, x in pairs(json.decode(read("src/game/assets/themes.json"))) do
                             moves = moves + 1
                             up = up + ((tune - last.door) * step > 0 and 1 or 0)
                         end
+                        -- And the ship can follow it.
+                        local long = ({
+                            top = 1152,
+                            bottom = 1152,
+                            ends = 1152,
+                            left = 576,
+                            right = 576,
+                            sides = 576,
+                        })[q.theme.from]
                         assert(
-                            math.abs(step) * 1152 < 430 * balance.show[mode].steer * (q.time - last.time) * 2
+                            not long
+                                or math.abs(step) * (long - Themes.open(q.theme, q.gap))
+                                    <= 0.81 * 430 * balance.show[mode].steer * (q.time - last.time)
                         )
                     end
                     last = q
@@ -75,15 +86,23 @@ for id, x in pairs(json.decode(read("src/game/assets/themes.json"))) do
         end
         assert(before and own / all >= 0.5, "the song hardly plays its own attacks")
     end
-    assert(moves > 5 and up / moves > 0.8, "the way out ignores the melody")
+    local round = x.main.ways ~= "comb" and x.main.from == "center" or x.chorus.ways ~= "comb" and x.chorus.from == "center"
+    assert(round or moves > 5, "the way out never moves")
+    assert(up >= 0.8 * moves, "the way out ignores the melody")
 end
-assert(count >= 3)
+assert(count == #json.decode(read("src/game/assets/catalog.json")), "a bundled song has no attacks of its own")
+-- The search may shrink the distance when no place is left, but never to nothing.
+local full, pairs_ = 0, 0
 for i, a in ipairs(looks) do
     for k = 1, i - 1 do
-        assert(Composer.apart(a[1], looks[k][1]) >= limit - 1e-6, "two songs share a main theme")
-        assert(Composer.apart(a[2], looks[k][2]) >= limit - 1e-6, "two songs share a chorus theme")
+        for role = 1, 2 do
+            local away = Composer.apart(a[role], looks[k][role])
+            assert(away >= 0.45 * limit, "two songs share a theme")
+            pairs_, full = pairs_ + 1, full + (away >= limit - 1e-3 and 1 or 0)
+        end
     end
 end
+assert(full / pairs_ > 0.9, "too many themes are alike")
 
 -- Broken files are ignored.
 assert(not Themes.valid(nil) and not Themes.valid({}) and not Themes.valid({ from = "moon" }))

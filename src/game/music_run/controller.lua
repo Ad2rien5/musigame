@@ -6,8 +6,11 @@ local FX = require("audio.fx")
 local Coach = require("music_run.coach")
 local Habits = require("music_run.habits")
 local System = require("system")
+local Themes = require("music_run.themes")
 local begin
 local job
+-- The song whose attacks are being designed in the background.
+local design
 
 --- The song reacts to the player. A hit muffles it for a moment, and small
 -- sounds wait for the next quarter of a beat so they join the rhythm.
@@ -50,12 +53,37 @@ local function stop(s)
     muffle(s.track.source, 0)
     s.track.source:stop()
 end
+--- Design the attacks of a new song in a thread. It writes them into the save folder,
+-- so they are there next time even if the player did not wait.
+local function compose(c)
+    if design and design.id == c.audioId and design.quick == Themes.quick(c) and design.thread:isRunning() then
+        return
+    end
+    if design then
+        design.stop:push(true)
+    end
+    design = {
+        id = c.audioId,
+        quick = Themes.quick(c),
+        channel = love.thread.newChannel(),
+        stop = love.thread.newChannel(),
+        thread = love.thread.newThread("music_run/designer.lua"),
+        tried = 0,
+    }
+    design.thread:start(json.encode(c), design.channel, design.stop)
+end
 local function ready(s, c)
     local r = s.run
     c.duration = math.min(s.track.duration, c.duration)
     c.audioId = s.track.audioId or c.audioId
     -- The mode belongs to the level, so it is fixed before the level is written.
     c.mode = s.mode
+    Themes.attach(c)
+    if c.themes == nil and not s.track.id and not s.run.skip then
+        s.run.mode, s.run.waiting = "design", c
+        compose(c)
+        return
+    end
     r.chart = Runtime.compile(c, s.track.bossStage)
     r.start = c.plan.start
     local z = c.plan.profile
@@ -277,6 +305,10 @@ function Run.key(s, key)
         end
     elseif key == "f1" or key == "f2" or key == "f3" or key == "f4" then
         r[key] = not r[key]
+    elseif r.mode == "design" and key == "return" then
+        r.skip = true
+        r.note = "Its own attacks are still being designed. Open the song again later"
+        ready(s, r.waiting)
     elseif r.mode == "lost" and key == "return" and #r.arena.memory.checkpoints > 1 then
         begin(s, true)
     elseif key == "r" and r.chart then
@@ -300,7 +332,19 @@ function Run.update(s, dt)
             return
         end
     end
-    if r.mode == "loading" then
+    if r.mode == "design" then
+        local v = design.channel:pop()
+        while v do
+            design.tried, design.heard = v.tried or design.tried, v.heard or design.heard
+            v = design.channel:pop()
+        end
+        r.tried, r.heard = design.tried, design.heard
+        if not design.thread:isRunning() then
+            -- Without a result the song starts with the known machines.
+            r.skip = true
+            ready(s, r.waiting)
+        end
+    elseif r.mode == "loading" then
         local v = job.channel:pop()
         if type(v) == "number" then
             r.progress = math.min(100, v)

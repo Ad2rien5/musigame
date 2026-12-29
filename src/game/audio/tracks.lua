@@ -32,6 +32,17 @@ function Tracks.preview(path)
     return love.audio.newSource(love.filesystem.newFileData(read(path),path:match("[^/\\]+$")),"stream")
 end
 
+-- The light ear only listens to songs that have no full analysis yet.
+local function listen(sound,id,progress)
+    if love.filesystem.getInfo("mr-"..id.."-htdemucs-1.json") then return end
+    local cache="ear-v1-"..id..".json"
+    local ok,ear=pcall(json.decode,love.filesystem.read(cache) or "")
+    if ok and type(ear)=="table" and type(ear.vocals)=="table" then return ear end
+    ear=require("audio.melody")(sound,progress)
+    love.filesystem.write(cache,json.encode(ear))
+    return ear
+end
+
 function Tracks.decode(path,progress,genre,demo)
     local name = path:match("[^/\\]+$")
     local ext = name:lower():match("%.(%w+)$")
@@ -45,22 +56,23 @@ function Tracks.decode(path,progress,genre,demo)
         "Choose a shorter track")
     local sound = love.sound.newSoundData(decoder)
     local id=digest(bytes)
+    local ear=not demo and listen(sound,id,progress and function(x) progress(0.1*x) end) or nil
     local cache="chart-v9-"..id.."-"..(genre or "Auto")..".json"
     local saved=love.filesystem.read(cache)
     if saved and pcall(Events.new,saved,sound:getDuration()) then
         local levels,bands,rests=analyze(sound,progress,true,genre)
-        return {name=name,sound=sound,genre=genre,chart=saved,audioId=id,levels=levels,bands=bands,rests=rests}
+        return {name=name,sound=sound,genre=genre,chart=saved,audioId=id,levels=levels,bands=bands,rests=rests,ear=ear}
     end
     local events,bpm,beats,levels,bands,tempos,sections,rests=analyze(sound,progress,false,genre)
     if progress then progress(0.9) end
     local chart=json.encode({events=events,boss=sound:getDuration()>=60,bpm=bpm,beats=beats,director=true,tempos=tempos,sections=sections})
     love.filesystem.write(cache,chart)
-    return {name=name,genre=genre,sound=sound,chart=chart,audioId=id,levels=levels,bands=bands,rests=rests}
+    return {name=name,genre=genre,sound=sound,chart=chart,audioId=id,levels=levels,bands=bands,rests=rests,ear=ear}
 end
 
 function Tracks.ready(result)
     local sound=result.sound
-    local track={name=result.name,duration=sound:getDuration(),levels=result.levels,bands=result.bands,rests=result.rests,
+    local track={name=result.name,duration=sound:getDuration(),levels=result.levels,bands=result.bands,rests=result.rests,ear=result.ear,
         -- Generated charts are deterministic for the same audio and analyzer.
         -- JSON object key order may differ between processes.
         audioId=result.audioId,genre=result.genre,chartId="auto-v9-"..(result.genre or "Auto"),

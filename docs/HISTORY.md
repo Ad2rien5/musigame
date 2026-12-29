@@ -176,6 +176,18 @@ Measured cause: 25 of 32 songs used the same five patterns, and on Relaxed 84 pe
 - An evolutionary search designs a main theme and a chorus theme per song. Three contrasting songs try it first.
 - The first themes flew as single dots and looked random. Shots now fly in short strokes with clear distance between waves, and the search measures how easy the lines are to read.
 
+### 22. Every song its own fight
+
+Playtest: liked, but only three songs had it, there was too much noise, and people will bring songs of any kind.
+
+Measured cause: of the shots of the known machines only 3 to 19 percent flew next to others of their own wave, and two to three kinds of danger ran at once.
+
+- The known machines fly in short strokes, too. Now 74 to 97 percent of their shots read as part of a line. Aimed shots stay silent while a big strike is called.
+- Songs are told in acts, with a plain opening and a breath after every peak.
+- All bundled songs have attacks of their own. New songs are designed in the background while a screen shows the search.
+- Without the full analysis the game heard no voice at all. A light ear now tells it from the music.
+- The Drop sends notes through the gate before them. The best place to stand still is hit 1.3 times on Relaxed. The goal was two, but its gates are wide on purpose.
+
 ## Version 17
 
 ### Version 17 timing checks

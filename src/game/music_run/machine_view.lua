@@ -427,6 +427,20 @@ function V.power(a)
     end
 end
 
+--- How full of shots the room is, from 0 to 1. The more there is to dodge, the darker
+-- everything else gets. It follows slowly, so nothing flickers.
+function V.crowd(a)
+    local n = 0
+    for _, e in ipairs(a.active) do
+        n = n + (e.shots and a.time >= e.time and #e.shots or 0)
+    end
+    local last = a.crowd or { level = 0, time = a.time }
+    local step = math.min(0.1, math.abs(a.time - last.time)) * 1.5
+    local want = math.max(0, math.min(1, (n - 40) / 90))
+    a.crowd = { level = last.level + math.max(-step, math.min(step, want - last.level)), time = a.time }
+    return a.crowd.level
+end
+
 function V.scene(a)
     V.warm()
     local t = a.time
@@ -440,7 +454,8 @@ function V.scene(a)
     local heat = sim.value(a.chart, "heat", t)
     -- After a blow of the player it stays bright for a few bars.
     local glow = a.blast and 0.2 * math.max(0, 1 - (t - a.blast.time) / 6) or 0
-    g.setColor(0.01, 0.01, 0.04, math.max(0.12, (t < scene.clear and 0.7 or 0.5) - 0.28 * heat - glow))
+    local shade = math.max(0.12, (t < scene.clear and 0.7 or 0.5) - 0.28 * heat - glow)
+    g.setColor(0.01, 0.01, 0.04, math.min(0.82, shade + 0.25 * (a.crowd and a.crowd.level or 0)))
     g.rectangle("fill", 64, 72, 1152, 576)
     local nearest = {}
     for _, e in ipairs(a.active) do

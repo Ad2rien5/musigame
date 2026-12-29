@@ -179,8 +179,20 @@ local genes = {
         return 1 + floor(3 * d.roll())
     end,
 }
-local order =
-    { "from", "front", "ways", "flight", "first", "second", "strike", "lead", "bend", "tilt", "waves", "every" }
+local order = {
+    "from",
+    "front",
+    "ways",
+    "flight",
+    "first",
+    "second",
+    "strike",
+    "lead",
+    "bend",
+    "tilt",
+    "waves",
+    "every",
+}
 
 --- Parts that cannot go together are put right, so no try is wasted. With `doors` the
 -- theme has to be a wall whose way out moves with the melody.
@@ -508,7 +520,8 @@ local function search(c, d, scenes, others, goal, far, rules, tell)
         seen[id] = true
         tried = tried + 1
         -- The themes of one song never come from the same place or fly the same way.
-        local own, near, new, clear = C.look(x, mark), 1, 1, not rules.avoid[x.from] and not rules.flown[x.flight]
+        local own, near, new, clear =
+            C.look(x, mark), 1, 1, not rules.avoid[x.from] and not rules.flown[x.flight]
         local taken, same = 0, 0
         for _, o in ipairs(others) do
             -- Main themes keep their full distance, all others at least half of it.
@@ -532,7 +545,13 @@ local function search(c, d, scenes, others, goal, far, rules, tell)
             return (#crowd < keep or score > crowd[keep].score) and score
         end
         if clear and worth({ idle = 0 }) then
-            h.run = try(c, scenes, { main = x, chorus = x, bridge = x }, { machine = "own", theme = "main" }, worth)
+            h.run = try(
+                c,
+                scenes,
+                { main = x, chorus = x, bridge = x },
+                { machine = "own", theme = "main" },
+                worth
+            )
             if h.run.rate then
                 h.score = worth(h.run) - 0.12 * abs(h.run.rate - goal)
                 crowd[#crowd + 1] = h
@@ -611,7 +630,14 @@ function C.design(fresh, seed, others, tell)
                 end)
             total = total + tried
             for _, h in ipairs(list) do
-                if not best and C.proof(fresh, { main = out.main or h.theme, chorus = out.chorus or h.theme, bridge = h.theme }, role) then
+                if
+                    not best
+                    and C.proof(
+                        fresh,
+                        { main = out.main or h.theme, chorus = out.chorus or h.theme, bridge = h.theme },
+                        role
+                    )
+                then
                     best = h
                 end
             end

@@ -470,7 +470,12 @@ local function dance(a)
         for i = 1, d.row do
             local u = -pi / 2 + 2 * pi * (i - 1) / steps
             g.setColor(k[1], k[2], k[3], i == d.row and 1 or 0.75)
-            g.circle("fill", p.x + 30 * math.cos(u), p.y + 30 * math.sin(u), i == d.row and 3 + 3 * fresh or 3)
+            g.circle(
+                "fill",
+                p.x + 30 * math.cos(u),
+                p.y + 30 * math.sin(u),
+                i == d.row and 3 + 3 * fresh or 3
+            )
         end
     end
     local w = d.wave

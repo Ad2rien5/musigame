@@ -128,7 +128,10 @@ function S.arrange(plan)
             else
                 -- Verses take turns between the main theme and the one of the parts in between.
                 local more = (count.main or 0) > (count.bridge or 0)
-                pick = before == "main" and "bridge" or before == "bridge" and "main" or more and "bridge" or "main"
+                pick = before == "main" and "bridge"
+                    or before == "bridge" and "main"
+                    or more and "bridge"
+                    or "main"
             end
             all = all + 1
             local key = pick

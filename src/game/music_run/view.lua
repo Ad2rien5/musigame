@@ -55,7 +55,16 @@ local function selection(_, r)
         -- The AI at work: what it hears and how far it is.
         local tried = r.tried or 0
         label(36, "Designing the attacks of this song", 0, 257, mint, 1280)
-        label(19, r.heard == "balance" and "It fits the song to all three modes" or r.heard and "It hears " .. r.heard or "It listens to the song", 0, 317, dim, 1280)
+        label(
+            19,
+            r.heard == "balance" and "It fits the song to all three modes"
+                or r.heard and "It hears " .. r.heard
+                or "It listens to the song",
+            0,
+            317,
+            dim,
+            1280
+        )
         card(260, 363, 760, 8)
         g.setColor(mint)
         g.rectangle("fill", 260, 363, 760 * math.min(1, tried / 240), 8)

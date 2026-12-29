@@ -44,7 +44,10 @@ for id, x in pairs(json.decode(read("src/game/assets/themes.json"))) do
             assert(Composer.clear(x[role], c.plan.signature) > 0.6, "a theme is hard to read")
         end
         local rule = balance.fit
-        assert(x.tune[mode] >= rule.least and x.tune[mode] <= rule.most, "the song was not fitted to its mode")
+        assert(
+            x.tune[mode] >= rule.least and x.tune[mode] <= rule.most,
+            "the song was not fitted to its mode"
+        )
         local own, all, before = 0, 0, nil
         local a = sim.new(c, c.plan.start, c.duration)
         for _, scene in ipairs(c.plan.scenes) do

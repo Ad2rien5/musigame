@@ -111,7 +111,9 @@ local flying = {
     swirl = { "CURLING", "Fly around with it" },
 }
 function T.name(theme)
-    return (flying[theme.flight] and flying[theme.flight][1] or lead[theme.from]) .. " " .. noun[theme.front][theme.ways]
+    return (flying[theme.flight] and flying[theme.flight][1] or lead[theme.from])
+        .. " "
+        .. noun[theme.front][theme.ways]
 end
 function T.hint(theme, quick)
     if flying[theme.flight] then
@@ -242,7 +244,13 @@ function T.attach(c)
     if x and x.none then
         -- The search found nothing fair, so it need not run again.
         c.themes = false
-    elseif x and type(x.contour) == "table" and T.valid(x.main) and T.valid(x.chorus) and T.valid(x.bridge) then
+    elseif
+        x
+        and type(x.contour) == "table"
+        and T.valid(x.main)
+        and T.valid(x.chorus)
+        and T.valid(x.bridge)
+    then
         c.themes = x
     end
 end
@@ -339,7 +347,10 @@ local function bends(theme, q, from)
         return { { at(1.4 * reach), pi } }
     elseif kind == "hover" then
         local far = at(0.85 * reach)
-        return { { far, 0, stop = true }, { far + (beat and max(1, floor(120 / beat + 0.5)) * beat or 100), 0 } }
+        return {
+            { far, 0, stop = true },
+            { far + (beat and max(1, floor(120 / beat + 0.5)) * beat or 100), 0 },
+        }
     elseif kind == "snake" then
         local list = {}
         for k = 1, 5 do

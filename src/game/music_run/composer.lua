@@ -618,7 +618,7 @@ function C.proof(fresh, themes, role)
     for _, mode in ipairs({ "hell", "normal", "easy" }) do
         local c = fresh(mode)
         for _, scene in ipairs(choose(c.plan, role == "chorus", 3)) do
-            for _, answer in ipairs({ "grow", "plain", "hunt", "calm" }) do
+            for _, answer in ipairs({ "grow", "plain", "calm" }) do
                 local chart = rehearse(c, scene, themes, { machine = "own", theme = role, visit = 2 })
                 local a = sim.new(chart, chart.plan.start, c.duration)
                 a.coach, a.player.y = Coach.new({ force = answer }), 560

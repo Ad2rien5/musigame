@@ -125,7 +125,7 @@ return function(chart, bot, options)
                         and (
                             not delay
                             or game.time
-                                >= (e.warningTime or e.time - 0.95) + delay + (bot == "human" and 0.18 or 0)
+                                >= (e.ring or e.warningTime or e.time - 0.95) + delay + (bot == "human" and 0.18 or 0)
                         )
                     then
                         if bot == "human" and e.machine and e.shots then
@@ -162,7 +162,7 @@ return function(chart, bot, options)
                         local t = game.time + dt
                         if
                             bot == "guided"
-                            and (not delay or game.time >= (e.warningTime or e.time - 0.95) + delay + (bot == "human" and 0.18 or 0))
+                            and (not delay or game.time >= (e.ring or e.warningTime or e.time - 0.95) + delay + (bot == "human" and 0.18 or 0))
                             and (e.kind == "gate" or e.kind == "flow")
                             and t <= e.stop
                         then

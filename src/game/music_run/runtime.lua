@@ -19,6 +19,7 @@ local B = require("music_run.barrage")
 local Hunters = require("music_run.hunters")
 local Director = require("music_run.director")
 local Coach = require("music_run.coach")
+local Mind = require("music_run.mind")
 local Shots = require("music_run.shots")
 local Score = require("music_run.score")
 local Memory = require("music_run.memory")
@@ -193,7 +194,7 @@ local function danger(kind, h, x, y, pad)
     if h.waiting then
         return false
     end
-    if h.disc or h.rects or h.wedges or h.lines or h.beams or h.spot or h.blocks or h.arcs then
+    if h.disc or h.claw or h.rects or h.wedges or h.lines or h.beams or h.spot or h.blocks or h.arcs then
         return Machines.danger(h, x, y, pad)
     end
     if h.shots then
@@ -408,6 +409,9 @@ local function schedule(a, item)
         if item.show and t < (a.mercy or 0) + (a.chart.mode == "easy" and 1 or 0) then
             return
         end
+        if Mind.stunned(a, t) and (item.shot == "shape" or item.shot == "guess") then
+            return
+        end
         if a.coach then
             item = Coach.apply(a, item)
             if not item then
@@ -618,7 +622,7 @@ function M.update(a, at, dx, dy)
         if a.coach and c.plan and c.plan.scenes then
             local scene = require("music_run.orchestra").scene(c.plan, t)
             Coach.watch(a, scene)
-            Coach.extra(a, scene, schedule)
+            Mind.observe(a, scene)
         end
         for i = #a.active, 1, -1 do
             local e = a.active[i]
@@ -661,8 +665,7 @@ function M.update(a, at, dx, dy)
                 end
                 if touched then
                     a.damage = a.damage or {}
-                    local source = e.aim and "aimed shots"
-                        or e.kind == "trap" and "the trap"
+                    local source = e.kind == "trap" and "the trap"
                         or e.machine
                         or e.kind
                     a.damage[source] = (a.damage[source] or 0) + 1

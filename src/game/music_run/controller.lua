@@ -44,9 +44,13 @@ local function respond(s, r, a)
     -- Every answer of the AI has a sound of its own.
     local told = Coach.latest(a)
     if told and told ~= r.told then
-        FX.play(s, ({ calm = "fall", grow = "rise", hunt = "arrival" })[told.choice])
+        FX.play(s, ({ calm = "fall", grow = "rise" })[told.choice])
     end
     r.told = told
+    if a.stun and a.stun ~= r.stun then
+        FX.play(s, "arrival")
+    end
+    r.stun = a.stun
 end
 
 local function stop(s)
@@ -266,6 +270,7 @@ begin = function(s, retry)
                     model = Coach.load(),
                     ratios = s.habits and Habits.ratios(Habits.load()) or nil,
                     fixed = s.adaptive == false,
+                    moves = s.habits and Habits.moves(Habits.load()) or nil,
                 })
             or nil
     end

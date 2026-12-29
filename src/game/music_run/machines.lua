@@ -112,6 +112,8 @@ function M.shape(e, t, clock)
     end
     if e.disc then
         return { disc = e.disc }
+    elseif e.claw then
+        return { claw = e.claw }
     end
     if e.spot then
         local x, y = Route.at(e.route, t)
@@ -165,6 +167,13 @@ end
 function M.danger(h, x, y, pad)
     if h.disc then
         return (x - h.disc[1]) ^ 2 + (y - h.disc[2]) ^ 2 < (h.disc[3] + pad) ^ 2
+    end
+    if h.claw then
+        -- The distance to the line from the first place to the second.
+        local d = h.claw
+        local dx, dy = d[3] - d[1], d[4] - d[2]
+        local u = clamp(((x - d[1]) * dx + (y - d[2]) * dy) / math.max(1, dx * dx + dy * dy), 0, 1)
+        return (x - d[1] - u * dx) ^ 2 + (y - d[2] - u * dy) ^ 2 < (d[5] + pad) ^ 2
     end
     if h.arcs then
         for _, b in ipairs(h.arcs) do

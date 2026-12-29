@@ -33,7 +33,7 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | `tempo.lua` | Curves for the whole song: silence, heat, the clock that steps on beats, the way of the melody |
 | `orchestra.lua` | Cut the song into bars and scenes, mark the drops, hang everything before a chorus |
 | `groove.lua`, `signature.lua` | The repeating drum pattern and the figure of the melody |
-| `show.lua` | Give every scene an idea, put its waves on the notes of its instrument, and write aimed shots, beams, strikes and the notes of the drop |
+| `show.lua` | Give every scene an idea, put its waves on the notes of its instrument, and write the guesses of the machine, beams, strikes and the notes of the drop |
 | `themes.lua`, `composer.lua`, `designer.lua` | The language of a song's own attacks, the search that writes them and its thread |
 | `pilot.lua`, `fair.lua` | Simulated players and the proof of a way out, for the search, tests and training |
 | `attacks.lua`, `route.lua` | The three rests with a composed way out: gates, cover, spotlight |
@@ -42,6 +42,7 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | `power.lua`, `score.lua`, `memory.lua`, `report.lua` | Power, blows, checkpoints, points, the sentence on the result screen |
 | `view.lua`, `machine_view.lua`, `machine_body.lua`, `stage.lua` | Draw the run. None of them changes it |
 | `director.lua`, `habits.lua` | Watch the player, in a run and across runs |
+| `mind.lua` | Learn which way the player flees, bet on it and judge the bet |
 | `coach.lua`, `risk.lua` | Choose how a scene answers the player and why, see [AI](AI_SYSTEM.md) |
 | `barrage.lua`, `barrage_view.lua`, `guide.lua` | The tutorial, which still uses shots of version 17 |
 | `smoke.lua` | The self test, `love src/game --smoke` |
@@ -52,7 +53,7 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 
 - `warningTime` is when an attack is shown, `launchTime` when it starts to move and `impactTime` the moment in the music it belongs to. All are seconds from the start of the song.
 - Shots are straight rays on `flowClock`, a clock that jumps on every beat. Position = start + direction × speed × clock. Drawing, contact and forecasts share this formula.
-- The same song, mode and version always give the same plan. Nothing reads the title, the artist or the file name. The Director may play a scene of it calmer, fuller or with traps for a waiting player, on copies, and only `coach.lua` does that.
+- The same song, mode and version always give the same plan. Nothing reads the title, the artist or the file name. The Director may play a scene of it calmer or fuller, on copies, and only `coach.lua` does that. When a guess of the machine comes is part of the plan, where it goes depends on the player.
 - Only the main thread makes sound sources. Workers send progress numbers and one result.
 - A map never changes during a run. A better one is used the next time the song is opened.
 - Constants for balancing are in `balance.lua`.

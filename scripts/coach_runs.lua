@@ -15,6 +15,12 @@ local function read(path)
     return bytes
 end
 local raw = read(arg[1])
+-- A local song keeps its own attacks next to its map. Bundled songs find theirs in the game.
+local own = io.open((arg[1]:gsub("mr%-(%x+).-$", "themes18-%1.json")))
+local themes = own and J.decode(own:read("*a")) or nil
+if own then
+    own:close()
+end
 local model = arg[2] and assert(Coach.decode(read(arg[2])))
 -- The same numbers on every computer: a small generator with a seed of its own.
 local seed = tonumber(arg[1]:match("mr%-(%x%x%x%x%x%x)") or "1", 16)
@@ -33,7 +39,7 @@ local players = {
 local rows, results, card = {}, {}, nil
 for _, mode in ipairs({ "easy", "normal", "hell" }) do
     local c = J.decode(raw)
-    c.mode = mode
+    c.mode, c.themes = mode, themes
     c = M.compile(c)
     local plan = c.plan
     card =

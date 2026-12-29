@@ -18,10 +18,10 @@ from collection import ROOT, SAVE, chart_path, index, write
 
 WORK = SAVE / "training18"
 ASSET = ROOT / "src/game/assets/coach18.json"
-VERSION, ROUNDS, INPUTS = 7, 2, 24
-CHOICES = ("calm", "plain", "grow", "hunt")
+VERSION, ROUNDS, INPUTS = 8, 2, 25
+CHOICES = ("calm", "plain", "grow")
 # A wider gap never makes a scene more dangerous. More speed, later parts and
-# more aimed shots never make it safer.
+# more guesses never make it safer.
 KNOWN = [-1, 1, 1, 1] + [0] * (INPUTS - 4)
 
 
@@ -82,7 +82,7 @@ def effects(tree, groups):
     """What each choice does to the odds of a hit, on top of the situation.
 
     The choices were drawn by lot, so nothing else explains the difference. The
-    tree saw all four mixed, so the plain scene has a number of its own too.
+    tree saw all three mixed, so the plain scene has a number of its own too.
     """
     x, y = data(groups)
     chosen = drawn(groups)
@@ -124,12 +124,15 @@ def compare(groups):
 
 def main():
     WORK.mkdir(exist_ok=True, parents=True)
-    ids = [k for k in sorted(index()) if chart_path(k).is_file()]
+    # Local recordings and the bundled songs, in an order that depends only on the audio.
+    maps = {p.stem.split("-")[1]: p for p in (ROOT / "src/game/assets").glob("mr-*.json")}
+    maps |= {k: chart_path(k) for k in index() if chart_path(k).is_file()}
+    ids = sorted(maps)
     if len(ids) < 6:
         raise SystemExit("Provide at least six recordings with a map, see scripts/refresh_training.py")
     held = max(1, round(len(ids) * .1875))
     cut = len(ids) - 2 * held
-    charts = [chart_path(k) for k in ids]
+    charts = [maps[k] for k in ids]
     groups = batch(charts)
     train, valid, test = groups[:cut], groups[cut:-held], groups[-held:]
     scores = {d: loss(fit(train, d, KNOWN), valid) for d in (3, 4, 5, 6)}

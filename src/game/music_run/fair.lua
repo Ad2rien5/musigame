@@ -13,6 +13,8 @@ F.cells = wide * high
 --- Play one level without a player. `a` is a fresh run, `sim` the runtime.
 -- Returns the smallest reachable share per bar, the moments without any way, the
 -- average share, and how often somebody who never moves is hit in every cell.
+-- Guesses follow the player, so they only count when `a.guesses` is set. Then they
+-- all fall on the player of the run.
 function F.measure(a, sim, make)
     local c, plan = a.chart, a.chart.plan
     local live, index, events = {}, 1, plan.events
@@ -26,7 +28,7 @@ function F.measure(a, sim, make)
     while t < plan.finish do
         while events[index] and events[index].warningTime <= t do
             local q = events[index]
-            if q.scene.style and q.shot ~= "aim" and q.time > plan.start then
+            if q.scene.style and (q.shot ~= "guess" or a.guesses) and q.time > plan.start then
                 for _, e in ipairs(make(a, q, sim.value)) do
                     if e.kind ~= "disc" then
                         live[#live + 1] = e

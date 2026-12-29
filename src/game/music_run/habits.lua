@@ -1,3 +1,4 @@
+local Mind = require("music_run.mind")
 local Report = require("music_run.report")
 -- What the AI remembers about the player between runs. For every machine it
 -- keeps the hits it expected and the hits that happened. Few runs stay close to
@@ -23,7 +24,7 @@ local star = { 0.3, 0.65, 1, 1.1, 2.2 }
 -- The prior weighs as much as this many expected hits.
 local prior, memory = 2.5, 0.93
 local log, abs = math.log, math.abs
-local living = { ["aimed shots"] = true }
+local living = { ["the trap"] = true }
 
 function H.source(name)
     return living[name] and "enemies" or name
@@ -36,6 +37,7 @@ function H.new()
         machines = {},
         moving = { left = 0, right = 0, still = 0 },
         hits = { left = 0, right = 0, still = 0 },
+        fled = { left = 0, right = 0, up = 0, down = 0 },
     }
 end
 
@@ -66,7 +68,25 @@ function H.check(x)
             end
         end
     end
+    -- Files from before the mind game know no ways to flee. The rest of them stays.
+    for _, move in ipairs(Mind.moves) do
+        if type(x.fled) ~= "table" or type(x.fled[move]) ~= "number" or x.fled[move] < 0 then
+            x.fled = H.new().fled
+        end
+    end
     return x
+end
+
+--- The share of every way to flee, for the first guesses of a run.
+function H.moves(p)
+    local list, sum = {}, 0
+    for _, move in ipairs(Mind.moves) do
+        sum = sum + p.fled[move] + 2
+    end
+    for _, move in ipairs(Mind.moves) do
+        list[move] = (p.fled[move] + 2) / sum
+    end
+    return list
 end
 
 --- Learn from one finished stretch of play.
@@ -104,6 +124,11 @@ function H.observe(p, a)
     end
     for side, t in pairs(a.moves or {}) do
         p.moving[side] = p.moving[side] + t / 60
+    end
+    local mind = a.coach and a.coach.mind
+    for _, move in ipairs(mind and Mind.moves or {}) do
+        -- A retry goes on with the same mind, so every move is told once.
+        p.fled[move], mind.new[move] = memory * p.fled[move] + mind.new[move], 0
     end
     return p
 end

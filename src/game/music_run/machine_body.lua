@@ -4,6 +4,7 @@ local Machines = require("music_run.machines")
 local Route = require("music_run.route")
 local Power = require("music_run.power")
 local Coach = require("music_run.coach")
+local Mind = require("music_run.mind")
 local Palette = require("music_run.palette")
 local Signature = require("music_run.signature")
 local Themes = require("music_run.themes")
@@ -576,7 +577,8 @@ local looks = {
     plain = { 0.62, 1, { 0.86, 0.8, 1 } },
     calm = { 0.32, 1.1, { 0.3, 1, 0.84 } },
     grow = { 1, 1.4, { 1, 0.95, 0.5 } },
-    hunt = { 0.42, 1.4, { 1, 0.74, 0.26 } },
+    read = { 0.42, 1.4, { 1, 0.74, 0.26 } },
+    lost = { 0.75, 1.25, { 0.3, 1, 0.84 } },
 }
 function B.eye(a, scene)
     if scene.theme then
@@ -591,9 +593,10 @@ local function eye(a, scene, size)
         return
     end
     local pick, at = a.coach.picks[scene.index], B.eye(a, scene)
-    local now, old = looks[pick and pick.choice or "plain"], looks.plain
+    local guess, lost = a.coach.mind.pending, Mind.stunned(a, a.time)
+    local now, old = looks[lost and "lost" or guess and "read" or pick and pick.choice or "plain"], looks.plain
     local since = pick and a.time - pick.time or 9
-    local u = pick and math.min(1, since / 0.25) or 1
+    local u = not guess and not lost and pick and math.min(1, since / 0.25) or 1
     local open, wide = old[1] + (now[1] - old[1]) * u, (old[2] + (now[2] - old[2]) * u) * 34 * size
     local tall = 0.62 * wide * open
     local color = now[3]
@@ -616,12 +619,20 @@ local function eye(a, scene, size)
     tint(color, size)
     g.setLineWidth(3)
     g.polygon("line", lid)
-    -- The pupil looks at the player. The hunter has a slit.
-    local dx, dy = a.player.x - at[1], a.player.y - at[2]
+    local r = 0.62 * tall
+    if lost then
+        -- Fooled three times: the pupil runs in circles.
+        local v = 9 * a.time
+        g.circle("line", at[1] + 0.3 * wide * math.cos(v), at[2] + 0.3 * tall * math.sin(v), 0.6 * r)
+        return
+    end
+    -- The pupil looks at the player, or at the place where it expects them. Then it
+    -- narrows to a slit.
+    local to = guess and { guess.claw[3], guess.claw[4] } or { a.player.x, a.player.y }
+    local dx, dy = to[1] - at[1], to[2] - at[2]
     local far = math.max(1, math.sqrt(dx * dx + dy * dy))
     local x, y = at[1] + 0.42 * wide * dx / far, at[2] + 0.3 * tall * dy / far
-    local r = 0.62 * tall
-    if pick and pick.choice == "hunt" then
+    if guess then
         g.ellipse("fill", x, y, 0.35 * r, 0.95 * r)
     else
         g.circle("fill", x, y, r)

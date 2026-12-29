@@ -28,13 +28,13 @@ class TrainingTest(unittest.TestCase):
         # Half of the plain scenes hit, a quarter of the calm ones.
         rows = [([0] * INPUTS, int(i % 2 == 0), "plain") for i in range(400)]
         rows += [([0] * INPUTS, int(i % 4 == 0), "calm") for i in range(400)]
-        rows += [([0] * INPUTS, int(i % 2 == 0), c) for c in ("grow", "hunt") for i in range(400)]
+        rows += [([0] * INPUTS, int(i % 2 == 0), "grow") for i in range(400)]
         groups = [{"rows": rows}]
         change = effects(fit(groups, 3), groups)
         self.assertAlmostEqual(change["calm"] / change["plain"], 1 / 3, places=2)
-        self.assertAlmostEqual(change["hunt"] / change["plain"], 1, places=2)
-        # The tree knows only the mix of all scenes, 7 of 16. A plain one is hit in half.
-        self.assertAlmostEqual(change["plain"], 9 / 7, places=2)
+        self.assertAlmostEqual(change["grow"] / change["plain"], 1, places=2)
+        # The tree knows only the mix of all scenes, 5 of 12. A plain one is hit in half.
+        self.assertAlmostEqual(change["plain"], 7 / 5, places=2)
 
     def test_a_wider_gap_is_never_more_dangerous(self):
         # The players were hit more often with wide gaps, by pure chance.

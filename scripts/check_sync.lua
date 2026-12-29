@@ -10,7 +10,7 @@ local function bytes(path)
 end
 -- Every song is checked as it was written and with every choice of the AI.
 local Coach = require("music_run.coach")
-local choices = { "plain", "calm", "grow", "hunt" }
+local choices = { "plain", "calm", "grow" }
 local births, onBeat, called = 0, 0, 0
 local frames, quiet, peak, external = 0, 0, 0, 0
 local Shots = require("music_run.shots")

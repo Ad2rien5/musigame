@@ -9,9 +9,10 @@ What decides something here, how, and what it does not do.
 | Designing attacks | Evolutionary search with simulated players | Once per song, new songs while they load | Yes |
 | Keeping a way out | Search through space and time | For every big strike, while playing | Yes |
 | Simulated players | Look-ahead search with reaction time and mistakes | During development | Yes, through balancing |
-| Director | Watches the last 15 seconds of movement by rules, then picks one of four choices per scene | While playing | Yes |
+| Director | Watches the last 15 seconds of movement by rules, then picks one of three choices per scene | While playing | Yes |
+| Mind game | Counts how the player flees and predicts the next move from the place and the move before | Every few bars, while playing | Yes |
 | Risk model | Decision tree trained on simulated players, plus the measured effect of every choice | Once in every scene | Yes |
-| Player memory | Running estimate per machine across runs, on the player's computer | Between runs | Yes |
+| Player memory | Running estimate per machine and the favourite ways to flee across runs, on the player's computer | Between runs | Yes |
 | Steering | Seek, flee, pursuit, flocking and others | AI Lab in the menu | Demonstration |
 
 We did not train the two audio networks. We use their published weights.
@@ -49,9 +50,8 @@ Before a big strike appears, `steps.lua` floods a grid of 48 × 24 cells through
 | Choice | What changes from the second part on | When it may come |
 | --- | --- | --- |
 | Plain | Nothing | Always |
-| Calm | 50 percent wider gaps, 15 percent slower, only the plain part of the pattern, silence on soft steps, every other aimed shot | After a hit, or when earlier runs say this pattern is hard for the player. Never on Hell |
+| Calm | 50 percent wider gaps, 15 percent slower, only the plain part of the pattern, silence on soft steps, every other guess of the machine | After a hit, or when earlier runs say this pattern is hard for the player. Never on Hell |
 | Grow | One part further, gaps 14 percent closer, 10 percent faster | After one scene without a hit, two on Relaxed, with more than half of the lives |
-| Hunt | The place where the player waits is closed: a ring marks it, stays there and bursts 1.2 seconds later on the snare. At most two in a scene, the second only for somebody who waits again. The gaps are 35 percent wider meanwhile, so there is room to leave | When the player did not leave a circle of 110 pixels for six seconds, was not hit lately and has more than half of the lives. Two other scenes come in between |
 
 It works like this:
 
@@ -64,18 +64,39 @@ It never touches the song: the moments of the shots, the order of the scenes and
 
 "AI Director" in the settings switches all of it off, "Adaptive difficulty" only calm and grow, and "AI learns your play" the memory, which is deleted then.
 
+## The mind game
+
+`mind.lua` learns which way a player flees and bets on it. The player can see the bet and use it.
+
+1. **Learn.** The ship's place now is compared with its place one bar ago, and the difference counts as left, right, up or down. Every move is counted four times: in general, for this ninth of the room, after this last move, and for both together. Old moves fade by 5 percent with every new one. A finer count matters more the more it has seen. Escapes from the claw count as an extra move, and the shares of earlier runs are the starting point.
+2. **Bet.** The most likely way wins. There are no dice, so the same moves always lead to the same guess.
+3. **Show.** One bar ahead the eye looks at the place it expects. Then an amber claw covers the place where the ship was and the way it should take. It never moves again.
+4. **Close.** It closes on the snare. The claw is dropped if it would close the last way out.
+5. **Be wrong.** Whoever took another way sees `MISREAD` and gains power, but only if the machine was sure of itself. Three in a row stun it for one bar.
+
+It replaces the aimed shots and the trap for a waiting player. The first version only closed the expected place. That was no game: most players barely moved, so nearly every guess missed and paid out power. Now staying is always wrong, one way is bet against, and all others are open.
+
+How well it predicts, for simulated players on 16 songs: 32 to 36 percent of all moves, 37 to 40 when it is sure of itself. Chance is 25 percent, and always naming the most frequent way so far reaches 24. These players dodge bullets and have no habits. A player who does have one is guessed much more often, and one who changes direction on purpose is guessed less than half as often and hit less, see `tests/mind.lua`.
+
 ## How it was trained
 
 `scripts/coach_runs.lua` lets players with four different reaction times play every song in every mode. Their choices are **drawn by lot**. If the Director had chosen, calm scenes would follow hits, and the data would say that calm is dangerous. With a lot the difference between two choices is what the choice did.
 
-`analysis/train.py` learns two things from it: a tree on 24 inputs that judges the situation, and one number per choice that says how it changes the odds of a hit after the decision. Songs never appear on both sides of a split. There are 7,032 scenes. On six songs it had never seen, both together have a Brier score of 0.235, against 0.241 for always guessing the average. Testing every song once, in six groups, gives 0.222 against 0.235. That is a modest advantage, and a hit in nine seconds is mostly chance. The effect of the choices points the same way on songs that were not used for training:
+`analysis/train.py` learns two things from it: a tree on 25 inputs that judges the situation, and one number per choice that says how it changes the odds of a hit after the decision. Songs never appear on both sides of a split. There are 9,216 scenes from 32 private recordings and the 14 bundled songs, all with the attacks designed for them. On nine songs that chose neither the tree nor its depth, both together have a Brier score of 0.220, against 0.236 for always guessing the average. That is a modest advantage, and a hit in nine seconds is mostly chance. The effect of the choices points the same way on songs that were not used for training:
 
 | Odds of a hit, compared with the plain scene | Training songs | Unseen songs |
 | --- | ---: | ---: |
-| Calm | 0.61 | 0.71 |
-| Grow | 1.31 | 1.45 |
-| Hunt | 1.53 | 1.88 |
+| Calm | 0.57 | 0.49 |
+| Grow | 1.30 | 1.31 |
 
-The tree sees all four choices mixed. So the plain scene has a number of its own, and the game multiplies the odds of the tree with the number of the choice. An earlier version took the mix for the plain scene. It believed every player was in trouble and almost never let a scene grow.
+What the Director changes on 18 songs the tree had not seen, for four simulated players:
+
+| Mode | Runs finished without | With | Hits per minute without | With |
+| --- | ---: | ---: | ---: | ---: |
+| Relaxed | 67 of 72 | 72 | 0.55 | 0.36 |
+| Normal | 46 of 72 | 56 | 2.78 | 2.13 |
+| Hell | 35 of 72 | 31 | 3.46 | 3.53 |
+
+The tree sees all three choices mixed. So the plain scene has a number of its own, and the game multiplies the odds of the tree with the number of the choice. An earlier version took the mix for the plain scene. It believed every player was in trouble and almost never let a scene grow.
 
 The label is a hit on a simulated player, not fun. Whether the answers feel right can only be told by people.

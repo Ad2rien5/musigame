@@ -10,8 +10,7 @@ local names = {
     spot = "the Spotlight",
     rush = "the Drop gates",
     own = "the machine of this song",
-    ["aimed shots"] = "aimed shots",
-    ["the trap"] = "the Hunter",
+    ["the trap"] = "a good guess",
 }
 R.names = names
 
@@ -39,6 +38,9 @@ function R.comment(a)
     if hits == 0 then
         return a.broken and "Nothing touched you, and the machine is scrap."
             or "Nothing touched you. Fly closer to the shots and the machine will break too."
+    end
+    if worst == "the trap" and count[worst] > 1 then
+        return "It guessed your way and hit " .. count[worst] .. " times. Watch its eye, then go another way."
     end
     local name = names[worst] or worst
     if count[worst] == 1 and hits > 2 then

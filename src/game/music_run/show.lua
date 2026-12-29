@@ -1,12 +1,13 @@
 local balance = require("music_run.balance")
 local Groove = require("music_run.groove")
 local Machines = require("music_run.machines")
+local Mind = require("music_run.mind")
 local Signature = require("music_run.signature")
 local Steps = require("music_run.steps")
 local Themes = require("music_run.themes")
 local Voices = require("music_run.voices")
 -- A song is a fight against one machine. Every scene is a pattern of bullets
--- with a name: one shape that fills the room and one shot aimed at the player.
+-- with a name: one shape that fills the room and one guess where the player goes.
 -- A big strike ends the scene, and now and then a quiet idea gives a rest.
 local S = {}
 local pi, floor, ceil, max, min, abs = math.pi, math.floor, math.ceil, math.max, math.min, math.abs
@@ -161,7 +162,7 @@ function S.acts(plan)
     return breath
 end
 -- What an act does to the pattern: the space between shots, the time between waves
--- whether the big strike rests and whether aimed shots do, too.
+-- whether the big strike rests and whether the machine makes no guess, too.
 local acts = {
     meet = { gap = 1.12, wait = 1, alone = true, silent = true },
     grow = { gap = 1, wait = 1 },
@@ -427,7 +428,7 @@ function S.compose(c, plan, v, only)
     for _, scene in ipairs(only or plan.scenes) do
         local idea, star = scene.machine, scene.star
         local chorus, step = scene.style.name == "chorus", 0
-        scene.shapes, scene.spares, scene.aims = {}, {}, 0
+        scene.shapes, scene.guesses = {}, 0
         local calm = (1 + 0.35 * (1 - scene.heat)) * mode.ease[star]
         local function emit(q, t, warn)
             step = step + 1
@@ -551,55 +552,30 @@ function S.compose(c, plan, v, only)
             if scene.theme then
                 Themes.steer(c, scene, mode, v)
             end
-            local function snares(space)
+            local function snares(space, after)
                 return moments(
                     c,
                     scene,
                     v,
                     max(unit, space),
-                    max(from, scene.time + 0.9),
+                    max(from, scene.time + after),
                     stop - 0.3,
                     "snare"
                 )
             end
-            -- Never more than two dangers at once: the pattern and one accent. So aimed
-            -- shots rest while beams burn and long before the big strike is called.
-            local aims = {}
-            for _, h in ipairs(act.silent and {} or snares(mode.aim * plan.beat)) do
-                local free = not strike or h.time < strike.time - mode.warn - 1.1
+            -- Never more than two dangers at once: the pattern and one accent. So the machine
+            -- guesses while no beams burn and long before the big strike is called.
+            local ahead = Mind.lead(plan)
+            for _, h in ipairs(act.silent and {} or snares(mode.guess * plan.beat, ahead + 0.3)) do
+                local free = not strike or h.time < strike.time - mode.warn - 0.6
                 for i, bar in ipairs(idea == "lasers" and scene.bars or {}) do
                     -- Beams burn for two bars and rest for one.
                     local rests = (i - (scene.blast and 2 or 1)) % 3 == 2
                     free = free and (rests or h.time < bar.time or h.time >= bar.stop)
                 end
-                aims[#aims + 1] = free and h or nil
-            end
-            for n, h in ipairs(aims) do
-                emit({ shot = "aim", step = n, speed = speed }, h.time, 0.5)
-            end
-            scene.aims = #aims
-            -- The AI may lay these traps for a player who waits in one place.
-            for n, h in ipairs(snares(0.5 * mode.aim * plan.beat)) do
-                local free = true
-                for _, k in ipairs(aims) do
-                    free = free and abs(k.time - h.time) > 0.9 * unit
-                end
                 if free then
-                    scene.spares[#scene.spares + 1] = {
-                        shot = "trap",
-                        step = #aims + n,
-                        speed = speed,
-                        machine = idea,
-                        pattern = idea,
-                        scene = scene,
-                        star = star,
-                        force = scene.heat,
-                        show = true,
-                        time = h.time,
-                        launchTime = h.time,
-                        impactTime = h.time,
-                        warningTime = h.time - balance.coach.trap.warn,
-                    }
+                    scene.guesses = scene.guesses + 1
+                    emit({ shot = "guess", step = scene.guesses }, h.time, ahead)
                 end
             end
             if idea == "lasers" then
@@ -814,34 +790,6 @@ local function sign(e, q, s, origin)
     end
 end
 
---- A line of needles at the place where the player stood when it was called.
--- It reaches that place exactly on a beat. One step to the side is enough.
-local function aim(a, e, q, mode)
-    local p, unit = a.player, a.chart.plan.unit
-    local x, y = Voices.muzzle(q, p)
-    local far = max(120, math.sqrt((p.x - x) ^ 2 + (p.y - y) ^ 2))
-    local beats = max(2, floor(far / (1.35 * q.speed * unit) + 0.5))
-    local speed = min(1.6 * q.speed, far / (beats * unit))
-    local u = (math.atan2 or math.atan)(p.y - y, p.x - x)
-    local n = q.star >= 3 and mode.fan or 1
-    for depth = 0, 1 do
-        local wait = 34 * depth / speed
-        for i = 0, n - 1 do
-            Voices.add(
-                e,
-                x,
-                y,
-                u + 0.26 * (i - (n - 1) / 2),
-                speed,
-                "aim",
-                depth > 0 and { clock = e.origin + wait, wait = wait } or nil
-            )
-        end
-    end
-    e.aim, e.target = { x = x, y = y, angle = u }, { x = p.x, y = p.y }
-    e.impactTime = q.time + beats * unit
-end
-
 function S.shoot(a, q, v)
     local c, e = a.chart, Machines.event(q, "shots")
     e.show, e.voice, e.core, e.shots = true, q.shot, S.core, {}
@@ -851,9 +799,7 @@ function S.shoot(a, q, v)
         q.voice = theme(c.plan, q.scene, q.step)
         q.x, q.y = Themes.at(q.voice, v(c, "tune", q.time))
     end
-    if q.shot == "aim" then
-        aim(a, e, q, balance.show[c.mode or "normal"])
-    elseif q.shot == "sign" then
+    if q.shot == "sign" then
         sign(e, q, c.plan.signature, e.origin)
     elseif q.theme then
         Themes.wave(e, q, c.plan.signature, v(c, "lead", q.time), v(c, "tune", q.time), Voices.add)

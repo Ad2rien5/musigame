@@ -7,7 +7,8 @@
 - Every song has attacks of its own, designed by an evolutionary search, and a machine drawn by its melody. New songs are designed while they load. Songs are told in acts, with less noise at once. Every gate of the Drop asks for a move.
 - The melody steers the patterns, scenes grow in parts at bar lines, and a chorus is faster and fuller than a verse.
 - Close shots charge power. At a drop it strikes the machine and clears the room. Enough of it breaks the machine.
-- The AI Director acts again. It watches the first part of every scene. Then it can make the pattern calmer or fuller, or close the place where the player waits. The eye of the machine, a sound and a large line show it and say why. A tree trained on simulated players and a memory of earlier runs decide.
+- The AI Director acts again. It watches the first part of every scene. Then it can make the pattern calmer or fuller. The eye of the machine, a sound and a large line show it and say why. A tree trained on simulated players and a memory of earlier runs decide.
+- The machine plays a mind game. It learns which way the player flees, shows its guess and closes that way on the snare. Fooling it gives power, three times in a row stuns it.
 - Three modes, Relaxed, Normal and Hell, with their own records. Hold Shift to move slowly.
 - Each song gets its own colours, a figure drawn by its melody and a result screen with the map of the run.
 - All 14 bundled songs come with full maps. Nobody needs Python to play them.

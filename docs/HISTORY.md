@@ -191,6 +191,17 @@ Measured cause: of the shots of the known machines only 3 to 19 percent flew nex
 - The compiler of Lua made the search faster but crashed LÖVE on a Mac with Apple Silicon, so the game leaves it as LÖVE sets it.
 - The Drop sends notes through the gate before them. The best place to stand still is hit 1.3 times on Relaxed. The goal was two, but its gates are wide on purpose.
 
+### 23. The mind game
+
+Playtest: the enemy should sense the player, and the player should be able to predict the enemy.
+
+- The machine learns which way a player flees, from their place and their last move, and remembers it across runs. It replaces the frequent aimed shots and the trap for a waiting player.
+- It first closed only the place it expected. Simulated players mostly stayed near their place, so 90 percent of the guesses missed and paid out power. Now a claw covers the place of the player and the expected way together.
+- Predictions get 32 to 36 percent of the moves of players without habits right, where chance is 25. A player with a habit is predicted far better, and one who breaks it gets away.
+- A wrong guess gives power, three in a row stun the machine for a bar.
+- The Director lost its hunting choice and was trained again on 46 songs with their own attacks. Its Brier score on unseen songs is 0.220 against 0.236 for guessing the average, a clearer lead than before.
+- A guess that showed itself early forced the Director to decide too soon. Now it waits for its own moment.
+
 ## Version 17
 
 ### Version 17 timing checks

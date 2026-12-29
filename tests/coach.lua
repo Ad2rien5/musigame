@@ -45,10 +45,10 @@ local function numbers(plan)
 end
 
 -- A model without effects or with nonsense in them is refused.
-for _, effects in ipairs({ "", ',"effects":{}', ',"effects":{"calm":0,"plain":1,"grow":1,"hunt":1}' }) do
-    assert(not Coach.decode('{"version":7,"nodes":[[0,0.5]]' .. effects .. "}"))
+for _, effects in ipairs({ "", ',"effects":{}', ',"effects":{"calm":0,"plain":1,"grow":1}' }) do
+    assert(not Coach.decode('{"version":8,"nodes":[[0,0.5]]' .. effects .. "}"))
 end
-assert(Coach.decode('{"version":7,"nodes":[[0,0.5]],"effects":{"calm":0.8,"plain":1,"grow":1.1,"hunt":1.2}}'))
+assert(Coach.decode('{"version":8,"nodes":[[0,0.5]],"effects":{"calm":0.8,"plain":1,"grow":1.1}}'))
 
 -- The first scene that is no rest and has two others before it.
 local function late(plan)
@@ -84,12 +84,9 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
         hit(b, last.time + 3, scene.machine)
         assert(Coach.pick(b, scene).choice == pick.choice)
 
-        -- Waiting in one place wakes the hunter, also when the difficulty is fixed.
+        -- A fixed difficulty never changes.
         local w = fresh(c, { model = with or nil, fixed = true })
         w.time = Coach.turn(scene) - 0.95
-        w.coach.spot = { x = 640, y = 360, time = w.time - balance.coach.wait - 1 }
-        assert(Coach.pick(w, scene).choice == (#scene.spares > 0 and "hunt" or "plain"))
-        w.coach.picks, w.coach.spot = {}, nil
         assert(Coach.pick(w, scene).choice == "plain", "a fixed difficulty changed")
 
         -- No answer comes three times in a row.
@@ -107,7 +104,7 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
         assert(#Coach.vector(a, scene, seen) == #Coach.inputs)
         local p = Coach.chances(a, scene, seen)
         assert(
-            p.calm < p.plain and p.plain < p.grow and p.plain < p.hunt,
+            p.calm < p.plain and p.plain < p.grow,
             "a calmer scene looks more dangerous"
         )
         seen.ratio = 2
@@ -115,10 +112,10 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
     end
 
     -- Every choice, forced on the whole song: same moments, and always a way out.
-    for _, choice in ipairs({ "calm", "grow", "hunt" }) do
+    for _, choice in ipairs({ "calm", "grow" }) do
         local a = fresh(c, { force = choice })
         a.player.y = 560
-        local moments, spares = 0, 0
+        local moments = 0
         local function make(run, q, v)
             local new = Coach.apply(run, q)
             assert(
@@ -129,50 +126,8 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
             moments = moments + 1
             return new and Attacks.make(run, new, v) or {}
         end
-        if choice ~= "hunt" then
-            local _, lost, room = Fair.measure(a, M, make)
-            assert(moments > 10 and #lost == 0 and room > 0.7, mode .. " " .. choice .. " closed every way")
-        else
-            for _, s in ipairs(plan.scenes) do
-                local pick, before = Coach.pick(a, s), nil
-                pick.time, a.time = s.time, s.stop
-                -- Somebody who waits for the whole scene.
-                a.coach.spot = { x = 300, y = 560, time = s.time }
-                a.player.x, a.player.y = 300, 560
-                local n = 0
-                Coach.extra(a, s, function(_, q)
-                    spares, n = spares + 1, n + 1
-                    assert(
-                        q.shot == "trap"
-                            and math.abs(q.time - q.warningTime - balance.coach.trap.warn) < 1e-6
-                            and q.scene == s
-                    )
-                    assert(not before or q.time - before >= 1.8 - 1e-6, "two traps at once")
-                    before = q.time
-                    -- It stays where the player was. Leaving it takes less than half a second.
-                    local e = Attacks.make(a, q, M.value)[1]
-                    a.player.x = 1000
-                    local h = M.shape(c, e, q.time + 0.01)
-                    assert(M.danger(e.kind, h, 300, 560, 11) and not M.danger(e.kind, h, 1000, 560, 11))
-                    assert(not M.danger(e.kind, h, 300 + 0.5 * 430, 560, 11), "too large to leave")
-                    a.player.x = 300
-                end)
-                assert(n <= balance.coach.hunt.traps)
-                -- Who moved on after the first trap is left alone.
-                if n > 1 then
-                    pick.next, pick.traps, pick.trap = nil, nil, nil
-                    local again = 0
-                    a.coach.spot.time = a.time
-                    Coach.extra(a, s, function()
-                        again = again + 1
-                    end)
-                    assert(again == 1, "the hunter followed somebody who left")
-                end
-                pick.choice = "plain"
-                Coach.extra(a, s, error)
-            end
-            assert(spares > 0)
-        end
+        local _, lost, room = Fair.measure(a, M, make)
+        assert(moments > 10 and #lost == 0 and room > 0.7, mode .. " " .. choice .. " closed every way")
     end
     assert(numbers(plan) == before, "the plan of the song changed")
 end

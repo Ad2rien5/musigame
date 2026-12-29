@@ -26,7 +26,7 @@ end
 function S.escape(a, e, v)
     local list, stop = { e }, e and e.stop or a.time
     for _, o in ipairs(a.active) do
-        if o.steps and o ~= e then
+        if (o.steps or o.kind == "trap") and o ~= e then
             list[#list + 1], stop = o, max(stop, o.stop)
         end
     end

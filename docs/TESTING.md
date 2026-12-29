@@ -41,7 +41,7 @@ Before that change, the Director answered in 57 percent of the pattern scenes on
 
 - Players that stand still or hide in a corner never finish.
 - The first answer of the Director comes after 14 seconds on Relaxed and Normal, 27 on Hell (medians of 33 runs each).
-- Of 850 traps on ten songs, a waiting player who reacts after 0.35 seconds can leave 849. Shots had closed the last place before the trap came.
+- The machine guesses 3.8 to 5.4 times a minute. Simulated players without a habit walk into 10 to 16 percent of its claws and fool it, when it is sure of itself, in 44 to 47 percent of all guesses. It is stunned about once in two to three minutes. On 16 songs they finish 62, 45 and 26 of 64 runs from Relaxed to Hell.
 - No level has a moment without a way out, in any mode and with any answer of the Director.
 - Patterns move the way the melody goes 93 percent of the time, 82 on the worst song.
 - A chorus is 18.6 percent faster than a verse.

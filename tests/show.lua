@@ -49,7 +49,7 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
         heard = heard + (Steps.heard(c, q.impactTime, M.value) and 1 or 0)
         waves = waves + ((q.shot == "shape" or q.shot == "sign") and 1 or 0)
         assert(
-            q.impactTime - q.warningTime >= (q.shot == "aim" and 0.5 or 0.85) - 1e-6
+            q.impactTime - q.warningTime >= 0.85 - 1e-6
                 and q.impactTime < q.scene.stop
         )
         if q.drum and not q.scene.special then
@@ -137,26 +137,19 @@ do
     end
 end
 
--- Every wave leaves the promised room, an aimed line keeps its aim after the
--- call and arrives on a beat, and somebody always has a way through.
+-- Every wave leaves the promised room, and somebody always has a way through, also
+-- when the machine closes the place of the player again and again.
 local clear = { easy = 120, normal = 85, hell = 60 }
 for mode, wide in pairs(clear) do
     local c = level(mode)
     local a = M.new(c, c.plan.start, c.duration)
-    local seen = { shape = 0, aim = 0, sign = 0 }
+    local seen = { shape = 0, guess = 0, sign = 0 }
     a.player.x, a.player.y = 300, 560
     for _, q in ipairs(c.plan.events) do
         if q.shot then
             a.time = q.warningTime
-            local e = Show.make(a, q, M.value)
             seen[q.shot] = seen[q.shot] + 1
-            if q.shot == "aim" then
-                local b = e.shots[1]
-                local off = math.abs((300 - b.x) * b.dy - (560 - b.y) * b.dx)
-                assert(b.kind == "aim" and (off < 1 or #e.shots > 2) and e.target.x == 300)
-                local beats = (e.impactTime - q.time) / c.plan.unit
-                assert(math.abs(beats - math.floor(beats + 0.5)) < 1e-6)
-            end
+            assert(#Attacks.make(a, q, M.value) > 0 or q.shot == "guess")
         end
     end
     for _, machine in ipairs({ "turntable", "drumkit", "equalizer", "strings", "lasers" }) do
@@ -227,11 +220,17 @@ for mode, wide in pairs(clear) do
         assert(#e.shots >= 15 and #e.shots < 130 and open >= 3, mode .. " " .. family .. " closes the room")
         mark.family, mark.spokes, mark.name = was[1], was[2], was[3]
     end
-    assert(seen.shape > 20 and seen.aim > 0)
+    assert(seen.shape > 20 and seen.guess > 0)
     local run = M.new(c, c.plan.start, c.duration)
     run.player.y = 560
     local _, lost, room = Fair.measure(run, M, Attacks.make)
     assert(#lost == 0 and room > 0.7, mode .. " closed every way")
+    for _, at in ipairs({ { 640, 360 }, { 200, 560 }, { 1100, 200 } }) do
+        run = M.new(c, c.plan.start, c.duration)
+        run.player.x, run.player.y, run.guesses = at[1], at[2], true
+        local _, closed, open = Fair.measure(run, M, Attacks.make)
+        assert(#closed == 0 and open > 0.65, mode .. " closed every way with its guesses")
+    end
 end
 
 -- A strike leaves half the room in at least two separate places, every one of

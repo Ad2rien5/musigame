@@ -1,4 +1,5 @@
 local balance = require("music_run.balance")
+local Mind = require("music_run.mind")
 local Show = require("music_run.show")
 local Machines = require("music_run.machines")
 local Route = require("music_run.route")
@@ -96,18 +97,9 @@ local function body(c, q)
     return e
 end
 
---- The place where the player stands now. It stays there when they leave.
-local function trap(a, q)
-    local e, rule = Machines.event(q, "trap"), balance.coach.trap
-    e.disc = { a.player.x, a.player.y, rule.size }
-    e.stop = q.time + rule.hold
-    e.life = rule.hold
-    return e
-end
-
 function A.make(a, q, v)
-    if q.shot == "trap" then
-        return { trap(a, q) }
+    if q.shot == "guess" then
+        return { Mind.event(a, q, Machines.event(q, "trap"), v) }
     end
     local list = { q.scene.special and not q.shot and build[q.machine](a.chart, q, v) or Show.make(a, q, v) }
     if a.hot ~= q.scene then
@@ -115,7 +107,7 @@ function A.make(a, q, v)
         list[#list + 1] = body(a.chart, q)
     end
     for i, e in ipairs(list) do
-        e.scored = i == 1 and q.shot ~= "aim"
+        e.scored = i == 1
         e.life = e.stop - e.time
     end
     return list

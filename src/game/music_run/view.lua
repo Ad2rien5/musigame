@@ -402,9 +402,9 @@ local function result(_, r, a)
         label(14, x[1], px, 478, dim, 170)
     end
     label(19, require("music_run.report").comment(a), 190, 506, { 0.78, 0.7, 1 }, 900)
-    local told = {}
-    for i, x in ipairs(require("music_run.coach").story(a)) do
-        told[i] = x.text
+    local told = { require("music_run.mind").story(a) }
+    for _, x in ipairs(require("music_run.coach").story(a)) do
+        told[#told + 1] = #told < 2 and x.text or nil
     end
     if #told > 0 then
         label(14, "WHAT THE AI DID      " .. table.concat(told, "      "), 190, 539, dim, 900)
@@ -577,8 +577,12 @@ return function(s)
         end
         if pick.target then
             g.setColor(1, 1, 1, 0.8)
-            g.rectangle("fill", x + 77 + 210 * pick.target, y + 34, 2, 78)
+            g.rectangle("fill", x + 77 + 210 * pick.target, y + 34, 2, 58)
         end
+        local Mind = require("music_run.mind")
+        local spot = { x = p.x, y = p.y, time = t }
+        local move, sure = Mind.read(a.coach.mind, spot, Mind.lead(a.chart.plan))
+        label(14, string.format("expects %s   %.0f%%", move, 100 * sure), x + 14, y + 96, gold, 336, "left")
         label(14, pick.reason or "as the song wrote it", x + 14, y + 118, dim, 336, "left")
     elseif r.f1 and not scenes then
         label(14, a.decision .. "   ·   " .. a.director.style, 70, 5, dim)

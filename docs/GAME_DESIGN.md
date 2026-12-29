@@ -37,7 +37,7 @@ How the song shows in the play:
 
 - Pink hurts, amber warns, mint helps. Nothing else uses these colours.
 - What is drawn is what hits. One mistake costs one life: a hit clears the shots nearby and gives two seconds of protection.
-- Aimed shots go to the place where the player stood when the amber line appeared. They never turn.
+- The claw covers the place where the player was and the way the machine expects. It shows itself about a second before it closes, never moves, and never closes the last way out.
 - The ways through a pattern are as wide as the mode promises. A big strike leaves about half of the room.
 - Standing still and hiding in a corner always lose.
 
@@ -49,8 +49,8 @@ The song sets the rhythm and one to five stars. The mode sets how much flies.
 | --- | ---: | ---: | ---: |
 | Shot speed, pixels per second | 105 to 138 | 128 to 170 | 160 to 220 |
 | Space between two shots, pixels | 152 | 126 | 92 |
-| Beats between two aimed shots | 8 | 5 | 3 |
-| Shots side by side when aimed, from three stars | 1 | 1 | 3 |
+| Beats between two guesses, at least | 16 | 10 | 9 |
+| Seconds the claw is visible before it closes | 1.2 | 1 | 0.85 |
 | Warning before a big strike, seconds | 1.4 | 1.15 | 0.95 |
 | A clean scene gives a life back | yes | no | no |
 
@@ -60,7 +60,21 @@ The player flies at 430 pixels per second, 215 with Shift. Relaxed is the defaul
 
 ## The machine answers
 
-Every scene has a beginning that belongs to the song and an answer that belongs to the player. The machine watches with its eye. Then, on a bar line, it may change one thing: calmer after trouble, fuller after clean scenes, or it closes the place where somebody waits. The eye, a sound and one large line say so. The song keeps its rhythm, and Hell never gets easier.
+Every scene has a beginning that belongs to the song and an answer that belongs to the player. The machine watches with its eye. Then, on a bar line, it may change one thing: calmer after trouble or fuller after clean scenes. The eye, a sound and one large line say so. The song keeps its rhythm, and Hell never gets easier.
+
+## The mind game
+
+The machine learns which way the player flees. It looks at the place it expects, reaches for it with a claw and closes it on the snare. Every part has an answer:
+
+| The machine | The player |
+| --- | --- |
+| Covers the place where the ship is | Has to leave, waiting never works |
+| Bets on one way out | Takes another one, the claw shows which way it bets on |
+| Learns from every move | Flees left a few times and then goes right |
+| Was wrong | `MISREAD`, and power for the player |
+| Was wrong three times in a row | Stunned for one bar, time to breathe |
+
+The result screen tells how many guesses were right and which way the player fled most.
 
 ## Power and score
 

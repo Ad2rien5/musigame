@@ -1,14 +1,15 @@
 local balance = require("music_run.balance")
 local Risk = require("music_run.risk")
 local Report = require("music_run.report")
+local Mind = require("music_run.mind")
 -- The AI that answers the player. It watches the first part of every scene. Just
 -- before the second one it asks a trained tree how likely a hit is for each of
 -- its choices and takes one, so the pattern changes in front of the player. It
 -- never touches the song: the moments of the shots, the order of the scenes and
 -- the drops stay as they were written.
-local C = { version = 7, file = "coach18.json" }
-C.choices = { "calm", "plain", "grow", "hunt" }
-local machines = { "turntable", "drumkit", "equalizer", "strings", "lasers" }
+local C = { version = 8, file = "coach18.json" }
+C.choices = { "calm", "plain", "grow" }
+local machines = { "turntable", "drumkit", "equalizer", "strings", "lasers", "own" }
 local modes = { easy = 1, normal = 2, hell = 3 }
 local min, max = math.min, math.max
 
@@ -17,7 +18,7 @@ C.inputs = {
     "gap",
     "speed",
     "level",
-    "aims",
+    "guesses",
     "star",
     "heat",
     "chorus",
@@ -38,6 +39,7 @@ C.inputs = {
     "equalizer",
     "strings",
     "lasers",
+    "own",
 }
 
 --- `options`: the model, the habits of the player from earlier runs, and `fixed`,
@@ -51,6 +53,8 @@ function C.new(options)
         fixed = options.fixed,
         force = options.force,
         picks = {},
+        -- What it learned about the moves of the player.
+        mind = Mind.new(options.moves),
     }
 end
 
@@ -58,6 +62,7 @@ end
 -- What the player went through stays known.
 function C.rewind(coach, plan, start, marks)
     coach.past, coach.spot = coach.past or {}, nil
+    Mind.rewind(coach.mind)
     for _, x in ipairs(marks or {}) do
         if x.time >= start and (x.kind == "hit" or x.kind == "rescue") then
             coach.past[x.source] = (coach.past[x.source] or 0) + 1
@@ -140,7 +145,7 @@ local function written(scene)
     for _, q in ipairs(scene.shapes) do
         gap, speed, level = gap + q.gap, speed + q.speed, level + q.level
     end
-    return { gap / n, speed / n, level / n, 60 * scene.aims / (scene.stop - scene.time) }
+    return { gap / n, speed / n, level / n, 60 * scene.guesses / (scene.stop - scene.time) }
 end
 
 function C.vector(a, scene, seen)
@@ -209,16 +214,10 @@ local function allowed(a, scene, seen)
     if one == two and one ~= "plain" and one then
         list[one] = nil
     end
-    list.hunt = seen.still >= balance.coach.wait
-        and seen.before == 0
-        and strong
-        and #scene.spares > 0
-        and one ~= "hunt"
-        and two ~= "hunt"
     return list
 end
 
-local titles = { calm = "CALMER", grow = "GROWS", hunt = "FOUND YOU" }
+local titles = { calm = "CALMER", grow = "GROWS" }
 local function times(n)
     return n == 1 and "once" or n == 2 and "twice" or n .. " times"
 end
@@ -232,8 +231,6 @@ local function reason(choice, scene, seen)
             or name .. " was hard for you before"
     elseif choice == "grow" then
         return seen.clean == 1 and "a clean scene" or seen.clean .. " clean scenes"
-    elseif choice == "hunt" then
-        return "you stayed in one place"
     end
 end
 
@@ -278,9 +275,7 @@ function C.pick(a, scene)
         pick.target = balance.coach.target[a.chart.mode or "normal"] * (0.4 + 0.6 * a.hp / balance.lives)
     end
     local off = pick.target and pick.chances.plain - pick.target or 0
-    if list.hunt then
-        pick.choice = "hunt"
-    elseif coach.model then
+    if coach.model then
         -- Near the aim the song stays as it was written.
         pick.choice = off > balance.coach.margin and list.calm and "calm"
             or off < -balance.coach.margin and list.grow and "grow"
@@ -297,13 +292,17 @@ end
 --- The shot as the AI wants it, or nothing. The plan keeps its own.
 function C.apply(a, q)
     local turn = C.turn(q.scene)
-    if not turn or q.time < turn - 0.06 or q.shot ~= "shape" and q.shot ~= "aim" then
+    if not turn or q.time < turn - 0.06 or q.shot ~= "shape" and q.shot ~= "guess" then
+        return q
+    end
+    if q.shot == "guess" and not a.coach.picks[q.scene.index] and a.time < turn - balance.coach.lead then
+        -- A guess shows itself a bar ahead. It never makes the AI decide too early.
         return q
     end
     local k = balance.coach[C.pick(a, q.scene).choice]
-    if q.shot == "aim" then
-        -- A calm scene aims every other time.
-        return (q.step - 1) % (k.aims or 1) == 0 and q or nil
+    if q.shot == "guess" then
+        -- A calm scene guesses every other time.
+        return (q.step - 1) % (k.guesses or 1) == 0 and q or nil
     end
     if k.mute and q.thin then
         -- A calm scene answers only the drums, soft steps stay silent.
@@ -323,31 +322,6 @@ function C.apply(a, q)
     return new
 end
 
---- The hunter closes the place where the player waits. The trap is written with
--- the scene and falls on its snare. After the first one it only comes back for
--- somebody who waits again, so moving on is the answer.
-function C.extra(a, scene, fire)
-    local pick = scene and a.coach.picks[scene.index]
-    local rule = pick and balance.coach[pick.choice]
-    if not rule or not rule.traps then
-        return
-    end
-    pick.next, pick.traps = pick.next or 1, pick.traps or 0
-    while scene.spares[pick.next] and scene.spares[pick.next].warningTime <= a.time do
-        local q, spot = scene.spares[pick.next], a.coach.spot
-        pick.next = pick.next + 1
-        if
-            q.warningTime >= pick.time - 0.02
-            and pick.traps < rule.traps
-            and q.time - (pick.trap or -9) >= rule.every
-            and (pick.traps == 0 or spot and a.time - spot.time >= rule.again)
-        then
-            pick.traps, pick.trap = pick.traps + 1, q.time
-            fire(a, q)
-        end
-    end
-end
-
 --- How often the player was hit after a decision, until its scene was over.
 function C.outcome(a, pick)
     local s = a.chart.plan.scenes[pick.index]
@@ -362,8 +336,7 @@ function C.story(a)
         if pick.reason and a.time > pick.time + 3 then
             local hits, name = C.outcome(a, pick), Report.names[s.machine]
             local what = pick.choice == "calm" and "Calmer " .. name:gsub("^the ", "")
-                or pick.choice == "grow" and "Fuller " .. name:gsub("^the ", "")
-                or "Hunted in " .. name
+                or "Fuller " .. name:gsub("^the ", "")
             -- A choice that worked is the better story, and changes are rarer than growth.
             local value = (pick.choice == "grow" and 0 or 2) + (hits == 0 and 1 or 0) + i / 100
             list[#list + 1] = {

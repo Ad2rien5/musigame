@@ -12,8 +12,6 @@ local label = require("front.menu").label
 local V = {}
 local pi = math.pi
 local pink, amber, mint = { 1, 0.24, 0.48 }, { 1, 0.74, 0.26 }, { 0.3, 1, 0.84 }
--- Shots meant for the player look hotter and longer than the pattern.
-local shades = { aim = { 1, 0.34, 0.12 } }
 local sprites
 local function tint(c, alpha)
     g.setColor(c[1], c[2], c[3], alpha or 1)
@@ -22,9 +20,6 @@ end
 local outline = {
     orb = function(grow)
         g.circle("fill", 0, 0, 8 + grow)
-    end,
-    aim = function(grow)
-        g.polygon("fill", 17 + 1.5 * grow, 0, 4, -7.4 - grow, -15 - grow, 0, 4, 7.4 + grow)
     end,
 }
 local function load()
@@ -38,14 +33,10 @@ local function load()
         g.scale(3)
         g.setColor(0.13, 0, 0.09, 0.85)
         draw(2.4)
-        tint(shades[name] or pink)
+        tint(pink)
         draw(0)
         g.setColor(1, 0.97, 0.97)
-        if name == "aim" then
-            g.polygon("fill", 11, 0, 3, -3, -8, 0, 3, 3)
-        else
-            g.circle("fill", 0, 0, 3.8)
-        end
+        g.circle("fill", 0, 0, 3.8)
         g.pop()
         sprites[name] = image
     end
@@ -79,22 +70,10 @@ local function shots(a, e, faint)
     end
 end
 
---- A wave glows at its source just before it leaves. An aimed shot shows its
--- line, so the player knows which place to leave.
+--- A wave glows at its source just before it leaves.
 local function gather(a, e)
-    local w = 1 - (e.time - a.time) / (e.aim and 0.5 or (e.turned or e.voice == "sign") and 0.8 or 0.3)
+    local w = 1 - (e.time - a.time) / ((e.turned or e.voice == "sign") and 0.8 or 0.3)
     if w <= 0 then
-        return
-    end
-    if e.aim then
-        local m, dx, dy = e.aim, math.cos(e.aim.angle), math.sin(e.aim.angle)
-        tint(amber, 0.25 + 0.55 * w)
-        g.setLineWidth(1 + 2 * w)
-        for k = 1, 60 do
-            g.line(m.x + dx * 26 * k, m.y + dy * 26 * k, m.x + dx * (26 * k + 12), m.y + dy * (26 * k + 12))
-        end
-        g.circle("line", e.target.x, e.target.y, 26 - 10 * w)
-        g.circle("fill", m.x, m.y, 4 + 8 * w)
         return
     end
     tint(amber, 0.7 * w)
@@ -208,32 +187,66 @@ local function land(a, e)
     end
 end
 
---- The hunter closes the place where the player waited. A ring falls onto its
--- edge and lands on the drum, so the eye can count along.
+-- A round bar from one place to another.
+local function bar(mode, d, r, to)
+    local x, y = d[1] + (d[3] - d[1]) * to, d[2] + (d[4] - d[2]) * to
+    local u = (math.atan2 or math.atan)(d[4] - d[2], d[3] - d[1])
+    local list = {}
+    for i = 0, 24 do
+        local v = u + pi / 2 + pi * i / 24
+        list[#list + 1] = d[1] + r * math.cos(v)
+        list[#list + 1] = d[2] + r * math.sin(v)
+    end
+    for i = 0, 24 do
+        local v = u - pi / 2 + pi * i / 24
+        list[#list + 1] = x + r * math.cos(v)
+        list[#list + 1] = y + r * math.sin(v)
+    end
+    g.polygon(mode, list)
+end
+
+--- The machine bets on a way. First it only looks there. Then its claw appears over
+-- the place of the player and that way, never moves, and closes on the drum.
 local function trap(a, e)
-    local x, y, r = e.disc[1], e.disc[2], e.disc[3]
+    local d = e.claw
+    local r = d[5]
     if a.time >= e.time then
         local u = math.min(1, (a.time - e.time) / math.max(0.01, e.stop - e.time))
         tint(pink, 0.95 - 0.35 * u)
-        g.circle("fill", x, y, r)
+        bar("fill", d, r, 1)
         g.setColor(1, 0.92, 0.95)
         g.setLineWidth(5)
-        g.circle("line", x, y, r)
-        g.setLineWidth(3)
-        g.circle("line", x, y, r * (1 - u) + 1)
+        bar("line", d, r, 1)
         return
     end
-    local u = 1 - math.max(0, math.min(1, (e.time - a.time) / (e.time - e.warningTime)))
     local from = Body.eye(a, e.scene)
-    tint(amber, 0.5 * (1 - u))
-    g.setLineWidth(3)
-    g.line(from[1], from[2], x, y)
-    tint(amber, 0.12 + 0.22 * u)
-    g.circle("fill", x, y, r)
+    if a.time < e.ring then
+        -- A look, not a wall: short dashes run from the eye to the place.
+        local w = math.min(1, (a.time - e.warningTime) / 0.2)
+        local dx, dy = d[3] - from[1], d[4] - from[2]
+        local far = math.max(1, math.sqrt(dx * dx + dy * dy))
+        dx, dy = dx / far, dy / far
+        g.setLineWidth(2)
+        for k = 0, math.floor(far / 34) do
+            local at = 34 * ((k + 2 * a.time) % (far / 34))
+            tint(amber, 0.5 * w * at / far)
+            g.line(from[1] + dx * at, from[2] + dy * at, from[1] + dx * (at + 11), from[2] + dy * (at + 11))
+        end
+        tint(amber, 0.8 * w)
+        g.setLineWidth(2)
+        g.circle("line", d[3], d[4], 10)
+        g.circle("fill", d[3], d[4], 4)
+        return
+    end
+    -- The whole outline is there at once. The filling reaches the end on the drum.
+    local u = 1 - math.max(0, math.min(1, (e.time - a.time) / (e.time - e.ring)))
+    tint(amber, 0.16)
+    bar("fill", d, r, 1)
+    tint(amber, 0.3)
+    bar("fill", d, r * u, u)
     tint(amber, 0.6 + 0.4 * u)
     g.setLineWidth(3 + 2 * u)
-    g.circle("line", x, y, r)
-    g.circle("line", x, y, r * (2.1 - 1.1 * u))
+    bar("line", d, r, 1)
 end
 
 -- The next strike glows steadily. Later ones only blink at their call.
@@ -415,6 +428,18 @@ end
 function V.power(a)
     wreck(a)
     blast(a)
+    local fooled = a.misread
+    if fooled and a.time - fooled.time < 0.9 then
+        local u = (a.time - fooled.time) / 0.9
+        local color = { mint[1], mint[2], mint[3], math.min(1, 2 - 2 * u) }
+        tint(mint, 0.8 * (1 - u))
+        g.setLineWidth(3)
+        g.circle("line", fooled.x, fooled.y, 26 + 60 * u)
+        label(24, "MISREAD", fooled.x - 100, fooled.y - 66 - 18 * u, color, 200)
+        if fooled.row >= 3 then
+            label(16, "It lost you. One bar of rest", fooled.x - 160, fooled.y - 36 - 18 * u, color, 320)
+        end
+    end
     local w = a.rescued
     if w and a.time - w.time < 0.5 then
         local u = (a.time - w.time) / 0.5
@@ -459,7 +484,7 @@ function V.scene(a)
     g.rectangle("fill", 64, 72, 1152, 576)
     local nearest = {}
     for _, e in ipairs(a.active) do
-        if e.machine and t < e.time and not e.disc then
+        if e.machine and t < e.time and not e.disc and e.kind ~= "trap" then
             nearest[e.machine] = math.min(nearest[e.machine] or math.huge, e.time)
         end
     end

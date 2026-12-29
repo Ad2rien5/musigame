@@ -6,7 +6,7 @@ It is a bullet hell, and it stays one. Movement is the only input besides Shift 
 
 ## A song is a fight
 
-The song is cut into scenes of 8 to 18 seconds at its bar lines. Each scene has one idea, chosen by its sound. Four of five are bullet patterns, the others are rests from them.
+The song is cut into scenes of 8 to 18 seconds at its bar lines. Each scene has one idea, chosen by its sound. Four of five are bullet patterns, the others are a change from them and come once at most.
 
 | Scene | Played by | What to do |
 | --- | --- | --- |
@@ -15,15 +15,19 @@ The song is cut into scenes of 8 to 18 seconds at its bar lines. Each scene has 
 | Curtain | Bass | Sway with the falling notes |
 | Weave | Harmony | Swing between the strings |
 | Crosslight | Voice and cymbals | Move with the room between the beams |
-| The Drop, Speaker Wall, Spotlight | A rise, a heavy beat, a quiet voice | Gates, cover and a moving light. Each comes once at most |
+| The Drop | A rise | Fly through the gates and the notes between them |
+| Speaker Wall, Spotlight | A heavy beat, a quiet voice | Take cover, follow the light |
 
 How the song shows in the play:
 
-- **Beat:** all shots take one step per beat, most of it at once. A drum sends a full wave, a soft beat a thin one.
+- **Notes:** the waves leave on the notes of the instrument that plays the scene. A strong note sends a full wave, a weak one a thin wave. When the instrument rests, only soft beats go on, closer together in a chorus than in a verse. If a song has hardly any voice, its melody takes over.
+- **Beat:** all shots take one step per beat, most of it at once. So a note is seen first and jumps on the beat.
+- **The machine plays:** drums dent, strings swing, columns jump and the record lights up with every wave they send.
 - **Melody:** up pushes the pattern one way and down the other, at most 40 pixels per beat. The machine leans along.
 - **Form:** a scene has up to three parts at bar lines: plain, one thing turned around, both together. A pattern that comes back starts one part further. A chorus flies about 18 percent faster than a verse and stands a little closer.
 - **Silence:** everything freezes and nothing hurts.
-- **Drop:** the power of the player hits the machine, every shot in the air turns into points, and the song signs with a figure drawn by its own melody.
+- **The Drop** grows: first gates, then a few notes between them, then whole columns. Like a gate, every column reaches the player on its note. A tunnel in the colours of the song gets brighter to the end.
+- **Drop:** the power of the player hits the machine, every shot in the air turns into points, and the song signs with a figure drawn by its own melody. The stage stays brighter for a few bars.
 
 ## Fairness
 

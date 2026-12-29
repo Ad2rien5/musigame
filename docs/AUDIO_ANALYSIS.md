@@ -24,7 +24,7 @@ A second model proposes beats and bar starts. `timeline.lua` accepts them only i
 
 ## What the level reads
 
-`tempo.lua` adds four curves: `heat` (how hot the song is, compared with the rest of the level), `hush` (short gaps), `flowClock` (the clock of all shots, one step per beat) and `lead` (how far the melody has pushed). `groove.lua` finds the drum pattern that repeats bar by bar. Names such as chorus or drop are guesses from loudness and repetition, not labels from a musician.
+`tempo.lua` adds four curves: `heat` (how hot the song is, compared with the rest of the level), `hush` (short gaps), `flowClock` (the clock of all shots, one step per beat) and `lead` (how far the melody has pushed). `groove.lua` finds the drum pattern that repeats bar by bar, and the notes of one instrument on half steps of the beat. Names such as chorus or drop are guesses from loudness and repetition, not labels from a musician.
 
 ## Quick estimate
 

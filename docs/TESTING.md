@@ -14,29 +14,35 @@ Lua 5.4 or newer is needed for the first and the fourth line. `lua scripts/coach
 
 ## Version 18 on 32 local songs
 
-One delayed, human-like bot per song and mode, with the usual six lives:
+Four human-like players with reaction times from 0.17 to 0.42 seconds, each on all 32 songs, with the Director. The last change puts the waves on the notes of the instruments and fills the Drop:
 
-| Mode | Songs finished |
-| --- | ---: |
-| Relaxed | 32 of 32 |
-| Normal | 22 of 32 |
-| Hell | 11 of 32 |
+| Mode | Runs finished before | After | Hits per minute before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Relaxed | 127 of 128 | 127 | 1.77 | 1.85 |
+| Normal | 92 of 128 | 90 | 2.10 | 2.16 |
+| Hell | 52 of 128 | 61 | 3.33 | 3.02 |
 
-The table above is without the Director. Four human-like players with reaction times from 0.17 to 0.42 seconds, each on all 32 songs, compared without and with it:
+Hell became a little easier. These songs also trained the tree.
 
-| Mode | Runs finished without | With | What the Director chose besides plain |
-| --- | ---: | ---: | --- |
-| Relaxed | 125 of 128 | 127 | 280 hunt, 228 calm, 162 grow |
-| Normal | 90 of 128 | 92 | 333 calm, 173 hunt, 51 grow |
-| Hell | 54 of 128 | 52 | 100 hunt, 92 grow |
+What the waves follow, on Normal:
 
-The Director answers in 57 percent of the pattern scenes on Relaxed, 54 on Normal and 24 on Hell. The differences in finished runs are small, some may be chance, and these songs also trained the tree. With the Director switched off, every shot of all 32 songs is the same as before it was added.
+| | Before | After |
+| --- | ---: | ---: |
+| Waves that leave on a note of their instrument, bass | 35% | 56% |
+| The same for the melody of the strings | 37% | 56% |
+| Notes of the instrument with a wave, all machines | 37 to 46% | 48 to 51% |
+| Waves in even steps like a metronome, all but drums | 71 to 78% | 50 to 51% |
+| The same for drums | 75% | 68% |
+| Longest moment with nothing in the air after the first third of a Drop, all modes | 2.4 s | 0.8 s |
+
+There are about 15 percent fewer waves than before. A note is a clear rise in the layer of the instrument, which is a guess by the program and not a score written by a musician.
+
+Before that change, the Director answered in 57 percent of the pattern scenes on Relaxed, 54 on Normal and 24 on Hell.
 
 - Players that stand still or hide in a corner never finish.
 - The first answer of the Director comes after 14 seconds on Relaxed and Normal, 27 on Hell (medians of 33 runs each).
 - Of 850 traps on ten songs, a waiting player who reacts after 0.35 seconds can leave 849. Shots had closed the last place before the trap came.
-- No level has a moment without a way out.
-- 78 to 79 percent of waves pass the player on a beat. The aim was 80.
+- No level has a moment without a way out, in any mode and with any answer of the Director.
 - Patterns move the way the melody goes 93 percent of the time, 82 on the worst song.
 - A chorus is 18.6 percent faster than a verse.
 

@@ -157,6 +157,15 @@ Every round so far answered the last complaint by turning the whole game around.
 - Give the machine an eye that follows the player and changes at the decision, with a sound and a large line.
 - Replace the extra aimed shots by a ring that closes the place where the player waits. It never follows.
 - Calm and grow change more than before.
+- Playtest: good. The next wishes were more music in the play and a Drop that is not empty.
+
+### 20. Every instrument plays its own notes
+
+Measured cause: three of four waves left in even steps, and only a third of the bass notes had a wave.
+
+- The waves leave on the notes of the instrument that owns the scene, and the machine moves with them.
+- The Drop gets columns of notes between its gates and a tunnel in the colours of the song. The first draft hit players three times as often as other scenes, so its shots stand wider and keep away from the gates.
+- Train the tree again, because the new rhythm made it expect too many hits.
 
 ## Version 17
 

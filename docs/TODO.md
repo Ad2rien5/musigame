@@ -5,14 +5,19 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 ## Next
 
 - [ ] Playtest version 18: did the melody lead the bullets? Did the change inside a scene help or confuse? Did the chorus grow? Did two songs feel different?
+- [ ] Playtest the notes: which instrument did the bullets play, could the next wave be heard coming, is the Drop full or too much?
 - [ ] Playtest the Director again: was an answer noticed without being told, did its reason feel right, is the ring fair or annoying?
 - [ ] Rewrite the tutorial, which still shows attacks of version 17. After that `barrage.lua`, `barrage_view.lua` and `hunters.lua` can go.
 - [ ] Look again at Hell. The bot finishes 11 of 32 songs.
 
+## Ideas, in this order, one per playtest
+
+- [ ] Dance with the song: flying the way the melody pushes gives power.
+- [ ] The finale brings two machines together, and other scenes get their own light.
+- [ ] The Director learns which way a player escapes and turns the pattern to match.
+
 ## Look and sound
 
-- [ ] The machine really plays its instrument: hammers, strings, needle.
-- [ ] The stage changes its light after a drop.
 - [ ] Short trails behind the bullets.
 - [ ] Small enemies and one special moment per song.
 

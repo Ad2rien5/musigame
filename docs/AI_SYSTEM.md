@@ -53,13 +53,13 @@ It never touches the song: the moments of the shots, the order of the scenes and
 
 `scripts/coach_runs.lua` lets players with four different reaction times play every song in every mode. Their choices are **drawn by lot**. If the Director had chosen, calm scenes would follow hits, and the data would say that calm is dangerous. With a lot the difference between two choices is what the choice did.
 
-`analysis/train.py` learns two things from it: a tree on 24 inputs that judges the situation, and one number per choice that says how it changes the odds of a hit after the decision. Songs never appear on both sides of a split. There are 7,032 scenes. On six songs it had never seen, both together have a Brier score of 0.245, against 0.251 for always guessing the average. Testing every song once, in six groups, gives 0.233 against 0.244. That is a modest advantage, and a hit in nine seconds is mostly chance. The effect of the choices points the same way on songs that were not used for training:
+`analysis/train.py` learns two things from it: a tree on 24 inputs that judges the situation, and one number per choice that says how it changes the odds of a hit after the decision. Songs never appear on both sides of a split. There are 7,032 scenes. On six songs it had never seen, both together have a Brier score of 0.235, against 0.241 for always guessing the average. Testing every song once, in six groups, gives 0.222 against 0.235. That is a modest advantage, and a hit in nine seconds is mostly chance. The effect of the choices points the same way on songs that were not used for training:
 
 | Odds of a hit, compared with the plain scene | Training songs | Unseen songs |
 | --- | ---: | ---: |
-| Calm | 0.55 | 0.67 |
-| Grow | 1.06 | 1.51 |
-| Hunt | 1.30 | 1.82 |
+| Calm | 0.61 | 0.71 |
+| Grow | 1.31 | 1.45 |
+| Hunt | 1.53 | 1.88 |
 
 The tree sees all four choices mixed. So the plain scene has a number of its own, and the game multiplies the odds of the tree with the number of the choice. An earlier version took the mix for the plain scene. It believed every player was in trouble and almost never let a scene grow.
 

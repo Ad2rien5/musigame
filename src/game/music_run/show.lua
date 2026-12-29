@@ -12,6 +12,14 @@ local pi, floor, ceil, max, min, abs = math.pi, math.floor, math.ceil, math.max,
 local sin, cos = math.sin, math.cos
 
 S.ideas = { "drumkit", "equalizer", "turntable", "strings", "lasers", "rush", "cover", "spot" }
+-- The instrument every pattern plays. A song without a voice uses its melody.
+S.leads = {
+    drumkit = "drums",
+    equalizer = "bass",
+    turntable = "vocals",
+    strings = "other",
+    lasers = "vocals",
+}
 local special = { rush = true, cover = true, spot = true }
 -- Some ideas need more time between two strikes than others.
 local slow = { cover = 1.75, spot = 1.45, rush = 1.1 }
@@ -165,6 +173,57 @@ local function flow(c, plan, _, v, space, from, to)
     return list
 end
 
+--- The waves follow the notes of the instrument that owns the scene, and they keep
+-- their distance on the clock that moves the shots. Of all ways to do that, the
+-- one that plays the most notes wins. Where the instrument rests, soft beats go on:
+-- close together in a chorus, with more air in a verse so the part is easy to hear.
+local function play(c, plan, scene, v, beats, space, from, to)
+    local key = Groove.lead(c, scene, S.leads[scene.machine], v)
+    local list, best = {}, nil
+    for _, n in ipairs(key and Groove.part(c, plan, scene, v, key) or {}) do
+        if n.time >= from and n.time < to and v(c, "hush", n.time + 0.05) < 0.1 then
+            -- The best sum up to every note, with it as the last one.
+            local h = { time = n.time, power = n.weight, sum = 0, at = v(c, "flowClock", n.time) }
+            for _, x in ipairs(list) do
+                if h.at - x.at >= 0.85 * space and x.sum > h.sum then
+                    h.sum, h.last = x.sum, x
+                end
+            end
+            h.sum = h.sum + 0.5 + h.power
+            list[#list + 1] = h
+            best = (not best or h.sum > best.sum) and h or best
+        end
+    end
+    local waves, full = {}, 0
+    local rest = scene.style.name == "chorus" and 0.95 or 1.25
+    while best do
+        waves[#waves + 1], best = best, best.last
+    end
+    if #waves < 3 then
+        return beats
+    end
+    table.sort(waves, function(a, b)
+        return a.power > b.power or a.power == b.power and a.time < b.time
+    end)
+    for _, h in ipairs(beats) do
+        full = full + (h.thin and 0 or 1)
+        local free, at = true, v(c, "flowClock", h.time)
+        for _, x in ipairs(waves) do
+            free = free and abs(x.at - at) >= rest * space
+        end
+        waves[#waves + 1] = free and { time = h.time, at = at } or nil
+    end
+    -- The strongest notes send full waves, as large a part of them as before.
+    for i, h in ipairs(waves) do
+        h.thin = i > full * #waves / #beats
+    end
+    table.sort(waves, function(a, b)
+        return a.time < b.time
+    end)
+    scene.lead = key
+    return waves
+end
+
 --- How fast the shots of a scene fly and how far apart they stand. A chorus is
 -- faster and fuller than a verse.
 local function tune(scene, mode)
@@ -279,6 +338,7 @@ function S.compose(c, plan, v)
                 end
             end
             local list = flow(c, plan, scene, v, wait, from, stop)
+            list = play(c, plan, scene, v, list, wait, from, stop)
             scene.parts = course(scene, #scene.bars - (strike and 1 or 0))
             local part = 1
             for i, h in ipairs(list) do
@@ -400,7 +460,8 @@ end
 function waves.drumkit(e, q, lead)
     -- Rings of the kick, then of both side drums in turns, then of all three.
     local side = odd(q, q.level > 2 and 2 or 1) == (q.scene.visit % 2 == 1) and "snare" or "hat"
-    local d = Machines.drums[(q.level == 1 or q.level > 2 and not odd(q)) and "kick" or side]
+    e.drum = (q.level == 1 or q.level > 2 and not odd(q)) and "kick" or side
+    local d = Machines.drums[e.drum]
     local n = max(5, floor(pi * 330 / q.gap + 0.5))
     -- A high tune leads to the right, below the drums that is against the angle.
     Voices.fan(e, d[1], d[2], d[3], -0.12 + -lead / 330 % (pi / n), pi, n, q.speed, "orb")

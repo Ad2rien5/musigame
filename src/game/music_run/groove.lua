@@ -145,4 +145,57 @@ function G.pick(g, bar, count, space)
     return picked
 end
 
+--- The instrument a scene plays. A voice that hardly sings hands over to the melody.
+-- Quick estimates know no instruments, so they have no part.
+function G.lead(c, scene, key, v)
+    if c.basic then
+        return nil
+    end
+    local function loud(name)
+        local sum, n = 0, 0
+        for t = scene.time, scene.stop, 0.1 do
+            sum, n = sum + v(c, name, t), n + 1
+        end
+        return sum / n
+    end
+    if key == "vocals" and loud(key) < 0.6 * loud("other") then
+        key = "other"
+    end
+    return loud(key) > 0.05 and key or nil
+end
+
+--- The notes of one instrument on the half steps of the song. A note that comes
+-- back in most bars counts more, because the ear already waits for it.
+function G.part(c, plan, scene, v, key)
+    local steps, list, sums, count = plan.steps or {}, {}, {}, {}
+    for i = 1, #steps - 1 do
+        local long = steps[i + 1] - steps[i]
+        for k = 0, long < 1.6 * plan.unit and 1 or -1 do
+            local t = steps[i] + long * k / 2
+            if t >= scene.time - 0.01 and t < scene.stop then
+                local power = 0
+                for d = -1, 2 do
+                    local at = t + 0.04 * d
+                    power = max(power, v(c, key, at + 0.04) - v(c, key, at - 0.08))
+                end
+                local bar = scene.bars[1]
+                for _, x in ipairs(scene.bars) do
+                    bar = x.time <= t + 0.02 and x or bar
+                end
+                local slot = math.floor(2 * (t - bar.time) / plan.unit + 0.5)
+                sums[slot], count[slot] = (sums[slot] or 0) + power, (count[slot] or 0) + 1
+                list[#list + 1] = { time = t, power = power, slot = slot }
+            end
+        end
+    end
+    local notes = {}
+    for _, n in ipairs(list) do
+        if n.power > 0.12 then
+            n.weight = n.power + 0.5 * sums[n.slot] / count[n.slot]
+            notes[#notes + 1] = n
+        end
+    end
+    return notes
+end
+
 return G

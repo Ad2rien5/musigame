@@ -30,6 +30,21 @@ function B.shadow(b)
     )
 end
 
+--- The machine is seen playing: how fresh the last note of its pattern is, from 1
+-- down to 0, and the wave that note sent.
+local function note(a, scene)
+    local best, wave = 0, nil
+    for _, e in ipairs(a.active) do
+        if e.scene == scene and e.voice == "shape" and a.time >= e.time then
+            local u = (e.item.thin and 0.55 or 1) * (1 - (a.time - e.time) / 0.4)
+            if u > best then
+                best, wave = u, e
+            end
+        end
+    end
+    return best, wave
+end
+
 local body = {}
 -- Every machine leans the way the melody pushes its shots.
 local function lean(a)
@@ -46,14 +61,15 @@ local function split(a, scene)
     end
     return level == 2
 end
-function body.turntable(a, _, size, pulse)
-    local t = a.time
+function body.turntable(a, scene, size, pulse)
+    local t, ring = a.time, note(a, scene)
     local r = Machines.disc * size
     -- The whole room is the record. Its slices play the mix between strikes,
     -- and it turns the way the melody is about to lead.
     for i = 0, Machines.slices - 1 do
         local u = 2 * pi * (i + 0.5) / Machines.slices
         local h = sim.value(a.chart, i % 2 == 0 and "vocals" or "other", t)
+        h = h + 0.5 * ring
         g.setColor(0.62, 0.5, 1, 0.1 + 0.16 * h)
         g.arc(
             "fill",
@@ -82,8 +98,8 @@ function body.turntable(a, _, size, pulse)
         g.circle("line", 640, 360, r * (0.45 + 0.1 * i))
     end
     tint(hot and pink or { 0.62, 0.5, 1 })
-    g.setLineWidth(3)
-    g.circle("line", 640, 360, r + 2 + 5 * pulse)
+    g.setLineWidth(3 + 5 * ring)
+    g.circle("line", 640, 360, r + 2 + 5 * pulse + 9 * ring)
     g.push()
     g.translate(640, 360)
     g.rotate(sim.value(a.chart, "lead", t) / 60)
@@ -100,15 +116,19 @@ function body.turntable(a, _, size, pulse)
     -- The arm drops onto the record as the machine wakes up.
     g.push()
     g.translate(640 + 112, 360 - 104)
-    g.rotate(2.1 + 0.35 * size + 0.03 * pulse + 0.16 * lean(a))
+    g.rotate(2.1 + 0.35 * size + 0.03 * pulse + 0.16 * lean(a) + 0.09 * ring)
     g.setColor(0.82, 0.8, 1, 0.9 * size)
     g.setLineWidth(5)
     g.line(0, 0, 88, 0, 104, 12)
     g.circle("fill", 0, 0, 10)
     g.pop()
 end
-function body.drumkit(a, _, size, pulse)
+function body.drumkit(a, scene, size, pulse)
     local t, hit = a.time, {}
+    local ring, wave = note(a, scene)
+    if wave and wave.drum then
+        hit[wave.drum] = ring
+    end
     for _, e in ipairs(a.active) do
         if e.machine == "drumkit" and Machines.drums[e.kind] and t >= e.time then
             hit[e.kind] = math.max(hit[e.kind] or 0, 1 - (t - e.time) / 0.22)
@@ -146,13 +166,15 @@ function body.drumkit(a, _, size, pulse)
     end
     g.pop()
 end
-function body.equalizer(a, _, size)
-    local w = 1152 / Machines.columns
+function body.equalizer(a, scene, size)
+    local w, ring = 1152 / Machines.columns, note(a, scene)
     for i = 0, Machines.columns - 1 do
         local x = 64 + i * w
         local h = 46 * size * (0.15 + 0.85 * sim.value(a.chart, Machines.keys[i + 1], a.time))
+        -- Every note lifts the columns, one half of them higher than the other.
+        h = h + (i % 2 == 0 and 44 or 24) * ring * size
         for j = 0, math.floor(h / 8) do
-            g.setColor(0.62, 0.5, 1, 0.5 - 0.05 * j)
+            g.setColor(0.62 + 0.3 * ring, 0.5 + 0.4 * ring, 1, math.max(0.12, 0.5 - 0.05 * j))
             g.rectangle("fill", x + 10, 638 - 8 * j, w - 20, 5)
         end
         g.setColor(0.62, 0.5, 1, 0.12)
@@ -161,11 +183,14 @@ function body.equalizer(a, _, size)
 end
 
 --- The neck of a guitar. Strings ring with the song and swing when plucked.
-function body.strings(a, _, size, pulse)
+function body.strings(a, scene, size, pulse)
     local t = a.time
+    local ring, wave = note(a, scene)
     local loud = sim.value(a.chart, "other", t)
     for i, y in ipairs(Machines.strings) do
-        local swing = 2.5 * loud
+        -- Every note plucks one half of the strings.
+        local mine = wave and (i + wave.item.step) % 2 == 0 and ring or 0
+        local swing = 2.5 * loud + 11 * mine
         for _, e in ipairs(a.active) do
             for _, l in ipairs(e.kind == "string" and e.lines or {}) do
                 if l[2] == y then
@@ -186,8 +211,8 @@ function body.strings(a, _, size, pulse)
                 - 14 * lean(a) * math.sin(math.pi * u)
                 + swing * math.sin(math.pi * u) * math.sin(3 * math.pi * u + 40 * t + i)
         end
-        g.setColor(0.72, 0.62, 1, (0.35 + 0.3 * loud) * size)
-        g.setLineWidth(1 + 0.45 * i)
+        g.setColor(0.72 + 0.2 * mine, 0.62 + 0.3 * mine, 1, math.min(1, 0.35 + 0.3 * loud + 0.4 * mine) * size)
+        g.setLineWidth(1 + 0.45 * i + 1.5 * mine)
         g.line(line)
     end
     g.setColor(0.62, 0.5, 1, 0.1 * size)
@@ -205,7 +230,8 @@ end
 
 --- Stage lamps on a truss. Their cones follow the coming beams.
 function body.lasers(a, scene, size, pulse)
-    local t, light = a.time, sim.value(a.chart, "vocals", a.time)
+    local t, ring = a.time, note(a, scene)
+    local light = sim.value(a.chart, "vocals", t) + 0.9 * ring
     g.setColor(0.62, 0.5, 1, 0.45 * size)
     g.setLineWidth(3)
     g.line(64, 76, 1216, 76)
@@ -236,7 +262,7 @@ function body.lasers(a, scene, size, pulse)
         tint(burning[x] and pink or { 0.72, 0.62, 1 }, size)
         g.setLineWidth(3)
         g.polygon("line", -16, -13, 18, -18, 18, 18, -16, 13)
-        g.ellipse("fill", 18, 0, 4, 12 + 3 * pulse)
+        g.ellipse("fill", 18, 0, 4 + 6 * ring, 12 + 3 * pulse + 5 * ring)
         g.pop()
     end
 end

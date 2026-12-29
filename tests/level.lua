@@ -164,6 +164,7 @@ do
                     or scene ~= list.climax and scene.index > 1 and scene.index < #list.scenes
             )
         end
+        local wall
         for _, cue in ipairs(list.events) do
             if cue.shot == "stream" then
                 -- Between two gates the notes fly. They reach the player on time and never
@@ -182,9 +183,15 @@ do
                 seen.stream = (seen.stream or 0) + 1
             elseif cue.arrive then
                 local e, near = Attacks.make(g, cue, M.value)[1], math.huge
-                local x, y = Route.at(list.route, cue.arrive)
-                assert(math.abs(M.shape(s, e, cue.arrive).x - x) < 1 and cue.arrive < cue.scene.clear)
-                assert(e.gate.top < y - 60 and e.gate.low > y + 60 and cue.arrive - cue.time >= 1.3)
+                assert(math.abs(M.shape(s, e, cue.arrive).x - 380) < 1 and cue.arrive < cue.scene.clear)
+                assert(e.gate.low - e.gate.top > 120 and cue.arrive - cue.time >= 1.3)
+                assert(e.gate.top > 71 and e.gate.low < 649)
+                -- Nobody passes two gates from the same place, and the way is short enough.
+                if wall then
+                    assert(math.min(wall.low, e.gate.low) - math.max(wall.top, e.gate.top) <= 0)
+                    assert(math.abs(cue.y - wall.y) <= 0.8 * 430 * (cue.arrive - wall.at))
+                end
+                wall = { top = e.gate.top, low = e.gate.low, y = cue.y, at = cue.arrive }
                 for _, t in ipairs(list.steps) do
                     near = math.min(near, math.abs(t - cue.arrive))
                 end

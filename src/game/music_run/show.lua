@@ -24,6 +24,8 @@ S.leads = {
 -- The drop: how long after a gate the next column follows, and how much wider than
 -- in a pattern its shots stand.
 S.clear, S.lane = 0.55, 1.4
+-- Half the opening of a gate, from one to five stars.
+S.opening = { 105, 95, 78, 74, 65 }
 local special = { rush = true, cover = true, spot = true }
 -- Some ideas need more time between two strikes than others.
 local slow = { cover = 1.75, spot = 1.45, rush = 1.1 }
@@ -239,6 +241,34 @@ local function when(c, clock, t)
     return (i - 1 + (gain > 0 and min(1, max(0, (clock - list[i]) / gain)) or 0)) / c.fps
 end
 
+--- Nobody flies through the drop in a straight line. Every opening lies beyond the
+-- one before it, up when the melody rises and down when it falls, and never
+-- further than the ship can follow with ease.
+function S.steer(c, gates, mode, v)
+    local last
+    for _, q in ipairs(gates) do
+        local room = S.opening[q.star] * balance.modes[c.mode or "normal"].room
+        local lo, hi = 72 + room, 648 - room
+        if not last then
+            -- The first one is near the middle if the next still fits beside it.
+            local side = v(c, "pitch", q.arrive) > 0.5 and -1 or 1
+            q.y = 360 + side * max(0, min(hi - 360, 2 * room + 20 - (hi - 360)))
+        else
+            local rise = v(c, "pitch", q.arrive) - v(c, "pitch", last.arrive)
+            local side = rise > 0 and -1 or 1
+            local far = min(2 * room + 20, mode.steer * 430 * (q.arrive - last.arrive))
+            local u = last.y + side * far
+            if u < lo or u > hi then
+                -- No room on this side. The other one is always wide enough or the wider.
+                local other = last.y - side * far
+                u = (other >= lo and other <= hi) and other or last.y < 360 and hi or lo
+            end
+            q.y = max(last.y - far, min(last.y + far, u))
+        end
+        q.room, last = room, q
+    end
+end
+
 --- Between the gates of the drop the melody flies along, one column per note. Like
 -- a gate it reaches the player on its beat. It leaves after the gate before it and
 -- before the next one, so the two never meet on the way.
@@ -275,6 +305,7 @@ local function stream(c, plan, scene, v, gates, mode, emit)
                 gap = S.lane * mode.gap,
                 -- First only a few notes, later whole columns.
                 thin = h.time < scene.time + 0.36 * (scene.stop - scene.time),
+                train = h.time > scene.time + 0.66 * (scene.stop - scene.time) and 3 or nil,
             }, t, 0.9)
         end
     end
@@ -339,11 +370,11 @@ function S.compose(c, plan, v)
                         emit({
                             arrive = h.time,
                             impactTime = h.time,
-                            soft = c.mode == "easy" and step % 4 == 1,
                         }, start, 0.9)
                         gates[#gates + 1] = events[#events]
                     end
                 end
+                S.steer(c, gates, mode, v)
                 stream(c, plan, scene, v, gates, mode, emit)
             else
                 for _, h in ipairs(moments(c, scene, v, space, from, to)) do
@@ -550,7 +581,12 @@ function waves.rush(e, q, lead)
     local n = floor(576 / q.gap + 0.5)
     local wide = 576 / n
     for i = 0, n - 1 do
-        Voices.add(e, 1250, 72 + ((i + 0.5) * wide - lead) % 576, pi, q.speed, "orb")
+        -- Every other column fills the lanes the last one left open. At the end each
+        -- shot pulls a short train behind it.
+        local y = 72 + ((i + 0.5 + 0.5 * (q.step % 2)) * wide - lead) % 576
+        for k = 0, q.train or 0 do
+            Voices.add(e, 1250 + 34 * k, y, pi, q.speed, "orb")
+        end
     end
 end
 function waves.strings(e, q, lead)

@@ -58,39 +58,24 @@ function build.spot(c, q)
 end
 
 --- During the drop the arena flies. Walls come in from the right and each one
--- arrives on its beat. Hard hits leave a gate, softer ones only a half wall.
+-- arrives on its beat. Its opening is where the last one was not, see `Show.steer`.
 function build.rush(c, q, v)
-    local e, route = Machines.event(q, "wall"), c.plan.route
+    local e = Machines.event(q, "wall")
     local launch, land = v(c, "flowClock", q.time), v(c, "flowClock", q.arrive)
-    local goal = Route.at(route, q.arrive)
+    local goal = 380
     local d = { goal = goal, clock = land, half = 20, speed = (1250 - goal) / math.max(0.2, land - launch) }
-    local lo, hi, t = math.huge, -math.huge, q.time
+    local t = q.time
     while true do
-        local x, y = Route.at(route, t)
         local wall = goal + d.speed * (land - v(c, "flowClock", t))
-        if math.abs(wall - x) < d.half + 40 then
-            lo, hi = math.min(lo, y), math.max(hi, y)
-        end
         if wall < 30 or t > q.arrive + 2 then
             break
         end
         t = t + 1 / 60
     end
-    local room = ({ 1.05, 0.98, 0.86, 0.92, 0.95 })[q.star]
-        * route.width
-        * balance.modes[c.mode or "normal"].room
-    d.top, d.low = lo - room, hi + room
-    if q.star > 1 and q.step % 3 == 0 and not q.soft and c.mode ~= "easy" then
+    d.top, d.low = q.y - q.room, q.y + q.room
+    if q.star > 1 and q.step % 3 == 0 and c.mode ~= "easy" then
         -- It always slides toward the middle of the room, never out of sight.
         d.slide = ((d.top + d.low) / 2 < 360 and 1 or -1) * (110 + 22 * q.star)
-    end
-    if q.soft then
-        -- Leave the nearer side open, so half walls still ask for a move.
-        if d.top - 72 < 648 - d.low then
-            d.top = 72
-        else
-            d.low = 648
-        end
     end
     e.gate, e.stop, e.impactTime = d, math.min(t, q.scene.clear), q.arrive
     e.rects = Machines.shape(e, q.time, launch).rects

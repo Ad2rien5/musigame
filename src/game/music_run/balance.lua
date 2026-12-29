@@ -28,7 +28,8 @@ return {
     -- many of them fly side by side from three stars on.
     -- For strikes: `pause` is the shortest time between two, `ease` stretches it for songs with few stars, `warn`
     -- is the call before one and `hold` how long it burns. `sticks` and `rings` shape the drums, `light` is half
-    -- the width of a beam. `flight` and `drift` slow the gates, the blocks and the spotlight.
+    -- the width of a beam. `flight` and `drift` slow the gates, the blocks and the spotlight. `steer` is
+    -- the share of the ship's speed that two gates may ask for.
     -- The melody pushes every pattern `slide` pixels per beat at most. A chorus and a verse fly at their own share
     -- of the speed and the gap. The figure of the song leaves at `sign` of the speed.
     story = { slide = 40, chorus = { 1.07, 1 }, verse = { 0.95, 1.08 }, sign = 0.8 },
@@ -45,6 +46,7 @@ return {
             hold = 0.2,
             flight = 1.9,
             drift = 0.6,
+            steer = 0.5,
             sticks = 380,
             rings = 1,
             light = 38,
@@ -62,6 +64,7 @@ return {
             hold = 0.22,
             flight = 1.6,
             drift = 0.72,
+            steer = 0.62,
             sticks = 290,
             light = 25,
             rings = 2,
@@ -78,6 +81,7 @@ return {
             hold = 0.24,
             flight = 1.4,
             drift = 0.88,
+            steer = 0.7,
             sticks = 220,
             light = 20,
             rings = 2,

@@ -1,6 +1,4 @@
 local Fair = require("music_run.fair")
-local Machines = require("music_run.machines")
-local Orchestra = require("music_run.orchestra")
 local Show = require("music_run.show")
 local Themes = require("music_run.themes")
 local Voices = require("music_run.voices")
@@ -12,7 +10,7 @@ local sim = require("music_run.runtime")
 -- start from the audio, so the same recording always gets the same attacks.
 local C = { version = 1, crowd = 14, elite = 4, rounds = 4 }
 local floor, max, min, abs, exp = math.floor, math.max, math.min, math.abs, math.exp
-local sqrt, sin, cos = math.sqrt, math.sin, math.cos
+local sqrt, sin = math.sqrt, math.sin
 
 -- ---------------------------------------------------------------- Dice
 
@@ -158,7 +156,8 @@ local genes = {
         return 1 + floor(3 * d.roll())
     end,
 }
-local order = { "from", "front", "ways", "first", "second", "strike", "lead", "bend", "tilt", "waves", "every" }
+local order =
+    { "from", "front", "ways", "first", "second", "strike", "lead", "bend", "tilt", "waves", "every" }
 
 --- Parts that cannot go together are put right, so no try is wasted. With `doors` the
 -- theme has to be a wall whose way out moves with the melody.
@@ -259,7 +258,14 @@ end
 function C.look(theme, mark)
     return {
         flow = look(function(e, step, tune)
-            local q = { theme = theme, step = step, level = step > 6 and 2 or 1, gap = 126, speed = 150, door = tune }
+            local q = {
+                theme = theme,
+                step = step,
+                level = step > 6 and 2 or 1,
+                gap = 126,
+                speed = 150,
+                door = tune,
+            }
             Themes.wave(e, q, mark, 300 * tune, tune, Voices.add)
         end),
         front = theme.front,
@@ -278,7 +284,8 @@ function C.clear(theme, mark)
         for step = now - 8, now do
             local tune, e = 0.5 + 0.5 * sin(step * 0.4), { shots = {}, origin = 0 }
             local level = step > 10 and 3 or step > 5 and 2 or 1
-            local q = { theme = theme, step = max(1, step), level = level, gap = 140, speed = 100, door = tune }
+            local q =
+                { theme = theme, step = max(1, step), level = level, gap = 140, speed = 100, door = tune }
             Themes.wave(e, q, mark, 200 * tune, tune, Voices.add)
             local far = pace * (now - step + 0.5)
             for _, b in ipairs(e.shots) do
@@ -440,8 +447,8 @@ local function search(c, d, scenes, others, goal, far, rules, tell)
         local taken = 0
         for _, o in ipairs(others) do
             -- Main themes keep their full distance, all others at least half of it.
-            local d = C.apart(own, o.look)
-            near, clear = min(near, d), clear and d >= (o.close and 0.6 or 1) * far
+            local away = C.apart(own, o.look)
+            near, clear = min(near, away), clear and away >= (o.close and 0.6 or 1) * far
             -- Songs share out the places, so two in a row do not start alike.
             taken = taken + (not o.close and o.look.from == x.from and 1 or 0)
         end
@@ -536,7 +543,8 @@ function C.design(fresh, seed, others, tell)
         end
         out[role], looks[role] = best.theme, best.look
         out.reason[role] = sounds[music.loudest]
-        out[role .. "Score"] = { score = best.score, goal = goal, rate = best.run.rate, near = best.near, clear = best.clear }
+        out[role .. "Score"] =
+            { score = best.score, goal = goal, rate = best.run.rate, near = best.near, clear = best.clear }
     end
     out.tried = total
     return out, looks

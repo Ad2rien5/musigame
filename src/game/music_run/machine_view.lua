@@ -606,7 +606,12 @@ function V.banner(a)
             "right"
         )
     end
-    if age < 2.2 and not signing and not title and (not before or before.machine ~= scene.machine or before.theme ~= scene.theme) then
+    if
+        age < 2.2
+        and not signing
+        and not title
+        and (not before or before.machine ~= scene.machine or before.theme ~= scene.theme)
+    then
         local alpha = math.min(1, age * 4, (2.2 - age) * 2)
         label(36, info.name, 0, 548, { 1, 1, 1, alpha }, 1280)
         label(19, hint, 0, 598, { mint[1], mint[2], mint[3], alpha }, 1280)

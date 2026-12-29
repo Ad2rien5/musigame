@@ -142,7 +142,7 @@ function S.arrange(plan)
 end
 
 --- The theme of one wave. At the peak both take turns.
-local function voice(plan, scene, step)
+local function theme(plan, scene, step)
     local name = scene.theme
     if name == "duet" then
         name = step % 2 == 1 and "main" or "chorus"
@@ -233,7 +233,7 @@ end
 -- one that plays the most notes wins. Where the instrument rests, soft beats go on:
 -- close together in a chorus, with more air in a verse so the part is easy to hear.
 local function play(c, plan, scene, v, beats, space, from, to)
-    local key = scene.theme and voice(plan, scene, 1).lead or S.leads[scene.machine]
+    local key = scene.theme and theme(plan, scene, 1).lead or S.leads[scene.machine]
     key = Groove.lead(c, scene, key, v)
     local list, best = {}, nil
     for _, n in ipairs(key and Groove.part(c, plan, scene, v, key) or {}) do
@@ -459,9 +459,9 @@ function S.compose(c, plan, v, only)
                 wait = unit
             end
             if scene.theme then
-                local slow = max(voice(plan, scene, 1).every, voice(plan, scene, 2).every)
-                local far = max(Themes.pace(voice(plan, scene, 1)), Themes.pace(voice(plan, scene, 2)))
-                wait = unit * max(slow, ceil(far / speed / unit - 0.3))
+                local every = max(theme(plan, scene, 1).every, theme(plan, scene, 2).every)
+                local far = max(Themes.pace(theme(plan, scene, 1)), Themes.pace(theme(plan, scene, 2)))
+                wait = unit * max(every, ceil(far / speed / unit - 0.3))
             end
             if scene.blast then
                 -- After every blow the song signs with the figure of its own melody.
@@ -500,7 +500,7 @@ function S.compose(c, plan, v, only)
                     gap = gap,
                     level = level,
                     turned = turned,
-                    theme = scene.theme and voice(plan, scene, i),
+                    theme = scene.theme and theme(plan, scene, i),
                 }, h.time, 0.9)
             end
             if scene.theme then
@@ -767,7 +767,7 @@ function S.shoot(a, q, v)
     e.origin = v(c, "flowClock", q.time)
     e.turned = q.turned
     if q.scene.theme then
-        q.voice = voice(c.plan, q.scene, q.step)
+        q.voice = theme(c.plan, q.scene, q.step)
         q.x, q.y = Themes.at(q.voice, v(c, "tune", q.time))
     end
     if q.shot == "aim" then

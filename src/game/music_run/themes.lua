@@ -13,8 +13,16 @@ T.ways = { "comb", "door", "doors" }
 T.grow = { "mirror", "sway", "echo" }
 T.strikes = { "equalizer", "strings", "turntable", "drumkit" }
 
-local opposite =
-    { top = "bottom", bottom = "top", left = "right", right = "left", nw = "se", ne = "sw", sw = "ne", se = "nw" }
+local opposite = {
+    top = "bottom",
+    bottom = "top",
+    left = "right",
+    right = "left",
+    nw = "se",
+    ne = "sw",
+    sw = "ne",
+    se = "nw",
+}
 -- Place, direction and length of every edge, and place, first angle and arc of
 -- every point. The arc of a point is measured at the distance `reach`.
 local edges = {
@@ -147,7 +155,7 @@ function T.attach(c)
     end
     if not known then
         local ok, list = pcall(function()
-            local path, bytes = "assets/themes.json", nil
+            local path, bytes = "assets/themes.json"
             if love and love.filesystem and love.filesystem.read then
                 bytes = love.filesystem.read(path)
             else
@@ -271,16 +279,18 @@ function T.wave(e, q, mark, slide, tune, add)
     end
     local edge = edges[from]
     if edge then
-        local long, angle = edge[6], edge[5] + (edge[3] == 1 and (edge[5] > 0 and -1 or 1) or (edge[5] == 0 and -1 or 1)) * tilt
+        local long, angle =
+            edge[6],
+            edge[5] + (edge[3] == 1 and (edge[5] > 0 and -1 or 1) or (edge[5] == 0 and -1 or 1)) * tilt
         local step = (comb and gap + 2 * T.stroke or wall(gap)) / cos(tilt)
         local side = comb and 1 or 0
         -- A slanted front reaches past the corners, or they would stay empty.
         local past = (edge[3] == 1 and 576 or 1152) * abs(tan(tilt))
         local w = -past + (comb and slide or 0) % step
         local i = 0
-        local function shot(w)
-            if w > 8 - past and w < long + past - 8 and free(w, long) then
-                local x, y = edge[1] + edge[3] * w, edge[2] + edge[4] * w
+        local function shot(at)
+            if at > 8 - past and at < long + past - 8 and free(at, long) then
+                local x, y = edge[1] + edge[3] * at, edge[2] + edge[4] * at
                 local dx, dy, wait = cos(angle), sin(angle), 0
                 -- Shots from beyond a corner enter through the wall next to it.
                 if x < 70 and dx > 0.01 then
@@ -294,7 +304,7 @@ function T.wave(e, q, mark, slide, tune, add)
                 end
                 x, y = x + dx * wait, y + dy * wait
                 if x > 66 and x < 1214 and y > 74 and y < 646 then
-                    put(x, y, angle, wait + theme.bend * profile(theme, mark, max(0, min(0.999, w / long))))
+                    put(x, y, angle, wait + theme.bend * profile(theme, mark, max(0, min(0.999, at / long))))
                 end
             end
         end
@@ -323,9 +333,18 @@ function T.wave(e, q, mark, slide, tune, add)
             for j = comb and -1 or 0, comb and 1 or 0 do
                 local u = (i * size + spin) % p[4] + j * T.stroke / reach
                 local inside = round or u >= 0 and u <= p[4]
-                if inside and free(u * reach, p[4] * reach) and not (q.thin and comb and n > 5 and (i + q.step) % 2 == 0) then
+                if
+                    inside
+                    and free(u * reach, p[4] * reach)
+                    and not (q.thin and comb and n > 5 and (i + q.step) % 2 == 0)
+                then
                     local a = p[3] + u
-                    put(x + 44 * cos(a), y + 44 * sin(a), a, theme.bend * profile(theme, mark, (u / p[4]) % 1))
+                    put(
+                        x + 44 * cos(a),
+                        y + 44 * sin(a),
+                        a,
+                        theme.bend * profile(theme, mark, (u / p[4]) % 1)
+                    )
                 end
             end
         end

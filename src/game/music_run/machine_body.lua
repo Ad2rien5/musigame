@@ -363,7 +363,12 @@ local function emblem(mark, x, y, r, turn, color, size, ring)
     for i = 0, 47 do
         -- The curve is hollow in places, so it is filled slice by slice.
         local k = (2 * i + 2) % 96
-        g.setColor(0.04 + 0.5 * ring * color[1], 0.02 + 0.5 * ring * color[2], 0.1 + 0.5 * ring * color[3], 0.94 * size)
+        g.setColor(
+            0.04 + 0.5 * ring * color[1],
+            0.02 + 0.5 * ring * color[2],
+            0.1 + 0.5 * ring * color[3],
+            0.94 * size
+        )
         g.polygon("fill", x, y, line[2 * i + 1], line[2 * i + 2], line[k + 1], line[k + 2])
     end
     tint(color, size)

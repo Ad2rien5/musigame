@@ -36,7 +36,8 @@ for id, x in pairs(json.decode(read("src/game/assets/themes.json"))) do
             }
         end
         assert(
-            Composer.clear(x.main, c.plan.signature) > 0.6 and Composer.clear(x.chorus, c.plan.signature) > 0.6
+            Composer.clear(x.main, c.plan.signature) > 0.6
+                and Composer.clear(x.chorus, c.plan.signature) > 0.6
         )
         local own, all, before = 0, 0, nil
         for _, scene in ipairs(c.plan.scenes) do
@@ -63,7 +64,9 @@ for id, x in pairs(json.decode(read("src/game/assets/themes.json"))) do
                             moves = moves + 1
                             up = up + ((tune - last.door) * step > 0 and 1 or 0)
                         end
-                        assert(math.abs(step) * 1152 < 430 * balance.show[mode].steer * (q.time - last.time) * 2)
+                        assert(
+                            math.abs(step) * 1152 < 430 * balance.show[mode].steer * (q.time - last.time) * 2
+                        )
                     end
                     last = q
                 end

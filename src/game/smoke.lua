@@ -12,13 +12,13 @@ local function log(...)
 end
 
 --- Twelve seconds of clicks and tones as a WAV file.
-local function wave()
+local function wave(high)
     local rate, data = 11025, {}
     for i = 0, 12 * rate - 1 do
         local t = i / rate
         local beat = t % 0.5
         local x = 0.6 * math.exp(-22 * beat) * math.sin(2 * math.pi * 70 * beat)
-            + 0.2 * math.sin(2 * math.pi * (330 + 110 * math.floor(t / 2 % 4)) * t)
+            + 0.2 * math.sin(2 * math.pi * (high or 1) * (330 + 110 * math.floor(t / 2 % 4)) * t)
         data[#data + 1] = love.data.pack("string", "<i2", math.floor(30000 * x))
     end
     local body = table.concat(data)
@@ -122,7 +122,13 @@ local function script(s, full)
     System.analyzer = function()
         return false
     end
-    assert(love.filesystem.write("Şarkı ğ.wav", wave()))
+    -- These two test files are new songs in every run, so an earlier design has to go.
+    local sounds = { ["Şarkı ğ.wav"] = wave(), ["other.wav"] = wave(1.5) }
+    for name, bytes in pairs(sounds) do
+        local id = love.data.encode("string", "hex", love.data.hash("sha256", bytes))
+        love.filesystem.remove("themes18-" .. id .. ".json")
+        assert(love.filesystem.write(name, bytes))
+    end
     local path = love.filesystem.getSaveDirectory() .. "/Şarkı ğ.wav"
     assert(System.exists(path) and not System.exists(path .. "x"), "file names with foreign letters")
     local file = {
@@ -140,6 +146,16 @@ local function script(s, full)
     local r = visit("skipped")
     assert(r.chart.basic and r.chart.ear and r.note, "no quick estimate")
     assert(not r.chart.themes, "themes from nowhere")
+    leave()
+    -- Another new song stops the design, and nothing breaks.
+    love.filedropped({
+        getFilename = function()
+            return love.filesystem.getSaveDirectory() .. "/other.wav"
+        end,
+    })
+    wait(function()
+        return s.run and s.run.mode == "design"
+    end, "second design")
     leave()
     love.filedropped(file)
     r = visit("unknown", nil, 400)

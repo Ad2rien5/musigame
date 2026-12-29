@@ -15,13 +15,21 @@ local function fresh(mode)
     end
     return cache[mode]
 end
-local first = fresh("normal")
-local x = Composer.design(fresh, first.audioId, Composer.library(Themes.all(), first.audioId), function(_, tried, heard)
-    if stop:getCount() > 0 then
-        error("stopped", 0)
-    end
-    channel:push({ tried = tried, heard = heard })
-end)
-x = x or { none = true, version = Themes.version }
-x.quick = Themes.quick(first)
-assert(love.filesystem.write(Themes.file(first.audioId), json.encode(x)))
+local function design()
+    local first = fresh("normal")
+    local others = Composer.library(Themes.all(), first.audioId)
+    local x = Composer.design(fresh, first.audioId, others, function(_, tried, heard)
+        if stop:getCount() > 0 then
+            error("stopped", 0)
+        end
+        channel:push({ tried = tried, heard = heard })
+    end)
+    x = x or { none = true, version = Themes.version }
+    x.quick = Themes.quick(first)
+    assert(love.filesystem.write(Themes.file(first.audioId), json.encode(x)))
+end
+-- An error must not close the game. Without a result the known machines play.
+local ok, why = pcall(design)
+if not ok and why ~= "stopped" then
+    print("No attacks designed: " .. tostring(why))
+end

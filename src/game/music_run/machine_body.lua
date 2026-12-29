@@ -212,7 +212,12 @@ function body.strings(a, scene, size, pulse)
                 - 14 * lean(a) * math.sin(math.pi * u)
                 + swing * math.sin(math.pi * u) * math.sin(3 * math.pi * u + 40 * t + i)
         end
-        g.setColor(0.72 + 0.2 * mine, 0.62 + 0.3 * mine, 1, math.min(1, 0.35 + 0.3 * loud + 0.4 * mine) * size)
+        g.setColor(
+            0.72 + 0.2 * mine,
+            0.62 + 0.3 * mine,
+            1,
+            math.min(1, 0.35 + 0.3 * loud + 0.4 * mine) * size
+        )
         g.setLineWidth(1 + 0.45 * i + 1.5 * mine)
         g.line(line)
     end
@@ -355,7 +360,7 @@ end
 function body.rush(a, scene, size, pulse)
     local far = 540 * sim.value(a.chart, "flowClock", a.time)
     -- A tunnel of light in the colors of the song. It grows brighter to the end.
-    local k, ring = Palette.of(a.chart.plan), note(a, scene)
+    local colors, ring = Palette.of(a.chart.plan), note(a, scene)
     local u = math.max(0, math.min(1, (a.time - scene.time) / (scene.stop - scene.time)))
     g.stencil(function()
         g.rectangle("fill", 64, 72, 1152, 576)
@@ -363,7 +368,7 @@ function body.rush(a, scene, size, pulse)
     g.setStencilTest("equal", 1)
     for i = 0, 5 do
         local x = 1500 - (far + 288 * i) % 1728
-        local c = (math.floor((far + 288 * i) / 1728) + i) % 2 == 0 and k.line or k.beam
+        local c = (math.floor((far + 288 * i) / 1728) + i) % 2 == 0 and colors.line or colors.beam
         local points = { x, 72, x + 110, 72, x + 230, 360, x + 110, 648, x, 648, x + 120, 360 }
         g.setColor(c[1], c[2], c[3], (0.07 + 0.09 * u + 0.1 * pulse + 0.06 * ring) * size)
         -- Two halves, because a bent band is not a convex shape.

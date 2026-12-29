@@ -360,6 +360,7 @@ local function stream(c, plan, scene, v, gates, mode, emit)
     local function clock(t)
         return v(c, "flowClock", t)
     end
+    local count, since = 0, nil
     for _, h in ipairs(play(c, plan, scene, v, beats, plan.unit, first.arrive, to)) do
         local a, b = first, nil
         for _, q in ipairs(gates) do
@@ -371,6 +372,8 @@ local function stream(c, plan, scene, v, gates, mode, emit)
         end
         local at, land, start = clock(h.time), clock(a.arrive), clock(a.time)
         local free = at - land > S.clear and (not b or clock(b.arrive) - at > S.clear)
+        count = a == since and count + 1 or 0
+        since = a
         if free then
             local u = b and (at - land) / (clock(b.arrive) - land)
             local leave = b and start + u * (clock(b.time) - start) or at - (land - start)
@@ -381,6 +384,7 @@ local function stream(c, plan, scene, v, gates, mode, emit)
                 impactTime = h.time,
                 speed = 870 / max(0.2, at - clock(t)),
                 gap = S.lane * mode.gap,
+                row = a.y + (count % 2) * 0.5 * S.lane * mode.gap,
                 -- First only a few notes, later whole columns.
                 thin = h.time < scene.time + 0.36 * (scene.stop - scene.time),
                 train = h.time > scene.time + 0.66 * (scene.stop - scene.time) and 3 or nil,
@@ -707,15 +711,17 @@ function waves.equalizer(e, q, lead)
         end
     end
 end
-function waves.rush(e, q, lead)
-    -- A column of notes from the right. The melody lifts it or lets it sink.
+function waves.rush(e, q)
+    -- A column of notes from the right.
     local n = floor(576 / q.gap + 0.5)
     local wide = 576 / n
     for i = 0, n - 1 do
-        -- Every other column fills the lanes the last one left open. At the end each
-        -- shot pulls a short train behind it.
-        local y = 72 + ((i + 0.5 + 0.5 * (q.step % 2)) * wide - lead) % 576
-        for k = 0, q.train or 0 do
+        -- The first column flies through the middle of the last gate, so nobody waits
+        -- there, and the next one fills the lanes it left open. At the end each shot
+        -- pulls a short train behind it.
+        local y = 72 + (q.row - 72 + i * wide) % 576
+        -- A thin column keeps the shot in the middle of the gate.
+        for k = 0, q.thin and i % 2 == 1 and -1 or q.train or 0 do
             Voices.add(e, 1250 + 34 * k, y, pi, q.speed, "orb")
         end
     end
@@ -849,11 +855,6 @@ function S.shoot(a, q, v)
         Themes.wave(e, q, c.plan.signature, v(c, "lead", q.time), v(c, "tune", q.time), Voices.add)
     else
         waves[q.machine](e, q, v(c, "lead", q.time))
-        for i = #e.shots, 1, -1 do
-            if q.thin and q.machine == "rush" and (i + q.step) % 2 == 0 then
-                table.remove(e.shots, i)
-            end
-        end
     end
     return Machines.finish(c, e, v)
 end

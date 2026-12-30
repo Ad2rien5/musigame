@@ -45,7 +45,8 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | `dance.lua` | The current of the melody, and the steps of a player who flies with it |
 | `mind.lua` | Learn which way the player flees, bet on it and judge the bet |
 | `coach.lua`, `risk.lua` | Choose how a scene answers the player and why, see [AI](AI_SYSTEM.md) |
-| `barrage.lua`, `barrage_view.lua`, `guide.lua` | The tutorial, which still uses shots of version 17 |
+| `guide.lua` | The tutorial: six lessons that repeat a few bars of a bundled song until the player did what they are about |
+| `barrage.lua`, `barrage_view.lua`, `hunters.lua` | Groups of version 17. Only maps without scenes use them, and `hunters.lua` still prepares curves for every song |
 | `smoke.lua` | The self test, `love src/game --smoke` |
 
 `arena.lua` and the folders `ai`, `gameplay` and `entities` hold the first game mode and the steering lab. See [history](HISTORY.md).

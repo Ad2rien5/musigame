@@ -405,25 +405,6 @@ function Run.update(s, dt)
             local k = 0.5 / math.max(1, math.sqrt(x * x + y * y))
             x, y = x * k, y * k
         end
-        if r.guide then
-            local hp = a.hp
-            local before = a.time
-            Runtime.update(a, a.time + dt, x, y)
-            for _, beat in ipairs(a.chart.beats) do
-                if before < beat and a.time >= beat then
-                    FX.play(s, "pulse")
-                    break
-                end
-            end
-            if a.hp < hp then
-                r.hit = a.time
-            end
-            a.hp = math.max(1, a.hp)
-            if a.time >= a.finish then
-                r.mode = "won"
-            end
-            return
-        end
         local t = source:tell("seconds")
         if not source:isPlaying() then
             if a.time + dt + 0.2 < s.track.duration then
@@ -439,6 +420,10 @@ function Run.update(s, dt)
             FX.play(s, "hit")
         end
         respond(s, r, a)
+        if r.guide then
+            require("music_run.guide").follow(s)
+            return
+        end
         if a.hp <= 0 or a.time >= a.finish then
             stop(s)
             r.mode = a.hp <= 0 and "lost" or "won"

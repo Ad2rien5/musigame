@@ -264,6 +264,16 @@ Measured cause: a song changed its attack about 15 times in three minutes. Each 
 - Before, all power waited for a drop, so in many songs nothing answered the player for minutes. Now simulated players who never dance strike 0.7 to 1 times per minute, and one who always dances 1.9 times.
 - The songs were not fitted again, because the hits per minute stayed the same.
 
+### 29. A tutorial that is the game
+
+The tutorial still showed the shots of version 17 in an empty room without music. Nobody could learn the ring, the dance or the guess of the machine from it. Now it is a real fight against Nova Protocol, a bundled song of our own at a steady 120 BPM, on Relaxed.
+
+- Six lessons, one deed each: dodge, fly close, dance, strike back, fool the machine, take the drop. A lesson repeats a few bars of the song until the deed is done, and always ends on a bar line.
+- The deed counts, not the time. Standing still never passes the lessons about the dance and about the guess.
+- Only what the lesson is about comes: the big strikes wait for the last one. Nobody dies.
+- One line below the arena says what to do. In the lesson about the guess it names the way the machine bets on. Arrows at the ship appear only in the dancing lesson, never in a song.
+- A simulated player who does what the text says needs about 90 seconds.
+
 ## Version 17
 
 ### Version 17 timing checks

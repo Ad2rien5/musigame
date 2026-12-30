@@ -172,14 +172,19 @@ local function script(s, full)
     love.keypressed("t")
     coroutine.yield()
     assert(s.run and s.run.guide)
+    for i = 1, #require("music_run.guide").lessons do
+        assert(s.run.mode == "play" and s.run.lesson == i, "tutorial lesson " .. i)
+        picture("tutorial-" .. i)
+        love.keypressed("return")
+    end
+    assert(s.run.mode == "won", "the tutorial has no end")
     picture("tutorial")
+    love.keypressed("escape")
+    assert(s.state == "menu" and not s.run, "no way out of the tutorial")
     if full then
         -- The same file again, this time with the analyzer that is installed here.
         System.analyzer = analyzer
         assert(System.analyzer() and System.analyzer("beats"), "the analyzer is not installed")
-        love.keypressed("escape")
-        love.keypressed("escape")
-        assert(s.state == "menu")
         love.filedropped(file)
         visit("analysis", nil, 400)
         leave()

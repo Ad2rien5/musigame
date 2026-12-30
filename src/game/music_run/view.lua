@@ -299,6 +299,24 @@ local function field(s, a)
             Sparks.draw(a, r.hit)
         end
     end
+    if r.guide and r.mode == "play" then
+        -- Only the tutorial points at the way to dance.
+        local dx, dy = require("music_run.guide").arrow(r)
+        for i = 0, dx and 2 or -1 do
+            local x, y = p.x + dx * (62 + 22 * i), p.y + dy * (62 + 22 * i)
+            g.setColor(mint[1], mint[2], mint[3], 0.9 - 0.25 * i)
+            g.setLineWidth(5)
+            g.line(
+                x - 9 * dx - 13 * dy,
+                y - 9 * dy + 13 * dx,
+                x + 5 * dx,
+                y + 5 * dy,
+                x - 9 * dx + 13 * dy,
+                y - 9 * dy - 13 * dx
+            )
+        end
+        g.setLineWidth(1)
+    end
     Stage.ship(a, s.effects, r.hit)
     if a.spark and t - a.spark < 0.38 then
         if s.effects then
@@ -338,6 +356,25 @@ local function thread(a, start)
             g.rectangle("fill", from, 51, math.max(1, (to - from) * u), 3)
         end
     end
+end
+
+--- The lesson of the tutorial below the arena: what to do and how far it is.
+local function lesson(r, pulse)
+    local Guide = require("music_run.guide")
+    local l, n, goal = Guide.lessons[r.lesson], Guide.progress(r)
+    g.setColor(0.024, 0.024, 0.079, 0.94)
+    g.rectangle("fill", 0, 664, 1280, 56)
+    label(24, l.title, 34, 671, mint)
+    label(14, string.format("Lesson %d of %d", r.lesson, #Guide.lessons), 34, 699, dim)
+    label(19, Guide.text(r), 260, 671, r.passed and mint or nil, 760)
+    -- One mark for every step of the goal.
+    local x = 640 - 11 * (goal - 1)
+    for i = 1, goal do
+        g.setColor(mint[1], mint[2], mint[3], i <= n and 0.75 + 0.25 * pulse or 0.2)
+        g.rectangle("fill", x + 22 * (i - 1) - 8, 704, 16, 5, 2)
+    end
+    label(14, "Enter   Skip", 1040, 674, dim, 206, "right")
+    label(14, "R   Again      Esc   Menu", 1040, 697, dim, 206, "right")
 end
 
 --- The whole run on one map: how hot the song was and what happened where.
@@ -485,7 +522,7 @@ return function(s)
     local function progress(at)
         return 390 + 500 * (at - r.start) / (a.finish - r.start)
     end
-    if scenes then
+    if scenes and not r.guide then
         thread(a, r.start)
     end
     local blocks = scenes and {} or m.parts
@@ -543,7 +580,9 @@ return function(s)
         if r.f2 then
             MachineView.rhythm(a)
         end
-        MachineView.banner(a)
+        if not r.guide then
+            MachineView.banner(a)
+        end
     end
     label(
         16,
@@ -557,8 +596,7 @@ return function(s)
     )
     label(
         14,
-        r.guide and "Enter   Play     R   Rehearse     Esc   Menu"
-            or scenes and t - r.start > 6 and ""
+        scenes and (r.guide or t - r.start > 6) and ""
             or "Esc   Pause    /    R   Retry    /    4   Music",
         740,
         674,
@@ -697,15 +735,7 @@ return function(s)
         g.rectangle("fill", 640 - 140 * remaining, 679, 280 * remaining, 3)
     end
     if r.guide and r.mode == "play" then
-        local hint = t < 6 and "WASD    /    Guide the white core through gaps"
-            or t < 9 and "Leave the amber target before the beat"
-            or t < 12 and "Slip between falling diamonds"
-            or t < 15 and "Move ahead of the laser sweep"
-            or t < 18 and "Watch both flanks"
-            or t < 21 and "Amber is safe until the beat releases the burst"
-            or "Skim on the beat for bonus points"
-        card(398, 592, 484, 39)
-        label(16, hint, 398, 602, mint, 484)
+        lesson(r, pulse)
     end
     if r.mode == "count" then
         local bpm = math.max(1, a.chart.bpm or 120)
@@ -721,6 +751,11 @@ return function(s)
         if r.note then
             label(16, r.note, 0, 520, gold, 1280)
         end
+    elseif r.guide and r.mode == "won" then
+        card(330, 254, 620, 206)
+        label(36, "YOU ARE READY", 356, 284, mint, 568)
+        label(19, "Every song fights its own way. Start on Relaxed", 356, 346, nil, 568)
+        label(16, "Enter   Play your song      R   Again      Esc   Menu", 356, 404, dim, 568)
     elseif scenes and (r.mode == "won" or r.mode == "lost") then
         result(s, r, a)
     elseif r.mode ~= "play" then
@@ -779,8 +814,7 @@ return function(s)
         end
         label(
             16,
-            r.guide and r.mode == "won" and "Enter   Play      R   Rehearse      Esc   Menu"
-                or r.mode == "lost" and #m.checkpoints > 1 and "Enter   Checkpoint      R   Restart      Esc   Menu"
+            r.mode == "lost" and #m.checkpoints > 1 and "Enter   Checkpoint      R   Restart      Esc   Menu"
                 or title and "R   Retry      Esc   Menu"
                 or "Enter   Resume      Esc   Menu",
             356,

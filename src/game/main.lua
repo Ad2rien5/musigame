@@ -175,7 +175,7 @@ local function action(name)
         stopPreview()
         if name=="preview" then return end
     end
-    if name=="guide" then require("music_run.guide").open(s)
+    if name=="guide" then attempt(function() require("music_run.guide").open(s) end)
     elseif name=="run" then FX.motor(s);attempt(function() Run.open(s) end)
     elseif name=="preview" then
         attempt(function() preview(s.state=="library" and s.catalog[s.cursor] or nil) end)

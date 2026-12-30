@@ -14,7 +14,9 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 - [ ] Playtest the mind game: was it noticed that the machine reads the player, could its guess be seen coming, was it possible to fool it?
 - [ ] Playtest the notes: which instrument did the bullets play, could the next wave be heard coming, is the Drop full or too much?
 - [ ] Playtest the Director again: was an answer noticed without being told, did its reason feel right?
-- [ ] Rewrite the tutorial, which still shows attacks of version 17. After that `barrage.lua`, `barrage_view.lua` and `hunters.lua` can go.
+- [x] Rewrite the tutorial, which showed attacks of version 17.
+- [ ] Playtest the tutorial with somebody who has never seen the game: do they know afterwards what fills the ring and how to fool the machine?
+- [ ] Remove the groups of version 17: `barrage.lua`, `barrage_view.lua` and the shots of `hunters.lua`. No song uses them any more, only old tests.
 - [ ] Look again at Hell. The simulated players finish 4 of 64 runs without checkpoints, on Relaxed 64 and on Normal 45. If people find it too hard, lower `fit.hits.hell` in `balance.lua` and design the songs again.
 
 ## Ideas, in this order, one per playtest

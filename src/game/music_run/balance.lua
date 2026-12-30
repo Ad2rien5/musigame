@@ -14,15 +14,19 @@ return {
         hell = { name = "Hell", room = 1 },
     },
     -- The duel. A shot that passes within `reach` of the ship gives `graze` power, more on the beat, and a clean
-    -- second gives `calm`. Full power is 100. `toughness` is the share of all power that breaks the machine.
-    -- `stretch` seconds without a hit give a life back.
+    -- second gives `calm`. Full power is 100. The machine breaks after `toughness` full gauges per minute.
+    -- `stretch` seconds without a hit give a life back. A blow flies for a beat, but at least `travel` seconds,
+    -- takes the shots within `clear` along and waits for a drop that is less than `wait` seconds away.
     duel = {
         reach = 44,
-        graze = 2.5,
-        beat = 4,
-        calm = 0.5,
-        toughness = 0.6,
+        graze = 4,
+        beat = 6,
+        calm = 0.8,
+        toughness = 1.3,
         stretch = 12,
+        travel = 0.28,
+        clear = 175,
+        wait = 5,
         share = { easy = 1.2, normal = 0.8, hell = 0.6 },
     },
     -- The show. `speed` of a shot in pixels per second and `gap` between the middles of two shots, `rows` the
@@ -139,9 +143,9 @@ return {
         sure = 0.45,
         row = 3,
     },
-    -- Dancing: whoever flies at least `far` pixels per beat the way the melody pushes is in step. After `steps`
-    -- of them a wave clears the shots within `reach`. Every step gives a little power, the wave more.
-    dance = { far = 45, steps = 12, reach = 175, power = 1, wave = 15, wall = 60 },
+    -- Dancing: whoever flies at least `far` pixels per beat the way the melody pushes is in step. A step
+    -- gives `power`, and `row` more for every one before it.
+    dance = { far = 45, power = 3, row = 0.25, wall = 60 },
     recovery = 3,
     aimCooldown = 3,
     pace = {

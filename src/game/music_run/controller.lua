@@ -51,11 +51,15 @@ local function respond(s, r, a)
         FX.play(s, "arrival")
     end
     r.stun = a.stun
-    local wave = a.dance and a.dance.wave
-    if wave and wave ~= r.wave then
+    -- A blow leaves the ship on one beat and hits on the next.
+    local blow = a.blow
+    if blow and blow ~= r.blow then
         FX.play(s, "streak")
+    elseif blow and blow.done and r.landed ~= blow then
+        r.landed = blow
+        FX.play(s, "impact")
     end
-    r.wave = wave
+    r.blow = blow
 end
 
 local function stop(s)

@@ -236,13 +236,12 @@ function O.compose(c, plan, v)
             plan.finale = t
         end
     end
-    -- The player strikes back whenever the song opens up, and once more at the
-    -- end. More than half of that power breaks the machine.
+    -- All power is set free whenever the song opens up, and once more at the end.
     plan.blasts = {}
     for _, scene in ipairs(scenes) do
         plan.blasts[#plan.blasts + 1] = scene.blast and scene.time or nil
     end
-    plan.toughness = balance.duel.toughness * (#plan.blasts + 1)
+    plan.toughness = math.max(1, balance.duel.toughness * (plan.finish - plan.start) / 60)
     return events
 end
 

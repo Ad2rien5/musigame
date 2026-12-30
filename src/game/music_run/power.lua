@@ -3,9 +3,15 @@ local Score = require("music_run.score")
 local Report = require("music_run.report")
 local Voices = require("music_run.voices")
 local balance = require("music_run.balance")
--- A full Flow ring is one last-moment escape. It takes a hit for the player
--- and pushes nearby shots out of the world.
+local rule = balance.duel
+-- There is one gauge. Close shots, steps in time, clean seconds and a fooled machine
+-- all fill it. When it is full the ship strikes back on the beat by itself, and a
+-- shield stays that takes one hit.
 local P = { reach = 210, mercy = 150 }
+
+function P.charge(a, amount)
+    a.score.flow = math.min(100, a.score.flow + amount)
+end
 
 --- Take every live shot near a point out of the world, with its later parts.
 function P.clear(a, shape, x, y, reach, before)
@@ -89,7 +95,7 @@ function P.bar(a, hit)
             mine.bars = b
             if a.from <= bar.time + 0.1 and (mine.spoiled or -9) < bar.time then
                 -- Clean time fills the shield.
-                a.score.flow = math.min(100, a.score.flow + balance.duel.calm * (bar.stop - bar.time))
+                P.charge(a, balance.duel.calm * (bar.stop - bar.time))
                 local whole = b == #scene.bars
                     and (mine.spoiled or -9) < scene.time
                     and a.from <= scene.time + 0.1
@@ -105,6 +111,62 @@ function P.bar(a, hit)
     end
 end
 
+-- The hit of a blow that is on its way.
+local function land(a)
+    local b = a.blow
+    if b and not b.done then
+        b.done = true
+        P.deal(a, 1)
+    end
+end
+
+--- A full gauge fires on the next beat and arrives on the one after it. The shots
+-- nearby fly along. Before a drop it waits, because there it hits harder.
+function P.counter(a, shape, scene)
+    local b, t, plan = a.blow, a.time, a.chart.plan
+    if b and t >= b.land then
+        land(a)
+    end
+    local list, i = plan.beats, a.blowBeat or 1
+    local crossed
+    while list[i] and list[i] <= t do
+        crossed, i = list[i], i + 1
+    end
+    a.blowBeat = i
+    if
+        not crossed
+        or t - crossed > 0.05
+        or a.score.flow < 100
+        or b and not b.done
+        or not scene
+        or scene.special
+        or a.frozen
+        or a.hp <= 0
+    then
+        return
+    end
+    local stop = list[i]
+    while stop and stop - t < rule.travel do
+        i = i + 1
+        stop = list[i]
+    end
+    if not stop or stop > scene.clear or a.time < plan.finale and stop > plan.finale then
+        return
+    end
+    for _, at in ipairs(plan.blasts or {}) do
+        if at > t and at - t < rule.wait then
+            return
+        end
+    end
+    local p = a.player
+    local shots = P.clear(a, shape, p.x, p.y, rule.clear)
+    a.score.flow, a.score.guard = 0, true
+    a.score.points = a.score.points + (500 + 20 * #shots) * a.score.mult
+    a.blows = (a.blows or 0) + 1
+    a.blow = { time = t, land = stop, x = p.x, y = p.y, shots = shots, scene = scene }
+    Report.mark(a, "blow")
+end
+
 --- When the song opens up, all collected power hits the machine at once and every
 -- shot in the air turns into points.
 function P.blast(a, shape)
@@ -115,7 +177,7 @@ function P.blast(a, shape)
             local power, p = a.score.flow, a.player
             local shots = P.clear(a, shape, p.x, p.y, 5000, list[i] - 0.05)
             a.score.points = a.score.points + (20 * #shots + 10 * power) * a.score.mult
-            a.score.flow = 0
+            a.score.flow, a.score.guard = 0, a.score.guard or power >= 100 or nil
             P.deal(a, power / 100)
             Report.mark(a, "blast")
             a.blasts = (a.blasts or 0) + 1
@@ -137,7 +199,11 @@ end
 
 function P.rescue(a, shape)
     local p, t = a.player, a.time
-    a.score.flow = 0
+    if a.score.guard then
+        a.score.guard = nil
+    else
+        a.score.flow = 0
+    end
     local i = P.at(a)
     if i then
         a.memory.scenes[i].spoiled = t
@@ -184,6 +250,7 @@ function P.finale(a, shape)
         return
     end
     -- The last blow takes all the power that is left.
+    land(a)
     P.deal(a, a.score.flow / 100)
     a.score.flow = 0
     local n, need = P.cracks(a)
@@ -203,7 +270,7 @@ end
 
 --- True when the hit was absorbed.
 function P.absorb(a, shape)
-    if a.score.flow < 100 or not (a.chart.plan and a.chart.plan.scenes) then
+    if a.score.flow < 100 and not a.score.guard or not (a.chart.plan and a.chart.plan.scenes) then
         Score.hit(a.score)
         if a.chart.plan and a.chart.plan.scenes then
             -- One mistake costs one life, never two in a row.

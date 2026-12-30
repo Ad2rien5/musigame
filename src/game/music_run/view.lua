@@ -381,7 +381,7 @@ local function result(_, r, a)
         g.setColor(tone[1], tone[2], tone[3], seen and 0.35 + 0.5 * h / high or 0.13)
         g.rectangle("fill", at(t), floor - h, wide / 142 - 1.5, h)
     end
-    local marks = { hit = pink, rescue = mint, ["break"] = { 1, 1, 1 }, blast = gold }
+    local marks = { hit = pink, rescue = mint, ["break"] = { 1, 1, 1 }, blast = gold, blow = mint }
     for _, x in ipairs(m.marks or {}) do
         local y = floor - high - 12
         g.setColor(marks[x.kind])
@@ -453,14 +453,14 @@ return function(s)
     -- Lives. A lost one flashes, and the last one beats with the song.
     local pulse = sim.value(a.chart, "pulse", t)
     if scenes then
-        -- Close shots and clean bars charge the power. Full power also takes one hit.
+        -- The gauge of the ring once more, for a look from the side.
         local full = score.flow >= 100
         g.setColor(0.3, 0.34, 0.5, 0.5)
         g.rectangle("fill", 34, 43, 186, 4, 2)
         g.setColor(mint[1], mint[2], mint[3], full and 0.7 + 0.3 * pulse or 0.75)
         g.rectangle("fill", 34, 43, 1.86 * score.flow, 4, 2)
-        if full then
-            label(14, "FULL POWER", 230, 34, mint)
+        if full or score.guard then
+            label(14, full and "FULL POWER" or "SHIELD", 230, 34, mint)
         end
     end
     for i = 1, a.chart.plan and balance.lives or 5 do

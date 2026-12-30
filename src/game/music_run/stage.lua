@@ -236,16 +236,27 @@ local function lives(a, hitAt)
     end
 end
 
---- The ring a shot has to cross to give power. It fills up, brightens with every
--- close shot and beats while the song is about to open up.
+--- The ring a shot has to cross to give power. It is the one gauge: it brightens with
+-- every close shot and every step, and beats while it is full or the song is about to
+-- open up. A second ring is the shield.
 function S.halo(a)
     local p, t, full = a.player, a.time, a.score.flow >= 100
     local r = balance.duel.reach - 6
     local near = a.spark and math.max(0, 1 - (t - a.spark) / 0.25) or 0
-    local soon = 0
+    local d = a.dance
+    near = math.max(near, d and d.at and 1 - (t - d.at) / 0.25 or 0)
+    local soon = full and 0.5 + 0.5 * math.sin(16 * t) or 0
     for _, at in ipairs(a.chart.plan.blasts or {}) do
         if at > t and at - t < 2 then
             soon = 0.5 + 0.5 * math.sin(16 * t)
+        end
+    end
+    if a.score.guard then
+        g.setLineWidth(2)
+        g.setColor(0.85, 1, 0.97, 0.75)
+        for i = 0, 5 do
+            local u = i * math.pi / 3 + 0.6 * t
+            g.arc("line", "open", p.x, p.y, r + 8, u + 0.1, u + math.pi / 3 - 0.1, 8)
         end
     end
     g.setLineWidth(1.5)

@@ -100,6 +100,53 @@ for _, power in ipairs({ 100, 0 }) do
     assert((a.broken ~= nil) == (power == 100), "power " .. power .. " decided wrong")
 end
 
+-- A full gauge fires by itself on a beat, takes the shots nearby along and hits on
+-- the next one. Then a shield takes exactly one hit.
+do
+    local scene
+    for i, s in ipairs(plan.scenes) do
+        local free = not s.special and s.stop - s.time > 15
+        for _, at in ipairs(plan.blasts) do
+            free = free and (at < s.time + 1 or at > s.time + 15)
+        end
+        scene = scene or i > 1 and free and s
+    end
+    local a = M.new(c, plan.start, c.duration)
+    a.immune = 1e9
+    M.update(a, scene.time + 5, 0, 0)
+    local dealt = Power.cracks(a)
+    a.score.flow, a.score.guard, a.blow = 100, nil, nil
+    while not a.blow do
+        M.update(a, a.time + 1 / 120, 0, 0)
+        assert(a.time < scene.time + 7, "a full gauge never fires")
+    end
+    local b = a.blow
+    local function beat(t)
+        for _, x in ipairs(plan.beats) do
+            if math.abs(x - t) < 0.02 then
+                return true
+            end
+        end
+    end
+    assert(beat(b.time) and beat(b.land) and b.land - b.time >= balance.duel.travel)
+    assert(a.score.guard and a.score.flow < 100 and Power.cracks(a) == dealt, "it hit before it arrived")
+    M.update(a, b.land + 0.01, 0, 0)
+    assert(math.abs(Power.cracks(a) - dealt - 1) < 1e-6 and b.done, "a blow does no damage")
+    a.score.flow = 30
+    assert(Power.absorb(a, M.shape) and a.score.flow == 30 and not a.score.guard, "the shield failed")
+    assert(not Power.absorb(a, M.shape) and a.score.flow == 15, "one shield took two hits")
+end
+-- Before a drop the gauge waits, because there it hits harder.
+do
+    local at = plan.blasts[1]
+    local a = M.new(c, plan.start, c.duration)
+    a.immune = 1e9
+    M.update(a, at - balance.duel.wait + 0.1, 0, 0)
+    a.score.flow, a.blow = 100, nil
+    M.update(a, at + 0.02, 0, 0)
+    assert(not a.blow and a.blast.power == 100 and a.score.guard, "the drop lost its power")
+end
+
 -- A scene without a hit is clean, a hit or a used shield spoils it.
 do
     local a = M.new(level("normal"), plan.start, c.duration)
@@ -112,4 +159,4 @@ do
     assert(n == 1 and all == #plan.scenes)
 end
 assert(balance.duel.reach > 8 + require("music_run.steps").pad + 15, "the ring is hidden behind contact")
-print("PASS: close shots give power and the drop strikes back")
+print("PASS: a full gauge strikes on the beat, and the drop strikes harder")

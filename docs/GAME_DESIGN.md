@@ -37,11 +37,11 @@ How the song shows in the play:
 - **Calm picture:** at most two kinds of danger at once, the pattern and one accent. The more shots fly, the darker the scenery and the glow get.
 - **Silence:** everything freezes and nothing hurts.
 - **The Drop** grows: first gates, then a few notes between them, then whole columns. Like a gate, every column reaches the player on its note. A tunnel in the colours of the song gets brighter to the end.
-- **Drop:** the power of the player hits the machine, every shot in the air turns into points, and the song signs with a figure drawn by its own melody. The stage stays brighter for a few bars.
+- **Drop:** the power that is left of the player hits the machine, every shot in the air turns into points, and the song signs with a figure drawn by its own melody. The stage stays brighter for a few bars.
 
 ## Dancing
 
-Faint arrows drift through the room the way the melody pushes the pattern, and turn around with the tune. Whoever flies the same way from one beat to the next is in step. Every step adds a dot to a ring around the ship and a little power. Twelve steps send a wave that clears the shots nearby. A wrong beat costs one dot, flying against the song three. The arrows never show a way out, only the way of the song, so dancing is a risk that pays.
+Faint arrows drift through the room the way the melody pushes the pattern, and turn around with the tune. Whoever flies the same way from one beat to the next is in step. Every step leaves an arrow behind the ship and fills its ring, and a long dance fills it faster. A wrong beat shortens the dance a little, flying against the song a lot. The arrows never show a way out, only the way of the song, so dancing is a risk that pays.
 
 ## Fairness
 
@@ -82,14 +82,15 @@ The machine learns which way the player flees. It looks at the place it expects,
 | Covers the place where the ship is | Has to leave, waiting never works |
 | Bets on one way out | Takes another one, the claw shows which way it bets on |
 | Learns from every move | Flees left a few times and then goes right |
-| Was right | `READ YOU`, and it says which way it knew |
-| Was wrong | `MISREAD`, and power for the player |
-| Was wrong three times in a row | Stunned for one bar, time to breathe |
+| Bends to the place it bets on | Sees with one look at the body where not to go |
+| Was right | It lunges. `READ YOU`, and it says which way it knew |
+| Was wrong | It stumbles. `MISREAD`, and power for the player |
+| Was wrong three times in a row | It hangs down without light for one bar, time to breathe |
 
 The result screen tells how many guesses were right and which way the player fled most.
 
 ## Power and score
 
-A shot that passes within 44 pixels gives power, more on the beat, and clean time gives a little. At a drop all of it hits the machine. About 60 percent of all the power a song offers breaks it, on the last beat of its last hot scene, for a bonus. Full power also takes one hit. Rank and stars come from clean parts, hits, rhythm and retries. The result screen shows the heat of the song, every hit and every clean pattern. Each mode has its own records.
+There is one gauge, the ring around the ship. A shot that passes within 44 pixels fills it, more on the beat. So do steps in time, a fooled machine and, slowly, time without a hit. When it is full the ship strikes back by itself on the next beat: the figure of the song flies to the machine, takes the shots nearby along and tears armour off on the beat after. A shield stays, seen as a second ring, and takes one hit. Before a drop the gauge waits, because there all of it hits at once and clears the room. About 1.3 full gauges per minute break the machine, on the last beat of its last hot scene, for a bonus. A hit costs half of the gauge. Rank and stars come from clean parts, hits, rhythm and retries. The result screen shows the heat of the song, every hit and every clean pattern. Each mode has its own records.
 
 Long songs have checkpoints. Enter continues from the last one, R starts over.

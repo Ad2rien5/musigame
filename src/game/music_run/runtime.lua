@@ -626,7 +626,7 @@ function M.update(a, at, dx, dy)
             Mind.observe(a, scene)
         end
         if c.plan and c.plan.scenes and c.features.turn then
-            Dance.observe(a, require("music_run.orchestra").scene(c.plan, t), M.value, M.shape)
+            Dance.observe(a, require("music_run.orchestra").scene(c.plan, t), M.value)
         end
         for i = #a.active, 1, -1 do
             local e = a.active[i]
@@ -702,6 +702,7 @@ function M.update(a, at, dx, dy)
             Power.note(a, a.hp < hp)
             Power.bar(a, a.hp < hp)
             Power.blast(a, M.shape)
+            Power.counter(a, M.shape, require("music_run.orchestra").scene(c.plan, t))
             Power.finale(a, M.shape)
         end
         if c.plan and m.clean > clean then

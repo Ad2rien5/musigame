@@ -256,6 +256,14 @@ Measured cause: a song changed its attack about 15 times in three minutes. Each 
 - Both machines now come together only in the last hot scene. The peak before belongs to the great moment.
 - All songs were fitted again. The Director was not trained again, because its scenes and choices are the same.
 
+### 28. One gauge, a blow that is seen, and a body that reacts
+
+- Close shots, steps in time, a fooled machine and time without a hit fill one ring. The second ring of dots and its wave are gone.
+- A full ring fires on the beat by itself. The figure of the song flies to the machine, takes the shots nearby along and hits on the next beat. A shield for one hit stays.
+- The machine bends to the place it bets on, lunges when it was right, stumbles when it was fooled and hangs down while it is stunned.
+- Before, all power waited for a drop, so in many songs nothing answered the player for minutes. Now simulated players who never dance strike 0.7 to 1 times per minute, and one who always dances 1.9 times.
+- The songs were not fitted again, because the hits per minute stayed the same.
+
 ## Version 17
 
 ### Version 17 timing checks

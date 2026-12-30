@@ -547,6 +547,72 @@ local function blast(a)
     end
 end
 
+--- The blow of a full gauge: the melody of the song, folded into a star, flies to the
+-- machine and takes the shots nearby along. It hits on the beat.
+local function counter(a)
+    local b = a.blow
+    local since = b and a.time - b.time or 9
+    if since > 2.2 or since < 0 then
+        return
+    end
+    local long = b.land - b.time
+    local h = Body.heart(a, b.scene)
+    local function at(x, y, u)
+        return x + (h[1] - x) * u, y + (h[2] - y) * u
+    end
+    if since < 0.45 then
+        local u = since / 0.45
+        tint(mint, 0.9 * (1 - u))
+        g.setLineWidth(6 * (1 - u) + 1)
+        g.circle("line", b.x, b.y, 30 + (balance.duel.clear - 30) * math.sqrt(u))
+    end
+    if since < long then
+        local u = since / long
+        local x, y = at(b.x, b.y, u * u)
+        for i = 1, 10 do
+            local v = math.max(0, u - 0.035 * i)
+            local p, q = at(b.x, b.y, v * v)
+            tint(mint, 0.4 * (1 - i / 11))
+            g.circle("fill", p, q, 15 * (1 - i / 11))
+        end
+        for i, s in ipairs(b.shots) do
+            local w = math.max(0, math.min(1, (u - 0.012 * (i % 9)) / 0.9)) ^ 2
+            local p, q = at(s.x, s.y, w)
+            tint(mint, 0.9)
+            g.circle("fill", p, q, 6)
+        end
+        local mark, line = a.chart.plan.signature, {}
+        for i = 0, 47 do
+            local v = i / 48
+            local far = 24 * (0.7 + 0.6 * Signature.outline(mark, v * mark.arms))
+            line[2 * i + 1] = x + far * math.cos(2 * pi * v + 9 * since)
+            line[2 * i + 2] = y + far * math.sin(2 * pi * v + 9 * since)
+        end
+        g.setColor(1, 1, 1)
+        g.circle("fill", x, y, 13)
+        tint(mint)
+        g.setLineWidth(4)
+        g.polygon("line", line)
+        return
+    end
+    local u = (since - long) / 0.6
+    if u < 1 then
+        for i = 0, 1 do
+            tint(i == 0 and mint or { 1, 1, 1 }, (1 - u) ^ 1.5)
+            g.setLineWidth(9 * (1 - u) + 1)
+            g.circle("line", h[1], h[2], 30 + (190 - 60 * i) * math.sqrt(u))
+        end
+        for i = 1, 14 do
+            local v = 2 * pi * i / 14 + 0.3 * (i % 3)
+            local far = 60 + (120 + 50 * (i % 3)) * (1 - (1 - u) ^ 2)
+            local c, s = math.cos(v), math.sin(v)
+            tint(mint, 1 - u)
+            g.setLineWidth(3)
+            g.line(h[1] + far * c, h[2] + far * s, h[1] + (far + 26 * (1 - u)) * c, h[2] + (far + 26 * (1 - u)) * s)
+        end
+    end
+end
+
 --- The current of the song: faint dashes drift the way the melody pushes.
 local function current(a, scene)
     local c, t = a.chart, a.time
@@ -573,45 +639,28 @@ local function current(a, scene)
     end
 end
 
---- Steps in time fill a dotted ring around the ship. The full ring bursts.
+--- A step in time leaves a short trail of arrows behind the ship, longer in a long dance.
 local function dance(a)
     local d, p = a.dance, a.player
-    if not d then
+    local fresh = d and d.at and 1 - (a.time - d.at) / 0.4 or 0
+    if fresh <= 0 or not d.dx then
         return
     end
-    local steps = balance.dance.steps
     local k = Palette.of(a.chart.plan).beam
-    local fresh = d.at and math.max(0, 1 - (a.time - d.at) / 0.25) or 0
-    if d.row > 0 then
-        for i = 1, d.row do
-            local u = -pi / 2 + 2 * pi * (i - 1) / steps
-            g.setColor(k[1], k[2], k[3], i == d.row and 1 or 0.75)
-            g.circle(
-                "fill",
-                p.x + 30 * math.cos(u),
-                p.y + 30 * math.sin(u),
-                i == d.row and 3 + 3 * fresh or 3
-            )
-        end
-    end
-    local w = d.wave
-    if w and a.time - w.time < 0.9 then
-        local u = (a.time - w.time) / 0.9
-        g.setColor(k[1], k[2], k[3], 1 - u)
-        g.setLineWidth(6 * (1 - u) + 1)
-        g.circle("line", w.x, w.y, 30 + (balance.dance.reach - 30) * math.sqrt(u))
-        for _, s in ipairs(w.shots) do
-            tint(mint, 1 - u)
-            g.circle("fill", s.x, s.y, 7 * (1 - u))
-        end
-        label(24, "IN STEP", w.x - 100, w.y - 70 - 18 * u, { k[1], k[2], k[3], math.min(1, 2 - 2 * u) }, 200)
+    local dx, dy = d.dx, d.dy
+    g.setLineWidth(3)
+    for i = 1, math.min(4, 1 + math.floor(d.row / 3)) do
+        local x, y = p.x - dx * (40 + 15 * i), p.y - dy * (40 + 15 * i)
+        g.setColor(k[1], k[2], k[3], fresh * (1 - 0.18 * i))
+        g.line(x - 6 * dx - 9 * dy, y - 6 * dy + 9 * dx, x + 5 * dx, y + 5 * dy, x - 6 * dx + 9 * dy, y - 6 * dy - 9 * dx)
     end
 end
 
---- A full Flow ring paid for one hit. The shield bursts outward.
+--- Everything the player did to the machine, and the shield that took a hit.
 function V.power(a)
     wreck(a)
     blast(a)
+    counter(a)
     dance(a)
     local caught = a.caught
     if caught and a.time - caught.time < 1.1 then
@@ -858,7 +907,7 @@ function V.banner(a)
     end
     -- What the AI changes from here on, and why. Nothing else is written meanwhile.
     if scene.index == 1 then
-        hint = "Fly with the arrows. Steps in time fill the ring around you"
+        hint = "Fly with the arrows. Moving with them fills your ring"
     end
     local pick = a.coach and a.coach.picks[scene.index]
     local told = pick and a.time - pick.time or 9

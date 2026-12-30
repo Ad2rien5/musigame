@@ -1,8 +1,7 @@
 local balance = require("music_run.balance")
 local Power = require("music_run.power")
 -- Dancing with the song. The melody pushes every pattern one way and turns around with
--- the tune. Whoever flies the same way, beat after beat, is in step. Enough steps send a
--- wave that clears the shots nearby.
+-- the tune. Whoever flies the same way, beat after beat, is in step. Every step fills the gauge.
 local D = {}
 local rule = balance.dance
 
@@ -51,11 +50,11 @@ local function edge(p, dx, dy)
         or dy < -0.7 and p.y < 80 + w
 end
 
---- Judge the flight from beat to beat. `shape` is the motion of the shots.
-function D.observe(a, scene, value, shape)
+--- Judge the flight from beat to beat.
+function D.observe(a, scene, value)
     local d, beats, p = a.dance, a.chart.plan.beats, a.player
     if not d then
-        d = { row = 0, steps = 0, beats = 0, waves = 0, next = 1 }
+        d = { row = 0, steps = 0, beats = 0, next = 1 }
         while beats[d.next] and beats[d.next] < a.time do
             d.next = d.next + 1
         end
@@ -82,18 +81,13 @@ function D.observe(a, scene, value, shape)
     local far = (p.x - x) * dx + (p.y - y) * dy
     if far >= rule.far then
         d.row, d.steps, d.at = d.row + 1, d.steps + 1, a.time
-        a.score.flow = math.min(100, a.score.flow + rule.power)
+        d.dx, d.dy = dx, dy
+        -- The longer the dance, the more every step is worth.
+        Power.charge(a, rule.power + rule.row * math.min(8, d.row))
         a.score.points = a.score.points + 20 * a.score.mult
     elseif not edge(p, dx, dy) then
         -- One wrong beat does not end the dance, flying against the song does.
         d.row = math.max(0, d.row - (far < -rule.far and 3 or 1))
-    end
-    if d.row >= rule.steps then
-        d.row, d.waves = 0, d.waves + 1
-        local shots = Power.clear(a, shape, p.x, p.y, rule.reach)
-        a.score.flow = math.min(100, a.score.flow + rule.wave)
-        a.score.points = a.score.points + (300 + 20 * #shots) * a.score.mult
-        d.wave = { time = a.time, x = p.x, y = p.y, shots = shots }
     end
 end
 

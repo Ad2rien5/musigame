@@ -37,12 +37,10 @@ function S.graze(a)
     if a.chart.plan and a.chart.plan.scenes then
         local duel = balance.duel
         if s.grazes == 1 and not a.notice then
-            a.notice = { time = a.time, text = "CLOSE SHOTS GIVE POWER. IT FIRES AT THE DROP" }
+            a.notice = { time = a.time, text = "CLOSE SHOTS FILL YOUR RING. FULL, IT STRIKES BACK" }
         end
-        s.flow = math.min(
-            100,
-            s.flow + (perfect and duel.beat or duel.graze) * duel.share[a.chart.mode or "normal"]
-        )
+        local share = duel.share[a.chart.mode or "normal"]
+        s.flow = math.min(100, s.flow + (perfect and duel.beat or duel.graze) * share)
         s.points = s.points + (perfect and 60 or 25) * s.mult
         return
     end

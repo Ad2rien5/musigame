@@ -347,10 +347,66 @@ local function cast(a, scene)
     end
     return { t[scene.theme] }
 end
-local function stand(a, scene)
-    local theme = cast(a, scene)[1]
+
+--- What the body says about the mind game: how far it turns, how far it moves and how
+-- much light it has left. It bends to the place it has guessed, lunges when it was right,
+-- stumbles when it was fooled and hangs down while it is stunned.
+function B.pose(a, x, y)
+    local t, mind = a.time, a.coach and a.coach.mind
+    if not mind then
+        return 0, 0, 0, 1
+    end
+    local turn, dx, dy = 0, 0, 0
+    local function to(u, v, far)
+        local ex, ey = u - x, v - y
+        local long = math.max(1, math.sqrt(ex * ex + ey * ey))
+        dx, dy = dx + far * ex / long, dy + far * ey / long
+        return ex / long
+    end
+    local e = mind.pending
+    if e and e.guess and t < e.time then
+        local u = math.max(0, math.min(1, (t - e.guess.time) / 0.35))
+        u = u * u * (3 - 2 * u)
+        turn = -0.3 * u * to(e.claw[3], e.claw[4], 24 * u)
+    end
+    local caught = a.caught and t - a.caught.time or 9
+    if caught < 0.7 then
+        to(a.caught.x, a.caught.y, 46 * math.sin(pi * caught / 0.7) ^ 2)
+    end
+    local fooled = a.misread and t - a.misread.time or 9
+    if fooled < 1 then
+        local u = (1 - fooled) ^ 2
+        turn = turn + 0.6 * u * math.sin(15 * fooled)
+        to(a.misread.x, a.misread.y, -40 * u * math.min(1, 6 * fooled))
+    end
+    local light = 1
+    if Mind.stunned(a, t) then
+        local u = math.min(1, (t - a.stun.time) / 0.3, (a.stun.stop - t) / 0.3)
+        turn = turn + u * (0.42 + 0.07 * math.sin(5 * t))
+        dy, light = dy + 14 * u, 1 - 0.5 * u
+    end
+    return turn, dx, dy, light
+end
+
+-- In the middle of the room it stays where its shots start and only turns.
+local function place(a, theme)
     local x, y = Themes.at(theme, sim.value(a.chart, "tune", a.time))
-    return x, y, theme
+    local turn, dx, dy, light = B.pose(a, x, y)
+    if theme.from == "center" then
+        dx, dy = 0, 0
+    end
+    return x + dx, y + dy, turn, light
+end
+local function stand(a, scene)
+    return place(a, cast(a, scene)[1])
+end
+
+--- How hard the player has just hit it, from 1 down to 0.
+local function struck(a)
+    local t, b = a.time, a.blow
+    local drop = a.blast and t - a.blast.time or 9
+    local since = math.min(drop, b and t >= b.land and t - b.land or 9)
+    return since < 0.6 and (1 - since / 0.6) ^ 2 or 0
 end
 
 --- The edge from which a theme fires shows the melody as a line of light.
@@ -385,7 +441,7 @@ function body.own(a, scene, size, pulse)
     local colors, slide = Palette.of(c.plan), sim.value(c, "lead", a.time)
     local n, need = Power.cracks(a)
     local armour = Frame.armour(a, n, need)
-    local since = a.blast and a.time - a.blast.time or 9
+    local blow = struck(a)
     for i, theme in ipairs(cast(a, scene)) do
         local chorus = i == 2 or scene.theme == "chorus" or scene.theme == "duet"
         local color, other = colors.line, colors.beam
@@ -399,15 +455,15 @@ function body.own(a, scene, size, pulse)
         for _, name in ipairs(sides) do
             rail(c.plan.signature, name, theme, slide, color, size, ring)
         end
-        local x, y = Themes.at(theme, sim.value(c, "tune", a.time))
+        local x, y, turn, light = place(a, theme)
         local s = {
             x = x,
             y = y,
             angle = facing[theme.from] or 0,
-            lean = 0.16 * lean(a),
-            blow = since < 0.6 and (1 - since / 0.6) ^ 2 or 0,
+            lean = 0.16 * lean(a) + turn,
+            blow = blow,
             mark = c.plan.signature,
-            color = color,
+            color = { color[1] * light, color[2] * light, color[3] * light },
             other = other,
             size = math.max(0.01, size),
             -- In the middle it is as small as the part of it that hurts.
@@ -592,7 +648,8 @@ local looks = {
 }
 function B.eye(a, scene)
     if scene.theme then
-        return { stand(a, scene) }
+        local x, y = stand(a, scene)
+        return { x, y }
     end
     return eyes[scene.machine] or Machines.drums.kick
 end

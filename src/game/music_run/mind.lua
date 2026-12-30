@@ -1,4 +1,5 @@
 local balance = require("music_run.balance")
+local Power = require("music_run.power")
 local Steps = require("music_run.steps")
 -- The mind game. The machine learns which way this player flees. It reaches for the
 -- place where they are and on into the way it expects them to take, and closes both
@@ -172,7 +173,7 @@ local function judge(a, m, e)
         return
     end
     m.row, m.fooled = m.row + 1, (m.fooled or 0) + 1
-    a.score.flow = min(100, a.score.flow + rule.power)
+    Power.charge(a, rule.power)
     a.misread = { time = a.time, x = p.x, y = p.y, row = m.row }
     if m.row >= rule.row then
         -- Three in a row are too much for it. It skips one bar.

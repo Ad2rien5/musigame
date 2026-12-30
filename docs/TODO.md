@@ -4,6 +4,7 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 
 ## Next
 
+- [ ] Playtest the gauge: is it clear what fills it, is the blow felt, does the shield make it too easy, was the body of the machine noticed?
 - [ ] Playtest the great moment, the chorus room and the finale: are they the peak of the song, or do they come out of nowhere?
 - [x] Attacks changed before they could be understood, every 12 seconds. Now they stay for about 25 and tell a story in four parts.
 - [ ] Playtest the long scenes: is there time to learn an attack, does it grow enough, or does one stay too long?
@@ -14,12 +15,12 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 - [ ] Playtest the notes: which instrument did the bullets play, could the next wave be heard coming, is the Drop full or too much?
 - [ ] Playtest the Director again: was an answer noticed without being told, did its reason feel right?
 - [ ] Rewrite the tutorial, which still shows attacks of version 17. After that `barrage.lua`, `barrage_view.lua` and `hunters.lua` can go.
-- [ ] Look again at Hell. The simulated players finish none of 64 runs without checkpoints, on Relaxed 64 and on Normal 37. If people find it too hard, lower `fit.hits.hell` in `balance.lua` and design the songs again.
+- [ ] Look again at Hell. The simulated players finish 4 of 64 runs without checkpoints, on Relaxed 64 and on Normal 45. If people find it too hard, lower `fit.hits.hell` in `balance.lua` and design the songs again.
 
 ## Ideas, in this order, one per playtest
 
-- [ ] One gauge for close shots and dancing, with a blow of the player that can be seen.
-- [ ] The machine shows with its body that it read the player or was fooled.
+- [x] One gauge for close shots and dancing, with a blow of the player that can be seen.
+- [x] The machine shows with its body that it read the player or was fooled.
 
 ## Look and sound
 

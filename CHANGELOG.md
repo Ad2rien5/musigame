@@ -9,6 +9,7 @@
 - Close shots charge power. At a drop it strikes the machine and clears the room. Enough of it breaks the machine.
 - The AI Director acts again. It watches the first part of every scene. Then it can make the pattern calmer or fuller. The eye of the machine, a sound and a large line show it and say why. A tree trained on simulated players and a memory of earlier runs decide.
 - Waves turn, come back, wait in the air, wind and curl on the beat.
+- An attack stays for about 25 seconds and grows in four parts with two big strikes. Before, it changed every 12.
 - Levels play most of a song. Every song is fitted to all three modes by simulated players, so Hell is hard on each of them.
 - Dance with the song: flying the way the melody pushes fills a ring that clears the shots nearby.
 - The shape of a shot tells its instrument, and its tail stretches with the beat. The machine of a song is built from its mix and melody, plays with its limbs and loses armour with every blow.

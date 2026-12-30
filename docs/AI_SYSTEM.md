@@ -46,13 +46,13 @@ Before a big strike appears, `steps.lua` floods a grid of 48 × 24 cells through
 
 ## The Director answers the player
 
-`coach.lua` watches the first part of a scene, which always plays as the song wrote it. About a second before the pattern turns for the first time, on a bar line, it decides once. So the player sees the pattern before and after the answer. It keeps to it until the scene is over. Scenes last about twelve seconds, and the answer fills the last nine.
+`coach.lua` watches the first part of a scene, which always plays as the song wrote it. About a second before the pattern turns for the first time, on a bar line, it decides once. So the player sees the pattern before and after the answer. It keeps to it until the scene is over. Attacks last 20 to 35 seconds, and the answer fills about the last three quarters. The tree learns whether a hit follows within ten seconds, so its chance means the same in every scene.
 
 | Choice | What changes from the second part on | When it may come |
 | --- | --- | --- |
 | Plain | Nothing | Always |
-| Calm | 50 percent wider gaps, 15 percent slower, only the plain part of the pattern, silence on soft steps, every other guess of the machine | After a hit, or when earlier runs say this pattern is hard for the player. Never on Hell |
-| Grow | One part further, gaps 14 percent closer, 10 percent faster | After one scene without a hit, two on Relaxed, with more than half of the lives |
+| Calm | 50 percent wider gaps, 15 percent slower, at most one thing turned around, silence on soft steps, every other guess of the machine | After a hit, or when earlier runs say this pattern is hard for the player. Never on Hell |
+| Grow | One part further, gaps 14 percent closer, 10 percent faster | After one scene without a hit, with more than half of the lives |
 
 It works like this:
 
@@ -83,20 +83,20 @@ How well it predicts, for simulated players on 16 songs: 32 to 36 percent of all
 
 `scripts/coach_runs.lua` lets players with four different reaction times play every song in every mode. Their choices are **drawn by lot**. If the Director had chosen, calm scenes would follow hits, and the data would say that calm is dangerous. With a lot the difference between two choices is what the choice did.
 
-`analysis/train.py` learns two things from it: a tree on 25 inputs that judges the situation, and one number per choice that says how it changes the odds of a hit after the decision. Songs never appear on both sides of a split. There are 13,728 scenes from 32 private recordings and the 14 bundled songs, all with the attacks designed for them. On nine songs that chose neither the tree nor its depth, both together have a Brier score of 0.216, against 0.241 for always guessing the average. That is a modest advantage, and a hit in nine seconds is mostly chance. The effect of the choices points the same way on songs that were not used for training:
+`analysis/train.py` learns two things from it: a tree on 25 inputs that judges the situation, and one number per choice that says how it changes the odds of a hit after the decision. Songs never appear on both sides of a split. There are 6,912 scenes from 32 private recordings and the 14 bundled songs, all with the attacks designed for them. On nine songs that chose neither the tree nor its depth, both together have a Brier score of 0.207, against 0.244 for always guessing the average. That is a modest advantage, and a hit in ten seconds is mostly chance. The effect of the choices points the same way on songs that were not used for training:
 
 | Odds of a hit, compared with the plain scene | Training songs | Unseen songs |
 | --- | ---: | ---: |
-| Calm | 0.55 | 0.48 |
-| Grow | 1.42 | 1.21 |
+| Calm | 0.46 | 0.59 |
+| Grow | 1.19 | 1.54 |
 
 What the Director changes on 18 songs the tree had not seen, for four simulated players:
 
 | Mode | Runs finished without | With | Hits per minute without | With |
 | --- | ---: | ---: | ---: | ---: |
-| Relaxed | 71 of 72 | 71 | 0.24 | 0.33 |
-| Normal | 35 of 72 | 43 | 2.56 | 2.05 |
-| Hell | 11 of 72 | 11 | 4.77 | 5.04 |
+| Relaxed | 71 of 72 | 69 | 0.33 | 0.41 |
+| Normal | 33 of 72 | 47 | 2.35 | 1.83 |
+| Hell | 6 of 72 | 8 | 4.93 | 4.84 |
 
 The tree sees all three choices mixed. So the plain scene has a number of its own, and the game multiplies the odds of the tree with the number of the choice. An earlier version took the mix for the plain scene. It believed every player was in trouble and almost never let a scene grow.
 

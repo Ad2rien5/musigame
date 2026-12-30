@@ -197,7 +197,7 @@ local function allowed(a, scene, seen)
     local strong = a.hp > balance.lives / 2
     if not coach.fixed then
         list.calm = mode ~= "hell" and (seen.before + seen.source > 0 or seen.ratio >= 1.25)
-        list.grow = strong and seen.clean >= (mode == "easy" and 2 or 1)
+        list.grow = strong and seen.clean >= 1
     end
     -- The same answer never comes three times in a row.
     local one, two
@@ -326,6 +326,12 @@ end
 function C.outcome(a, pick)
     local s = a.chart.plan.scenes[pick.index]
     return between(a, pick.time, s.stop)
+end
+
+--- The hits right after a decision. The tree learns this, so it means the same in every
+-- scene, however long.
+function C.felt(a, pick)
+    return between(a, pick.time, pick.time + 10)
 end
 
 --- The decisions worth telling after a run, two at most, in the order they came.

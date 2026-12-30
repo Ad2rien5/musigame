@@ -67,7 +67,7 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
             for i, pick in pairs(coach and coach.picks or {}) do
                 local s = c.plan.scenes[i]
                 if not s.special and s.stop <= a.time then
-                    local n = Coach.outcome(a, pick)
+                    local n = Coach.felt(a, pick)
                     picks[pick.choice] = (picks[pick.choice] or 0) + 1
                     -- Nobody plays without moving, so that player only checks the result.
                     if not model and p[2] ~= "still" then

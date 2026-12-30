@@ -828,7 +828,7 @@ function V.banner(a)
     if healed < 1.6 then
         label(
             14,
-            "CLEAN SCENE   +1",
+            "NO HIT   +1",
             320,
             24,
             { mint[1], mint[2], mint[3], math.min(1, 3.2 - 2 * healed) },

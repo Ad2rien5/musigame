@@ -18,18 +18,19 @@ Two simulated players with endless lives, each on 32 local and 14 bundled songs:
 
 | Mode | Hits per minute, median song | Easiest song | Hardest song |
 | --- | ---: | ---: | ---: |
-| Relaxed | 1.5 | 0.7 | 2.5 |
-| Normal | 2.4 | 1.3 | 4.3 |
-| Hell | 5.2 | 3.4 | 7.2 |
+| Relaxed | 1.2 | 0.8 | 2.3 |
+| Normal | 2.5 | 1.5 | 3.9 |
+| Hell | 5.4 | 3.1 | 8.4 |
 
-Before, the songs lay between 0.9 and 8.1 on Hell, and some were easier there than on Normal. Now Hell hits more often than Normal on all 46, on one short song only 17 percent more.
+Before, the songs lay between 0.9 and 8.1 on Hell, and some were easier there than on Normal. Now Hell hits at least 20 percent more often than Normal on all 46.
 
 - A level lasts 186 seconds on the median song and 244 at most. The shortest is a recording of 32 seconds.
-- Four players with real lives finish 63, 38 and 2 of 64 runs on 16 songs, from Relaxed to Hell, without going back to a checkpoint. It was 62, 45 and 26 before.
-- Players that stand still finish none of these runs. During training one of them came through a single song on Relaxed.
-- 828 checks, on 46 songs in all modes with every answer of the Director, with and without guesses of the machine, found no moment without a way out.
-- 6,714 of 6,841 strikes land on the beat or half beat, all are announced.
-- 77 to 82 percent of the waves leave on a note. It was 85 before shots could turn.
+- An attack stays for 25 seconds on the median, where it was 12. A song changes its scene 2.2 times a minute instead of about 4.6.
+- Four players with real lives finish 62, 36 and 0 of 64 runs on 16 songs, from Relaxed to Hell, without going back to a checkpoint. It was 62, 45 and 26 before.
+- Players that stand still finish none of these runs. During training four of their 108 runs came through.
+- 414 checks, on 46 songs in all modes with every answer of the Director and with guesses of the machine, found no moment without a way out.
+- 6,823 of 6,917 strikes land on the beat or half beat, all are announced.
+- 68 to 88 percent of the waves leave on a note, depending on the songs and the mode.
 
 ## Before the longer songs, on 32 local songs
 

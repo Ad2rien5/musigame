@@ -34,7 +34,7 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
             not before or before.machine ~= scene.machine or scene.machine == "own",
             "an idea followed itself"
         )
-        assert(scene.stop - scene.time < (i == #plan.scenes and 21 or 18) and Machines.info[scene.machine])
+        assert(scene.stop - scene.time < 50 and Machines.info[scene.machine])
         rests = rests + (scene.special and 1 or 0)
         assert(not scene.special or not ideas[scene.machine], "a rest came twice")
         -- The two themes of the song are two ideas.
@@ -50,10 +50,32 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
         waves = waves + ((q.shot == "shape" or q.shot == "sign") and 1 or 0)
         assert(q.impactTime - q.warningTime >= 0.85 - 1e-6 and q.impactTime < q.scene.stop)
         if q.drum and not q.scene.special then
-            assert(not big[q.scene], "a scene ends with one strike only")
-            big[q.scene] = true
+            -- One in the middle of a long scene, one at its end.
+            big[q.scene] = big[q.scene] or {}
+            table.insert(big[q.scene], q.impactTime)
         end
     end
+    for scene, list in pairs(big) do
+        table.sort(list)
+        assert(#list <= 2 and (#list < 2 or list[2] - list[1] > 5), "big strikes crowd a scene")
+        assert(#list < 2 or scene.stop - scene.time >= balance.scene.least)
+    end
+    -- An attack stays long enough to be learned, and it always has something new to show.
+    local held, attacks = 0, 0
+    for _, scene in ipairs(plan.scenes) do
+        if not scene.special then
+            held, attacks = held + scene.stop - scene.time, attacks + 1
+            if scene.stop - scene.time >= balance.scene.least then
+                assert(#scene.parts >= 3, "a long scene repeats itself")
+            end
+            local last
+            for _, q in ipairs(scene.shapes) do
+                assert(not last or q.time - last < 6.5, "the pattern falls silent")
+                last = q.time
+            end
+        end
+    end
+    assert(held / attacks >= balance.scene.least, "the attacks change too often")
     assert(heard / #plan.events >= 0.9, "the pattern ignores the song")
     size[mode] = waves
 end
@@ -124,7 +146,7 @@ do
     for _, scene in ipairs(c.plan.scenes) do
         blasts = blasts + (scene.blast and 1 or 0)
         if scene.parts and #scene.bars >= 4 then
-            assert(#scene.parts == 3 and scene.parts[1].level == (scene.visit > 1 and 2 or 1))
+            assert(#scene.parts >= 3 and scene.parts[1].level == (scene.visit > 1 and 2 or 1))
         end
     end
     assert(signs == blasts and signs > 0, "a blow without the figure of the song")
@@ -306,7 +328,7 @@ for mode, wide in pairs(need) do
 end
 
 -- A strike is harmless before its drum, complete on it, and gone soon after. A
--- clean scene gives a life back on the relaxed mode.
+-- clean stretch gives a life back on the relaxed mode.
 do
     local c = level("easy")
     local a = M.new(c, c.plan.start, c.duration)
@@ -327,10 +349,10 @@ do
     assert(a.hp == 6)
     M.update(a, at, 0, 0)
     assert(a.hp == 5 and a.struck.voice == "equalizer" and e.stop - at < 0.3)
-    M.update(a, c.plan.scenes[1].stop + 0.1, 0, 0)
-    assert(a.hp == 5, "a hit scene healed")
-    M.update(a, c.plan.scenes[2].stop + 0.1, 0, 0)
-    assert(a.hp == 6, "a clean scene gives a life back")
+    M.update(a, at + balance.duel.stretch - 1, 0, 0)
+    assert(a.hp == 5, "a life came back too early")
+    M.update(a, at + balance.duel.stretch + 5, 0, 0)
+    assert(a.hp == 6, "a clean stretch gives a life back")
 end
 -- The ship is hit when its circle meets the drawn edge, also at corners.
 do

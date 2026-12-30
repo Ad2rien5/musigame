@@ -118,6 +118,81 @@ local function drops(plan, scenes)
     end
 end
 
+--- Heat, style and the hottest scene of a list.
+local function read(c, plan, scenes, v)
+    local climax
+    for i, scene in ipairs(scenes) do
+        local sum, n = 0, 0
+        for _, bar in ipairs(scene.bars) do
+            bar.heat = v(c, "heat", (bar.time + bar.stop) / 2)
+            sum, n = sum + bar.heat, n + 1
+        end
+        scene.index, scene.heat, scene.star = i, sum / n, plan.profile.difficulty
+        if not scene.special then
+            climax = (not climax or scene.heat > climax.heat) and scene or climax
+        end
+    end
+    plan.scenes, plan.climax = scenes, climax or scenes[1]
+    for i, scene in ipairs(scenes) do
+        scene.style, scene.blast = Voices.style(scenes, i, plan.climax), nil
+    end
+    drops(plan, scenes)
+end
+
+--- An attack needs time to be understood, to grow and to end. So pieces of the song that
+-- belong together become one long scene. A new one only begins where the music really
+-- changes: at a chorus, at its end, at a rest, or when a scene gets too long.
+local function join(plan, cells)
+    local rule, out = balance.scene, {}
+    local function long(s)
+        return s.stop - s.time
+    end
+    local function take(into, s)
+        for _, bar in ipairs(s.bars) do
+            into.bars[#into.bars + 1] = bar
+        end
+        into.stop, into.rest = s.stop, s.rest
+    end
+    for _, s in ipairs(cells) do
+        local last = out[#out]
+        local loud = s.style.name == "chorus"
+        local new = not last
+            or s.special
+            or last.special
+            or (s.blast or loud ~= last.loud) and long(last) >= rule.least
+            or long(last) + long(s) > rule.most
+        if new then
+            s.loud = loud
+            out[#out + 1] = s
+        else
+            take(last, s)
+        end
+    end
+    -- What is left over is too short to say anything, so it goes to a neighbour.
+    local i = 1
+    while out[i] do
+        local s, before, after = out[i], out[i - 1], out[i + 1]
+        if s.special or long(s) >= rule.least then
+            i = i + 1
+        elseif before and not before.special and long(before) + long(s) <= rule.stretch then
+            take(before, table.remove(out, i))
+        elseif after and not after.special and long(after) + long(s) <= rule.stretch then
+            take(s, table.remove(out, i + 1))
+        else
+            i = i + 1
+        end
+    end
+    for _, s in ipairs(out) do
+        for k = #plan.parts, 1, -1 do
+            if (s.time + s.stop) / 2 >= plan.parts[k].time - 0.3 then
+                s.phase = plan.parts[k]
+                break
+            end
+        end
+    end
+    return out
+end
+
 function O.compose(c, plan, v)
     local list = bars(c, plan)
     if #list == 0 then
@@ -125,28 +200,21 @@ function O.compose(c, plan, v)
         return {}
     end
     Tempo.read(c, plan)
+    -- Small pieces first. They find the places for the rests, then they grow together.
     local star, scenes = plan.profile.difficulty, stage(plan, list, 8, 12)
-    local climax
-    for _, scene in ipairs(scenes) do
-        local sum, n = 0, 0
-        for _, bar in ipairs(scene.bars) do
-            bar.heat = v(c, "heat", (bar.time + bar.stop) / 2)
-            sum, n = sum + bar.heat, n + 1
-        end
-        scene.heat, scene.star = sum / n, star
-        climax = (not climax or scene.heat > climax.heat) and scene or climax
-    end
-    plan.scenes, plan.climax = scenes, climax
+    read(c, plan, scenes, v)
+    Show.cast(c, plan, v)
+    scenes = join(plan, scenes)
+    read(c, plan, scenes, v)
+    local climax = plan.climax
     plan.cast = Machines.cast(plan.profile)
     plan.signature = Signature.read(c, plan.profile, list, climax.bars, v)
-    for i, scene in ipairs(scenes) do
+    for _, scene in ipairs(scenes) do
         scene.groove = Groove.read(c, scene.bars, v)
-        scene.style = Voices.style(scenes, i, climax)
         scene.clear = scene.stop - 0.2
     end
     hang(c, plan, scenes)
-    drops(plan, scenes)
-    Show.cast(c, plan, v)
+    Show.cast(c, plan, v, true)
     Show.arrange(plan)
     Show.acts(plan)
     for i, scene in ipairs(scenes) do

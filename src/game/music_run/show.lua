@@ -63,8 +63,9 @@ end
 
 --- Give every scene an idea. The chorus keeps its own, no idea follows itself,
 -- and one that was just used waits until the others had their turn. At most
--- every fourth scene is a rest from the bullets, and no rest comes twice.
-function S.cast(c, plan, v)
+-- every sixth piece of the song is a rest from the bullets, with room around it for whole
+-- attacks. `settled` keeps the rests that were found and only casts the rest again.
+function S.cast(c, plan, v, settled)
     local used, chorus, rests = {}, {}, 0
     for i, scene in ipairs(plan.scenes) do
         local before = plan.scenes[i - 1]
@@ -73,17 +74,22 @@ function S.cast(c, plan, v)
         for _, idea in ipairs(S.ideas) do
             local x = max(-1.5, min(1.5, fits[idea])) - 1.7 * (used[idea] or 0)
             local free = not before or before.machine ~= idea
-            if special[idea] then
+            if settled and scene.special then
+                free = idea == scene.special
+            elseif special[idea] then
+                local early = plan.scenes[i - 2]
                 free = free
-                    and i > 1
-                    and i < #plan.scenes
+                    and not settled
+                    and i > 2
+                    and i < #plan.scenes - 1
+                    and not early.special
                     and #scene.bars >= 3
                     and (used[idea] or 0) < 1 + floor(#plan.scenes / 12)
                     and not before.special
                 -- Shots have to be in the air when the player strikes back, and the
                 -- song signs right after that.
                 free = free and not plan.scenes[i + 1].blast and not scene.blast
-                free = free and 4 * (rests + 1) <= #plan.scenes and scene ~= plan.climax
+                free = free and 6 * (rests + 1) <= #plan.scenes + 2 and scene ~= plan.climax
                 free = free and (idea == "rush" or not loud) and not (idea == "spot" and scene.heat > 0.75)
             elseif loud then
                 -- A long chorus takes turns between two patterns of its own.
@@ -168,7 +174,7 @@ local acts = {
     meet = { gap = 1.12, wait = 1, alone = true, silent = true },
     grow = { gap = 1, wait = 1 },
     peak = { gap = 1, wait = 1 },
-    breathe = { gap = 1.25, wait = 1.4, alone = true },
+    breathe = { gap = 1.15, wait = 1.2, alone = true },
 }
 
 --- The theme of one wave. At the peak both take turns.
@@ -323,6 +329,32 @@ local function play(c, plan, scene, v, beats, space, from, to)
     return list or beats
 end
 
+--- When the instrument is silent for long, soft waves on the beat carry the pattern on.
+-- `beats` only holds places where the song sounds, so real silence stays silent.
+local function bridge(list, beats, wait)
+    local out, i = {}, 1
+    local function fill(from, to)
+        if to - from <= max(2.4, 2 * wait) then
+            return
+        end
+        for _, h in ipairs(beats) do
+            if h.time - from >= max(1.2, wait) - 0.05 and to - h.time >= max(1.2, wait) - 0.05 then
+                out[#out + 1] = { time = h.time, at = h.at, thin = true }
+                from = h.time
+            end
+        end
+    end
+    local last = beats[1] and beats[1].time - max(1.2, wait)
+    while list[i] do
+        fill(last, list[i].time)
+        out[#out + 1], last, i = list[i], list[i].time, i + 1
+    end
+    if last then
+        fill(last, beats[#beats].time + max(1.2, wait))
+    end
+    return out
+end
+
 --- The moment when the clock that moves the shots reaches a value.
 local function when(c, clock, t)
     local list = c.features.flowClock
@@ -422,11 +454,12 @@ local function tune(scene, mode, force)
 end
 
 --- A scene tells its pattern in parts of whole bars: first plain, then with one
--- thing turned around, then both together. A pattern that comes back starts
--- with the turn and grows by one part, so it is known but never the same.
+-- thing turned around, then both together, and at last in full. A pattern that comes back
+-- starts with the turn, so it is known but never the same.
 local function course(scene, count)
     local parts, back = {}, scene.visit > 1 and 1 or 0
-    local n = count < 3 and 2 or 3
+    local long = scene.stop - scene.time >= balance.scene.least
+    local n = count < 3 and 2 or long and back == 0 and count > 6 and 4 or 3
     for i = 1, min(n, count) do
         local bar = scene.bars[floor((i - 1) * count / n) + 1]
         parts[i] = { time = bar.time, level = (n == 2 and i == 2 and 3 or i) + back }
@@ -503,6 +536,18 @@ function S.compose(c, plan, v, only)
             do
                 strike = strike or h
             end
+            scene.parts = course(scene, #scene.bars - (strike and 1 or 0))
+            -- A long scene has a big strike in its middle as well. It ends the first half.
+            local middle
+            local big = #scene.bars > 5 and not act.alone and idea ~= "lasers"
+            if big and scene.stop - scene.time >= balance.scene.least and #scene.parts > 2 then
+                local turn = scene.parts[3].time
+                for _, bar in ipairs(scene.bars) do
+                    if math.abs(bar.stop - turn) < 0.05 then
+                        middle = moments(c, scene, v, 0.3, bar.time + 0.2, bar.stop - 0.2)[1]
+                    end
+                end
+            end
             local stop = strike and strike.time - 0.55 * mode.warn
                 or after and after.special and to - 0.8
                 or after and after.blast and scene.stop
@@ -544,8 +589,20 @@ function S.compose(c, plan, v, only)
                 end
             end
             local list = flow(c, plan, scene, v, wait, from, stop)
-            list = play(c, plan, scene, v, list, wait, from, stop)
-            scene.parts = course(scene, #scene.bars - (strike and 1 or 0))
+            local notes = play(c, plan, scene, v, list, wait, from, stop)
+            if notes ~= list then
+                local half = unit * max(1, ceil(0.6 * wait / unit))
+                list = bridge(notes, flow(c, plan, scene, v, half, from, stop), 0.7 * wait)
+            end
+            if middle then
+                -- The pattern holds its breath around the strike.
+                local kept = {}
+                for _, h in ipairs(list) do
+                    local near = h.time > middle.time - 0.55 * mode.warn and h.time < middle.time + 0.2
+                    kept[#kept + 1] = not near and h or nil
+                end
+                list = kept
+            end
             local part, reached = 1, 9
             for i, h in ipairs(list) do
                 local turned = false
@@ -553,7 +610,7 @@ function S.compose(c, plan, v, only)
                     part, turned = part + 1, true
                 end
                 local level = scene.act == "meet" and part == 1 and 1
-                    or min(act.alone and 2 or 4, scene.parts[part].level)
+                    or min(act.alone and (part > 2 and 3 or 2) or 4, scene.parts[part].level)
                 emit({
                     shot = "shape",
                     unit = unit,
@@ -587,6 +644,8 @@ function S.compose(c, plan, v, only)
             local ahead = Mind.lead(plan)
             for _, h in ipairs(act.silent and {} or snares(mode.guess * plan.beat, ahead + 0.3)) do
                 local free = not strike or h.time < strike.time - mode.warn - 0.6
+                free = free
+                    and not (middle and h.time > middle.time - mode.warn - 0.6 and h.time < middle.time + ahead + 0.5)
                 for i, bar in ipairs(idea == "lasers" and scene.bars or {}) do
                     -- Beams burn for two bars and rest for one.
                     local rests = (i - (scene.blast and 2 or 1)) % 3 == 2
@@ -612,12 +671,15 @@ function S.compose(c, plan, v, only)
                     end
                 end
             end
-            if strike then
-                emit({
-                    drum = strike.voice,
-                    impactTime = strike.time,
-                    step = scene.index + (chorus and 1 or 0),
-                }, strike.time - Steps.rise, mode.warn)
+            for k = 1, 2 do
+                local hit = k == 1 and strike or k == 2 and middle
+                if hit then
+                    emit({
+                        drum = hit.voice,
+                        impactTime = hit.time,
+                        step = scene.index + (chorus and 1 or 0) + k - 1,
+                    }, hit.time - Steps.rise, mode.warn)
+                end
             end
         end
     end

@@ -84,8 +84,8 @@ for star = 1, 5 do
         local function pace(s)
             return (M.value(g, "flowClock", s.stop) - M.value(g, "flowClock", s.time)) / (s.stop - s.time)
         end
-        assert(all[1].heat < 0.45 and not all[1].special)
-        assert(top.index > 1 and top.heat > all[1].heat + 0.25 and top.heat > all[#all].heat)
+        assert(all[1].heat < 0.6 and not all[1].special)
+        assert(top.index > 1 and top.heat > all[1].heat + 0.08 and top.heat > all[#all].heat)
         assert(pace(top) <= 1.01, "the clock outruns the song")
         local list = {}
         for _, point in ipairs(g.plan.route.points) do

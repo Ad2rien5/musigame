@@ -15,12 +15,14 @@ return {
     },
     -- The duel. A shot that passes within `reach` of the ship gives `graze` power, more on the beat, and a clean
     -- second gives `calm`. Full power is 100. `toughness` is the share of all power that breaks the machine.
+    -- `stretch` seconds without a hit give a life back.
     duel = {
         reach = 44,
         graze = 2.5,
         beat = 4,
         calm = 0.5,
         toughness = 0.6,
+        stretch = 12,
         share = { easy = 1.2, normal = 0.8, hell = 0.6 },
     },
     -- The show. `speed` of a shot in pixels per second and `gap` between the middles of two shots, `rows` the
@@ -41,6 +43,9 @@ return {
         most = 1.9,
         tries = 4,
     },
+    -- How long an attack stays: at least `least` seconds unless the music leaves no room, `most` when pieces
+    -- are put together, `stretch` when a leftover joins them.
+    scene = { least = 19, most = 34, stretch = 38 },
     story = { slide = 40, chorus = { 1.07, 1 }, verse = { 0.95, 1.08 }, sign = 0.8 },
     show = {
         easy = {
@@ -105,7 +110,7 @@ return {
     -- silent. `target` is the chance of a hit it aims for, `margin` how far off it has to be before anything changes.
     -- Who stays in a circle of `place` pixels waits. The AI decides `lead` seconds ahead.
     coach = {
-        calm = { gap = 1.5, speed = 0.85, level = 0, most = 1, guesses = 2, mute = true },
+        calm = { gap = 1.5, speed = 0.85, level = 0, most = 2, guesses = 2, mute = true },
         plain = { gap = 1, speed = 1, level = 0, most = 4 },
         grow = { gap = 0.86, speed = 1.1, level = 1, most = 4 },
         target = { easy = 0.35, normal = 0.38, hell = 0.58 },

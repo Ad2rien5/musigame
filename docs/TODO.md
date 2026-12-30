@@ -4,6 +4,8 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 
 ## Next
 
+- [x] Attacks changed before they could be understood, every 12 seconds. Now they stay for about 25 and tell a story in four parts.
+- [ ] Playtest the long scenes: is there time to learn an attack, does it grow enough, or does one stay too long?
 - [ ] Playtest the dance, the new flights and the fitted modes: is Hell hard on every song, is Relaxed still relaxed, are the arrows help or noise?
 - [ ] Playtest version 18: did the melody lead the bullets? Did the change inside a scene help or confuse? Did the chorus grow? Did two songs feel different?
 - [ ] Playtest own songs of several kinds: do they feel like different fights, is the screen calmer, can the opening, the peak and the end be felt?
@@ -11,7 +13,7 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 - [ ] Playtest the notes: which instrument did the bullets play, could the next wave be heard coming, is the Drop full or too much?
 - [ ] Playtest the Director again: was an answer noticed without being told, did its reason feel right?
 - [ ] Rewrite the tutorial, which still shows attacks of version 17. After that `barrage.lua`, `barrage_view.lua` and `hunters.lua` can go.
-- [ ] Look again at Hell. The simulated players finish 2 of 64 runs without checkpoints, on Relaxed 63 and on Normal 38. If people find it too hard, lower `fit.hits.hell` in `balance.lua` and design the songs again.
+- [ ] Look again at Hell. The simulated players finish none of 64 runs without checkpoints, on Relaxed 62 and on Normal 36. If people find it too hard, lower `fit.hits.hell` in `balance.lua` and design the songs again.
 
 ## Ideas, in this order, one per playtest
 

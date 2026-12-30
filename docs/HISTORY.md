@@ -236,6 +236,19 @@ Playtest: every part should become better still. Pictures of two songs side by s
 - It plays every wave with a limb and is thrown back by it. Nine plates of armour replace the ring that showed its life.
 - Nothing about contact, attacks or difficulty changed, so the Director was not trained again.
 
+### 26. Time to see an attack
+
+Playtest: too many sequences. Before an attack made sense or a choreography could be seen, the next one came.
+
+Measured cause: a song changed its attack about 15 times in three minutes. Each one stayed for 12 seconds, and the answer of the Director and the change of scene took their part of that.
+
+- Pieces of the song that belong together are joined. An attack stays for 25 seconds on the median and only ends where the music changes.
+- It tells a story in four parts: plain, one thing turned, both together, in full. A big strike ends the first half and another one the scene.
+- Rests come less often and never cut a short piece out of the song.
+- Some patterns fell silent for up to six seconds while their instrument rested. Soft waves on the beat now carry them on.
+- Lives come back for 12 seconds without a hit, because a whole scene is too long to ask for.
+- All 46 songs were fitted to their modes again, and the Director was trained again. It now learns hits within ten seconds, which means the same in every scene.
+
 ## Version 17
 
 ### Version 17 timing checks

@@ -408,7 +408,8 @@ end
 -- ---------------------------------------------------------------- Trying
 
 --- A chart that holds one scene only, played by the machine under test.
-local function rehearse(c, scene, themes, change)
+-- With `short` it is only played as long as it takes to show all its parts.
+local function rehearse(c, scene, themes, change, short)
     local plan, own = {}, {}
     for k, v in pairs(c.plan) do
         plan[k] = v
@@ -423,7 +424,16 @@ local function rehearse(c, scene, themes, change)
     for i, s in ipairs(c.plan.scenes) do
         plan.scenes[i] = s == scene and own or s
     end
-    plan.start, plan.finish = max(0, scene.time - 1), min(c.plan.finish, scene.stop)
+    if short and scene.stop - scene.time > 14 then
+        own.bars = {}
+        for i, bar in ipairs(scene.bars) do
+            own.bars[i] = bar.stop - scene.time <= 14 and bar or nil
+        end
+        own.stop = #own.bars > 2 and own.bars[#own.bars].stop or scene.stop
+        own.bars = #own.bars > 2 and own.bars or scene.bars
+        own.clear = own.stop - 0.2
+    end
+    plan.start, plan.finish = max(0, scene.time - 1), min(c.plan.finish, own.stop)
     plan.events = Show.compose(c, plan, sim.value, { own })
     local chart = setmetatable({ plan = plan, selectedStart = plan.start }, { __index = c })
     return chart
@@ -442,7 +452,7 @@ local function try(c, scenes, themes, change, worth)
     local out, charts = { hits = 0, seconds = 0, lost = 0, idle = 0 }, {}
     for i, scene in ipairs(scenes) do
         change.visit = i
-        local chart = rehearse(c, scene, themes, change)
+        local chart = rehearse(c, scene, themes, change, true)
         charts[i] = chart
         local a = sim.new(chart, chart.plan.start, c.duration)
         a.player.y = 560

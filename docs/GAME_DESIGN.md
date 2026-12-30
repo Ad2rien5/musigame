@@ -6,7 +6,7 @@ It is a bullet hell, and it stays one. Movement is the only input besides Shift 
 
 ## A song is a fight
 
-The song is cut into scenes of 8 to 18 seconds at its bar lines. Each scene has one idea, chosen by its sound. Four of five are bullet patterns, the others are a change from them and come once, in long songs twice.
+The song is cut into scenes at its bar lines. An attack stays for about 20 to 35 seconds, long enough to be learned, to grow and to end. A new one begins only where the music changes: at a chorus, at its end, at a rest, or when a scene gets too long. The rests, which are gates, cover and a spotlight, last about 12 seconds, come at most after every second attack and never close together.
 
 A level is most of the song: 85 percent of it, but at least two and a half minutes and at most four and a half. Shorter songs are played whole.
 
@@ -28,7 +28,7 @@ How the song shows in the play:
 - **The machine plays:** drums dent, strings swing, columns jump and the record lights up with every wave they send.
 - **Melody:** up pushes the pattern one way and down the other, at most 40 pixels per beat. The machine leans along.
 - **Acts:** the song introduces its main theme alone, lets it grow and adds accents, opens up at the drop and the chorus, takes a breath after every peak, and plays both themes at once at its climax. One known machine visits, once.
-- **Form:** a scene has up to three parts at bar lines: plain, one thing turned around, both together. A pattern that comes back starts one part further. A chorus flies about 18 percent faster than a verse and stands a little closer.
+- **Form:** a scene has up to four parts at bar lines: plain, one thing turned around, both together, in full. A big strike ends the first half, and another one ends the scene. A pattern that comes back starts one part further. Where its instrument is silent for more than about two seconds, soft waves on the beat carry the pattern on. A chorus flies about 18 percent faster than a verse and stands a little closer.
 - **Own attacks:** every song has three attacks: two take turns in the verses, one owns the chorus. They never come from the same side and never fly the same way. Their machine is drawn by the melody. In one of them the way out moves right or up with high notes and back with low ones. It is never marked.
 - **Flights:** a wave flies straight, turns on a beat, comes back, stands still in the air for a moment, winds, or curls. A whole line does the same thing, so it stays a line.
 - **Calm picture:** at most two kinds of danger at once, the pattern and one accent. The more shots fly, the darker the scenery and the glow get.
@@ -59,7 +59,7 @@ The song sets the rhythm and one to five stars. The mode sets how much flies.
 | Beats between two guesses, at least | 16 | 10 | 9 |
 | Seconds the claw is visible before it closes | 1.2 | 1 | 0.85 |
 | Warning before a big strike, seconds | 1.4 | 1.15 | 0.95 |
-| A clean scene gives a life back | always | at a peak | at a peak |
+| 12 seconds without a hit give a life back | always | at a peak | at a peak |
 | Hits per minute the song is fitted to, three stars | 0.9 | 2.6 | 5.5 |
 
 The table is where every song starts. Then the song is fitted to each mode: simulated players play all of it, and its shots get closer and faster, or wider and slower, until they are hit as often as the mode wants. Before that, Hell ranged from 0.9 to 8.1 hits per minute, and on some songs it was easier than Normal.

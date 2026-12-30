@@ -90,8 +90,14 @@ function P.bar(a, hit)
             if a.from <= bar.time + 0.1 and (mine.spoiled or -9) < bar.time then
                 -- Clean time fills the shield.
                 a.score.flow = math.min(100, a.score.flow + balance.duel.calm * (bar.stop - bar.time))
-                if b == #scene.bars and (mine.spoiled or -9) < scene.time and a.from <= scene.time + 0.1 then
-                    mine.clean = true
+                local whole = b == #scene.bars
+                    and (mine.spoiled or -9) < scene.time
+                    and a.from <= scene.time + 0.1
+                mine.clean = whole or mine.clean
+                -- A long scene pays for every stretch without a hit, a short one at its end.
+                local since = math.max(scene.time, a.from, mine.spoiled or 0, mine.healed or 0)
+                if bar.stop - since >= balance.duel.stretch or whole and not mine.healed then
+                    mine.healed = bar.stop
                     P.heal(a, scene)
                 end
             end

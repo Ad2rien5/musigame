@@ -14,7 +14,7 @@ function S.complete(s, e)
     end
 end
 function S.hit(s)
-    s.mult, s.streak, s.flow = 1, 0, 0.5 * s.flow
+    s.mult, s.streak = 1, 0
 end
 --- A shot passed close by, or the rim of a gate for its own `gain`. On the beat it is
 -- worth more.
@@ -35,13 +35,10 @@ function S.graze(a, gain)
         a.notice = {
             time = a.time,
             title = "CLOSE",
-            text = "Close shots fill your ring. A full one is yours to strike with",
+            text = "Skimming a bullet is a small bonus. The music fills your ring anyway",
         }
     end
-    s.flow = math.min(
-        100,
-        s.flow + (gain or perfect and duel.beat or duel.graze) * duel.share[a.chart.mode or "normal"]
-    )
+    s.flow = math.min(100, s.flow + (gain or perfect and duel.beat or duel.graze))
     s.points = s.points + (perfect and 60 or 25) * s.mult
 end
 -- The three stars of a song, in every mode: finish it, break the machine, take at most

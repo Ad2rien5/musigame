@@ -4,8 +4,9 @@ local Report = require("music_run.report")
 local Voices = require("music_run.voices")
 local balance = require("music_run.balance")
 local rule = balance.duel
--- There is one gauge. Close shots, clean seconds and a fooled machine all fill it. A
--- full one belongs to the player: strike the machine with Space, twice as hard on the
+-- There is one gauge, and the music fills it: every beat adds a step while the player
+-- is not hit. Close shots and a fooled machine add a little on top. A full one belongs
+-- to the player: strike the machine with Space, twice as hard on the
 -- beat, keep it as a shield for one hit, or save it for the next drop.
 local P = { reach = 210, mercy = 150 }
 
@@ -79,8 +80,29 @@ function P.heal(a, scene)
     end
 end
 
---- Every bar played without a hit gives a little power. A scene without one is
--- clean, which the song line and the result screen remember.
+--- Every beat that sounds fills the ring. A hit takes nothing away, the ring only
+-- waits for a bar. So dodging is all it takes, and nobody has to look for danger.
+function P.fill(a, hit)
+    local plan, t = a.chart.plan, a.time
+    local beats, i = plan.beats, a.fillAt
+    if not i then
+        local _, _, low = P.beats(plan, a.from)
+        i = low
+    end
+    a.stalled = hit and t or a.stalled
+    while beats[i] and beats[i] <= t do
+        local long = math.min(beats[i] - (beats[i - 1] or beats[i] - plan.beat), 2 * plan.beat)
+        if not a.frozen and t - (a.stalled or -99) >= 4 * plan.beat then
+            P.charge(a, 100 * long / rule.fill)
+            a.filled, a.fills = t, (a.fills or 0) + 1
+        end
+        i = i + 1
+    end
+    a.fillAt = i
+end
+
+--- Keep a scene without a hit for the song line and the result screen, and give a life
+-- back for a long stretch of them.
 function P.bar(a, hit)
     local i, scene = P.at(a)
     if not i then
@@ -94,8 +116,6 @@ function P.bar(a, hit)
         if b > (mine.bars or 0) and a.time >= bar.stop - 0.02 then
             mine.bars = b
             if a.from <= bar.time + 0.1 and (mine.spoiled or -9) < bar.time then
-                -- Clean time fills the shield.
-                P.charge(a, balance.duel.calm * (bar.stop - bar.time))
                 local whole = b == #scene.bars
                     and (mine.spoiled or -9) < scene.time
                     and a.from <= scene.time + 0.1

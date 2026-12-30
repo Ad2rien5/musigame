@@ -171,7 +171,27 @@ do
     local a = wait(0)
     assert(Power.absorb(a, M.shape) and a.score.flow == 0 and a.rescues == 1, "the shield failed")
     a.score.flow = 30
-    assert(not Power.absorb(a, M.shape) and a.score.flow == 15, "one shield took two hits")
+    assert(not Power.absorb(a, M.shape) and a.score.flow == 30, "a hit took power away")
+end
+-- The music fills the ring for somebody who only dodges. A hit makes it wait for a bar.
+do
+    local from = plan.scenes[2].special and plan.scenes[3].time or plan.scenes[2].time
+    local blasts = plan.blasts
+    plan.blasts = {}
+    local a = M.new(c, from, c.duration)
+    a.memory.events = {}
+    while a.score.flow < 100 do
+        M.update(a, a.time + 0.05, 0, 0)
+        assert(a.time - from < 26, "the ring takes too long")
+    end
+    assert(a.time - from > 19 and a.score.grazes == 0, "the ring fills too fast")
+    a.score.flow, a.hp = 40, 5
+    Power.fill(a, true)
+    M.update(a, a.time + 3.8 * plan.beat, 0, 0)
+    assert(a.score.flow == 40, "a hit did not pause the ring")
+    M.update(a, a.time + 2 * plan.beat, 0, 0)
+    assert(a.score.flow > 40, "the ring never goes on after a hit")
+    plan.blasts = blasts
 end
 -- The harder the mode, the closer to the beat. Fast songs do not turn it into luck.
 do
@@ -217,7 +237,7 @@ do
     end
     local middle, rim, wall = gate(360), gate(295), gate(200)
     assert(middle.score.grazes == 0 and middle.hp == 6)
-    assert(rim.score.grazes == 1 and rim.hp == 6 and rim.score.flow > middle.score.flow + 5)
+    assert(rim.score.grazes == 1 and rim.hp == 6 and rim.score.flow > middle.score.flow + 1)
     assert(wall.score.grazes == 0 and wall.hp == 5)
 end
 -- A strike is never lost with a checkpoint: what was dealt before it stays, the rest

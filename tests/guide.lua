@@ -136,7 +136,7 @@ while s.run.mode == "play" do
                     Guide.key(s, "space")
                 end
             end
-            return dodge(r, x, y, last == 2 and 6 or 12)
+            return dodge(r, x, y, 12)
         end)
         total = total + 0.1
         assert(total - from < 70, "lesson " .. last .. " takes too long")

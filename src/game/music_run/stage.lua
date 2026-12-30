@@ -233,13 +233,15 @@ local function lives(a, hitAt)
     end
 end
 
---- The ring a shot has to cross to give power. It is the one gauge: it brightens with
--- every close shot. Once it is full, an outer ring closes on it with every beat, and
+--- The one gauge. It grows with every beat of the song and brightens with a close
+-- shot. Once it is full, an outer ring closes on it with every beat, and
 -- both turn white while a strike would be on the beat.
 function S.halo(a)
     local p, t, full = a.player, a.time, a.score.flow >= 100
     local r = balance.duel.reach - 6
     local near = a.spark and math.max(0, 1 - (t - a.spark) / 0.25) or 0
+    -- Every beat adds a step, and the ring shows it.
+    local step = a.filled and math.max(0, 1 - (t - a.filled) / 0.22) or 0
     g.setLineWidth(1.5)
     g.setColor(mint[1], mint[2], mint[3], 0.16 + 0.3 * near)
     g.circle("line", p.x, p.y, r)
@@ -261,8 +263,14 @@ function S.halo(a)
         g.setLineWidth(now and 6 or 3.5)
         g.circle("line", p.x, p.y, r)
     elseif a.score.flow > 1 then
-        g.setLineWidth(2.5 + 2 * near)
-        g.setColor(mint[1], mint[2], mint[3], 0.6 + 0.35 * near)
+        local lit = math.max(near, step)
+        g.setLineWidth(2.5 + 2.5 * lit)
+        g.setColor(
+            mint[1] + (1 - mint[1]) * 0.6 * step,
+            1,
+            mint[3] + (1 - mint[3]) * 0.6 * step,
+            0.6 + 0.4 * lit
+        )
         g.arc("line", "open", p.x, p.y, r, -math.pi / 2, -math.pi / 2 + 2 * math.pi * a.score.flow / 100, 40)
     end
 end

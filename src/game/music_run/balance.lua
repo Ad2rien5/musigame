@@ -8,24 +8,23 @@ return {
         normal = { name = "Normal", room = 1 },
         hell = { name = "Hell", room = 1 },
     },
-    -- The duel. A shot that passes within `reach` of the ship gives `graze` power, more on the beat, and a clean
-    -- second gives `calm`. Full power is 100. The machine breaks after `toughness` points of damage per minute.
+    -- The duel. The beats of the song fill the ring in `fill` seconds, as long as the player is not hit. A shot that
+    -- passes within `reach` of the ship adds `graze` power, a little more on the beat. Full power is 100. The machine breaks after `toughness` points of damage per minute.
     -- `stretch` seconds without a hit give a life back. A blow flies for a beat, but at least `travel` seconds, and
     -- takes the shots within `clear` along. Pressed at most `window` seconds from a beat it hits twice as hard.
     -- A gate that is passed less than `edge` pixels from its rim gives `gate`.
     duel = {
         reach = 44,
-        graze = 4,
-        beat = 6,
-        calm = 0.8,
+        fill = 23,
+        graze = 1,
+        beat = 2,
         toughness = { easy = 3.2, normal = 3.8, hell = 3 },
         stretch = 12,
         travel = 0.28,
         clear = 175,
         window = { easy = 0.16, normal = 0.12, hell = 0.09 },
         edge = 56,
-        gate = 14,
-        share = { easy = 2.3, normal = 1.8, hell = 1.3 },
+        gate = 5,
     },
     -- The show. `speed` of a shot in pixels per second and `gap` between the middles of two shots, `rows` the
     -- part of that distance between two waves, `guess` the beats between two guesses of the machine, and how

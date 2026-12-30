@@ -33,14 +33,15 @@ Guide.lessons = {
         end,
     },
     {
-        title = "FLY CLOSE",
-        text = "Skim past the bullets to fill the ring around your ship. Shift flies slowly",
+        title = "POWER",
+        text = "Just dodge. Every beat fills the ring around your ship, a hit only pauses it",
         from = 36,
         to = 50,
         shots = { shape = true },
-        goal = 5,
+        flow = 45,
+        goal = 16,
         count = function(a)
-            return a.score.grazes
+            return a.fills or 0
         end,
     },
     {

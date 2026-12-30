@@ -227,6 +227,15 @@ Results on 46 songs:
 - Simulated players are hit 3.4 to 7.2 times per minute on Hell, and more often than on Normal on every song.
 - They finish 2 of 64 runs on Hell, where it was 26. Whether that is too much has to be told by people.
 
+### 25. Songs that look different
+
+Playtest: every part should become better still. Pictures of two songs side by side showed why the last rounds were hardly felt. The attacks differed, but all of them were the same pink dots from the same ring with an eye.
+
+- Drums send cogs, the bass blunt blocks, a voice drops, keys and strings gems. The head keeps its pink and its size, because it is what hurts. The tail is light in the color of the song and grows when the shots jump.
+- The machine of a song has one of five frames after the loudest layer and one of five pairs of limbs after the second. The melody sets the length of its pipes, horns or crest.
+- It plays every wave with a limb and is thrown back by it. Nine plates of armour replace the ring that showed its life.
+- Nothing about contact, attacks or difficulty changed, so the Director was not trained again.
+
 ## Version 17
 
 ### Version 17 timing checks

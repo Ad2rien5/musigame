@@ -11,6 +11,7 @@
 - Waves turn, come back, wait in the air, wind and curl on the beat.
 - Levels play most of a song. Every song is fitted to all three modes by simulated players, so Hell is hard on each of them.
 - Dance with the song: flying the way the melody pushes fills a ring that clears the shots nearby.
+- The shape of a shot tells its instrument, and its tail stretches with the beat. The machine of a song is built from its mix and melody, plays with its limbs and loses armour with every blow.
 - The machine plays a mind game. It learns which way the player flees, shows its guess and closes that way on the snare. Fooling it gives power, three times in a row stuns it.
 - Three modes, Relaxed, Normal and Hell, with their own records. Hold Shift to move slowly.
 - Each song gets its own colours, a figure drawn by its melody and a result screen with the map of the run.

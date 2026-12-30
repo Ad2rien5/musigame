@@ -10,6 +10,7 @@ local Coach = require("music_run.coach")
 local Dance = require("music_run.dance")
 local Palette = require("music_run.palette")
 local balance = require("music_run.balance")
+local leads = require("music_run.show").leads
 local label = require("front.menu").label
 -- Pink hurts, amber warns, mint is safe. Nothing else may use those colors.
 local V = {}
@@ -19,30 +20,104 @@ local sprites
 local function tint(c, alpha)
     g.setColor(c[1], c[2], c[3], alpha or 1)
 end
--- White core, pink body, dark rim. Shape alone tells what a shot will do.
-local outline = {
+-- What a shot looks like tells which instrument sent it. The head is what hurts: pink
+-- around a white core, about as wide as it hits. The tail is only light in the color
+-- of the song. All of them fly along +x.
+local heads = {
+    -- A note without an instrument, and the signature of the song.
     orb = function(grow)
         g.circle("fill", 0, 0, 8 + grow)
     end,
+    -- A heavy ball with a drum head.
+    drums = function(grow)
+        g.circle("fill", 0, 0, 8.5 + grow)
+        for k = 0, 5 do
+            local u = math.pi * (k + 0.5) / 3
+            g.circle("fill", 9.5 * math.cos(u), 9.5 * math.sin(u), 2.6 + grow)
+        end
+        if grow == 0 then
+            g.setColor(0.3, 0, 0.16)
+            g.setLineWidth(1.6)
+            g.circle("line", 0, 0, 6.4)
+        end
+    end,
+    -- A blunt front, like pressed air.
+    bass = function(grow)
+        g.rectangle("fill", -6.5 - grow, -10.5 - grow, 13 + 2 * grow, 21 + 2 * grow, 6)
+    end,
+    -- A drop that is drawn out like a held note.
+    vocals = function(grow)
+        g.circle("fill", 0, 0, 7.5 + grow)
+        g.polygon("fill", -14 - 2 * grow, 0, -1, -7.4 - grow, -1, 7.4 + grow)
+    end,
+    -- A cut gem for keys and strings.
+    other = function(grow)
+        local r = 1.4 * grow
+        g.polygon("fill", 11 + r, 0, 0, 8.5 + r, -11 - r, 0, 0, -8.5 - r)
+    end,
 }
+local tails = {
+    orb = function() end,
+    drums = function()
+        g.setLineWidth(2)
+        for k = 1, 3 do
+            g.setColor(1, 1, 1, 0.95 - 0.25 * k)
+            g.circle("line", -13 * k, 0, 8 - 1.8 * k)
+        end
+    end,
+    bass = function()
+        for k = 1, 3 do
+            g.setColor(1, 1, 1, 1 - 0.25 * k)
+            g.setLineWidth(3.6 - 0.8 * k)
+            g.arc("line", "open", -10 * k, 0, 12, -0.9, 0.9, 12)
+        end
+    end,
+    vocals = function()
+        for k = 0, 15 do
+            g.setColor(1, 1, 1, 0.8 * (1 - k / 16))
+            local x, w, n = -8 - 2.5 * k, 5 * (1 - k / 16), 5 * (1 - (k + 1) / 16)
+            g.polygon("fill", x, -w, x, w, x - 2.5, n, x - 2.5, -n)
+        end
+    end,
+    other = function()
+        g.setLineWidth(2)
+        for k = 0, 2 do
+            g.setColor(1, 1, 1, 0.9 - 0.25 * k)
+            g.line(-13 - 11 * k, 0, -20 - 11 * k, 0)
+        end
+        g.setColor(1, 1, 1, 0.6)
+        g.line(-6, -6, -22, 0)
+        g.line(-6, 6, -22, 0)
+    end,
+}
+-- All of them share one picture, so a full room is drawn in two strokes.
+local names, wide, tall, zoom = { "orb", "drums", "bass", "vocals", "other" }, 240, 96, 3
 local function load()
-    sprites = {}
-    for name, draw in pairs(outline) do
-        local image = g.newCanvas(144, 144)
-        g.push("all")
-        g.reset()
-        g.setCanvas(image)
-        g.translate(72, 72)
-        g.scale(3)
-        g.setColor(0.13, 0, 0.09, 0.85)
-        draw(2.4)
-        tint(pink)
-        draw(0)
-        g.setColor(1, 0.97, 0.97)
-        g.circle("fill", 0, 0, 3.8)
-        g.pop()
-        sprites[name] = image
+    sprites = { image = g.newCanvas(2 * wide, #names * tall, { dpiscale = 1 }), head = {}, tail = {} }
+    g.push("all")
+    g.reset()
+    g.setCanvas(sprites.image)
+    for i, name in ipairs(names) do
+        for k, part in ipairs({ "head", "tail" }) do
+            sprites[part][name] =
+                g.newQuad((k - 1) * wide, (i - 1) * tall, wide, tall, 2 * wide, #names * tall)
+            g.push()
+            g.translate((k - 1) * wide + 180, (i - 0.5) * tall)
+            g.scale(zoom)
+            if k == 2 then
+                tails[name]()
+            else
+                g.setColor(0.13, 0, 0.09, 0.85)
+                heads[name](2.4)
+                tint(pink)
+                heads[name](0)
+                g.setColor(1, 0.97, 0.97)
+                g.circle("fill", 0, 0, 3.8)
+            end
+            g.pop()
+        end
     end
+    g.pop()
 end
 
 --- Paint every sprite once. Loading screens call this before the run.
@@ -52,25 +127,55 @@ function V.warm()
     end
 end
 
-local function shots(a, e, faint)
+--- The instrument a wave plays. At the peak both themes keep their own.
+local function player(e)
+    if e.voice == "sign" then
+        return "orb"
+    end
+    local scene, voice = e.scene, e.item and e.item.voice
+    local key = scene
+        and (
+            scene.theme == "duet" and voice and voice.lead
+            or scene.lead
+            or voice and voice.lead
+            or leads[scene.machine]
+        )
+    return heads[key] and key or "orb"
+end
+
+--- Draw the heads or the tails of one wave.
+local function shots(a, e, part, faint)
+    local tail = part == "tail"
+    if tail and a.frozen then
+        return
+    end
     local now = faint and e.stop - 0.001 or e.held or a.time
     local rays, clock = sim.shape(a.chart, e, now, true), sim.value(a.chart, "flowClock", now)
+    local quad = sprites[part][player(e)]
     local birth = 1 + 0.5 * math.max(0, 1 - (now - e.time) / 0.16)
-    local scale = birth * (1 + 0.14 * sim.value(a.chart, "pulse", a.time)) / 3
-    -- The stage clears by fading. Faded shots are already gone from the collision list.
-    if a.frozen then
+    local scale = birth * (1 + 0.14 * sim.value(a.chart, "pulse", a.time)) / zoom
+    local alpha, r, b, c = faint or e.held and 0.35 or 1, 1, 1, 1
+    local long = 1
+    if tail then
+        -- Shots jump with the notes, and the tail shows how fast they are right now.
+        local rate = (clock - sim.value(a.chart, "flowClock", now - 0.03)) / 0.03
+        long = math.max(0.6, math.min(1.7, 0.55 + 0.65 * rate))
+        local k = Palette.of(a.chart.plan)[e.scene and e.scene.theme == "chorus" and "line" or "beam"]
+        r, b, c = k[1], k[2], k[3]
+        alpha = alpha * (0.95 - 0.4 * (a.crowd and a.crowd.level or 0))
+    elseif a.frozen then
         -- No music, no motion and no harm.
-        g.setColor(0.45, 0.7, 1, 0.7)
-    else
-        g.setColor(1, 1, 1, faint or e.held and 0.35 or 1)
+        r, b, c, alpha = 0.45, 0.7, 1, 0.7
     end
-    for _, b in ipairs(rays.shots) do
-        if clock < b.out and clock >= (b.from or 0) then
-            local image = sprites[b.kind or "orb"]
-            local x, y = b.x + b.dx * rays.distance, b.y + b.dy * rays.distance
-            -- A bend shows itself with a short swell.
-            local swell = b.bent and scale * (1 + 0.5 * math.max(0, 1 - (clock - b.from) / 0.15)) or scale
-            g.draw(image, x, y, b.angle, swell, swell, 72, 72)
+    g.setColor(r * alpha, b * alpha, c * alpha, alpha)
+    for _, s in ipairs(rays.shots) do
+        if clock < s.out and clock >= (s.from or 0) then
+            local x, y = s.x + s.dx * rays.distance, s.y + s.dy * rays.distance
+            -- A bend shows itself with a short swell, and the tail grows again behind it.
+            local fresh = math.max(0, 1 - (clock - (s.from or e.origin)) / 0.15)
+            local size = s.bent and scale * (1 + 0.5 * fresh) or scale
+            local sx = tail and scale * long * (1 - fresh) or size
+            g.draw(sprites.image, quad, x, y, math.atan2(s.dy, s.dx), sx, tail and scale or size, 180, tall / 2)
         end
     end
 end
@@ -625,17 +730,22 @@ function V.scene(a)
             end
         end
     end
-    for _, e in ipairs(a.active) do
-        if e.machine and e.shots and t >= e.time then
-            shots(a, e)
-        end
-    end
+    -- The tails lie under every head, so nothing ever covers what hurts.
     local ghosts = a.faded
-    if ghosts and t - ghosts.time < 0.45 then
-        for _, e in ipairs(ghosts) do
-            shots(a, e, 0.6 * (1 - (t - ghosts.time) / 0.45))
+    g.setBlendMode("alpha", "premultiplied")
+    for _, part in ipairs({ "tail", "head" }) do
+        for _, e in ipairs(a.active) do
+            if e.machine and e.shots and t >= e.time then
+                shots(a, e, part)
+            end
+        end
+        if ghosts and t - ghosts.time < 0.45 then
+            for _, e in ipairs(ghosts) do
+                shots(a, e, part, 0.6 * (1 - (t - ghosts.time) / 0.45))
+            end
         end
     end
+    g.setBlendMode("alpha")
 end
 
 --- Incoming beats slide to the line. Hollow is the call, solid is the strike.

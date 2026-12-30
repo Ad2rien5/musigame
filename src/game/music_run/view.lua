@@ -596,8 +596,7 @@ return function(s)
     )
     label(
         14,
-        scenes and (r.guide or t - r.start > 6) and ""
-            or "Esc   Pause    /    R   Retry    /    4   Music",
+        scenes and (r.guide or t - r.start > 6) and "" or "Esc   Pause    /    R   Retry    /    4   Music",
         740,
         674,
         dim,

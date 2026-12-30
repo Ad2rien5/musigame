@@ -608,7 +608,12 @@ local function counter(a)
             local c, s = math.cos(v), math.sin(v)
             tint(mint, 1 - u)
             g.setLineWidth(3)
-            g.line(h[1] + far * c, h[2] + far * s, h[1] + (far + 26 * (1 - u)) * c, h[2] + (far + 26 * (1 - u)) * s)
+            g.line(
+                h[1] + far * c,
+                h[2] + far * s,
+                h[1] + (far + 26 * (1 - u)) * c,
+                h[2] + (far + 26 * (1 - u)) * s
+            )
         end
     end
 end
@@ -652,7 +657,14 @@ local function dance(a)
     for i = 1, math.min(4, 1 + math.floor(d.row / 3)) do
         local x, y = p.x - dx * (40 + 15 * i), p.y - dy * (40 + 15 * i)
         g.setColor(k[1], k[2], k[3], fresh * (1 - 0.18 * i))
-        g.line(x - 6 * dx - 9 * dy, y - 6 * dy + 9 * dx, x + 5 * dx, y + 5 * dy, x - 6 * dx + 9 * dy, y - 6 * dy - 9 * dx)
+        g.line(
+            x - 6 * dx - 9 * dy,
+            y - 6 * dy + 9 * dx,
+            x + 5 * dx,
+            y + 5 * dy,
+            x - 6 * dx + 9 * dy,
+            y - 6 * dy - 9 * dx
+        )
     end
 end
 

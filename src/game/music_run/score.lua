@@ -75,8 +75,13 @@ end
 --- What the next star asks for.
 function S.next(a, all)
     local n, need = require("music_run.power").cracks(a)
-    local mode = a.chart.mode or "normal"
-    if not all.done then
+    local mode, count = a.chart.mode or "normal", 0
+    for _, goal in ipairs(S.goals) do
+        count = count + (all[goal] and 1 or 0)
+    end
+    if mode == "easy" and count == 2 then
+        return "Two stars on Relaxed. You are ready for Normal"
+    elseif not all.done then
         return "Next star: hold on until the song ends"
     elseif not all.broke then
         return string.format(

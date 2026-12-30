@@ -38,8 +38,8 @@ for _, bad in ipairs({
 end
 assert(Habits.check(p) == p)
 
--- The next song fits the player: calmer after many hits, fuller after none, never by more
--- than a fifth. Hell stays as it is, and files from before start close to the middle.
+-- The next song fits the player: calmer after many hits, fuller after none, sooner fuller
+-- than calmer. Every mode has its own factor, and Hell stays as it is.
 do
     local function play(q, hits, mode)
         local marks = {}
@@ -51,22 +51,31 @@ do
     end
     local weak, strong, hard = Habits.new(), Habits.new(), Habits.new()
     assert(Habits.tuned(weak, "easy") == 1 and not Habits.told(1))
-    play(weak, 10, "easy")
-    local once = Habits.tuned(weak, "easy")
-    assert(once < 1 and once >= 0.8, "one bad run changes nothing or too much")
+    play(weak, 20, "easy")
+    play(strong, 0, "normal")
+    local down, up = 1 - weak.fit.easy, strong.fit.normal - 1
+    assert(down > 0 and up > 2 * down and up <= 0.13, "one run changes nothing or too much")
     for _ = 1, 9 do
-        play(weak, 10, "easy")
+        play(weak, 20, "easy")
         play(strong, 0, "normal")
         play(hard, 12, "hell")
     end
-    assert(Habits.tuned(weak, "normal") == 0.8 and Habits.told(0.8):find("calmer"))
-    assert(Habits.tuned(strong, "easy") == 1.2 and Habits.told(1.2):find("fuller"))
+    assert(Habits.tuned(weak, "easy") == 0.9 and Habits.told(0.9):find("calmer"))
+    assert(Habits.tuned(strong, "normal") == 1.35 and Habits.told(1.35):find("fuller"))
+    assert(
+        Habits.tuned(weak, "normal") == 1 and Habits.tuned(strong, "easy") == 1,
+        "a mode changed another one"
+    )
     assert(Habits.tuned(weak, "hell") == 1 and Habits.tuned(hard, "easy") == 1)
+    -- One factor for all modes is from an older game. Everything else in the file stays.
     local old = Habits.new()
-    old.tuned, old.machines = nil, { own = { hits = 56, expected = 14 } }
-    local x = Habits.tuned(Habits.check(old), "easy")
-    assert(x > 0.8 and x < 0.95, "old hits count too much: " .. x)
-    old.tuned = 0 / 0
-    assert(Habits.tuned(Habits.check(old), "easy") >= 0.8)
+    old.fit, old.tuned, old.runs = nil, 0.8, 22
+    old.machines = { own = { hits = 56, expected = 14 } }
+    local x = Habits.check(old)
+    assert(x.runs == 22 and x.machines.own.hits == 56 and not x.tuned)
+    assert(Habits.tuned(x, "easy") == 1 and Habits.tuned(x, "normal") == 1)
+    x.fit = { easy = 0 / 0, normal = 9 }
+    x = Habits.check(x)
+    assert(x.fit.easy == 1 and x.fit.normal == 1.35)
 end
 print("PASS: player model")

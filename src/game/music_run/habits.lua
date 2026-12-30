@@ -22,8 +22,11 @@ local usual = {
 -- Hits of the same player on the other modes, compared with Normal. Songs are fitted to
 -- their mode, so the stars make hardly a difference.
 local strain = { easy = 0.6, normal = 1, hell = 2.5 }
--- Hits per minute that feel right: some, but not many. More or fewer change the next song.
-local comfort = { easy = 1.6, normal = 2.4 }
+-- Hits per minute that feel right: enough to stay awake. More or fewer change the next
+-- song. An easy run raises the factor at once, a hard one lowers it slowly, because one bad
+-- song says little and a game that gives in too early gets boring.
+local comfort = { easy = 3.2, normal = 4.5 }
+local up, down = { 0.25, 1.12 }, { 0.1, 0.96 }
 -- The prior weighs as much as this many expected hits.
 local prior, memory = 2.5, 0.93
 local log, abs = math.log, math.abs
@@ -37,7 +40,7 @@ function H.new()
     return {
         version = H.version,
         runs = 0,
-        tuned = 1,
+        fit = { easy = 1, normal = 1 },
         machines = {},
         moving = { left = 0, right = 0, still = 0 },
         hits = { left = 0, right = 0, still = 0 },
@@ -45,29 +48,20 @@ function H.new()
     }
 end
 
---- Files from before the levels fitted themselves know hits from a harder game, so they
--- only give a first hint.
-local function hint(p)
-    local hits, expected = 0, 0
-    for _, m in pairs(p.machines) do
-        hits, expected = hits + m.hits, expected + m.expected
-    end
-    return H.bound(((hits + 8) / (expected + 8)) ^ -0.15)
-end
-
---- How much closer or calmer the next song may be for this player, within a fifth.
+--- How much closer or calmer the next song may be for this player.
 function H.bound(x)
-    return math.max(0.8, math.min(1.2, x))
+    return math.max(0.9, math.min(1.35, x))
 end
 
---- The factor for a mode, in steps that can be felt. Hell is the same for everybody.
+--- The factor for a mode, in steps that can be felt. Every mode has its own, and Hell is
+-- the same for everybody.
 function H.tuned(p, mode)
-    return comfort[mode] and math.floor(20 * p.tuned + 0.5) / 20 or 1
+    return comfort[mode] and math.floor(20 * p.fit[mode] + 0.5) / 20 or 1
 end
 
 --- What the player reads about it, or nothing when the song is as written.
 function H.told(factor)
-    return factor <= 0.9 and "Tuned to you: a little calmer"
+    return factor <= 0.95 and "Tuned to you: a little calmer"
         or factor >= 1.1 and "Tuned to you: a little fuller"
         or nil
 end
@@ -105,10 +99,14 @@ function H.check(x)
             x.fled = H.new().fled
         end
     end
-    if type(x.tuned) ~= "number" or x.tuned ~= x.tuned then
-        x.tuned = hint(x)
+    -- One factor for all modes came from hits in an older, harder game. It is not taken over.
+    x.tuned = nil
+    local fit = type(x.fit) == "table" and x.fit or {}
+    x.fit = {}
+    for mode in pairs(comfort) do
+        local f = fit[mode]
+        x.fit[mode] = type(f) == "number" and f == f and H.bound(f) or 1
     end
-    x.tuned = H.bound(x.tuned)
     return x
 end
 
@@ -159,10 +157,13 @@ function H.observe(p, a)
             end
         end
     end
-    local wanted = comfort[a.chart.mode or "normal"]
+    local mode = a.chart.mode or "normal"
+    local wanted = comfort[mode]
     if wanted then
         local minutes = (a.time - a.from) / 60
-        p.tuned = H.bound(p.tuned * ((count + 2) / (wanted * minutes + 2)) ^ -0.15)
+        local rate = (count + 2) / (wanted * minutes + 2)
+        local step = rate < 1 and math.min(up[2], rate ^ -up[1]) or math.max(down[2], rate ^ -down[1])
+        p.fit[mode] = H.bound(p.fit[mode] * step)
     end
     for side, t in pairs(a.moves or {}) do
         p.moving[side] = p.moving[side] + t / 60

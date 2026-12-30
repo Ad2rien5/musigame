@@ -1,4 +1,5 @@
 local M = require("music_run.runtime")
+local Power = require("music_run.power")
 local Orchestra = require("music_run.orchestra")
 local Route = require("music_run.route")
 -- Simulated players: reaction delay, limited foresight and repeatable mistakes.
@@ -57,6 +58,32 @@ return function(chart, bot, options)
             end
         end
         return m.cells
+    end
+    -- People strike a moment after the ring is full, near a beat but never exactly on it,
+    -- and keep it when a drop is close. The slips repeat, so runs can be compared.
+    local slips, press, strikes = { 0.03, -0.07, 0.1, 0, -0.14, 0.06, 0.17, -0.04 }, nil, 0
+    local function strike(to, dx, dy)
+        if bot ~= "human" or options and options.strike == false then
+            return
+        end
+        if game.score.flow < 100 then
+            press = nil
+            return
+        end
+        if not press then
+            local _, beat = Power.beats(chart.plan, game.time + 0.4)
+            press = beat and beat + slips[strikes % #slips + 1] * (options and options.rhythm or 1)
+            for _, at in ipairs(chart.plan.blasts) do
+                if press and at > game.time and at - press < 4 then
+                    press = nil
+                end
+            end
+        end
+        if press and press <= to then
+            M.update(game, math.max(game.time, press), dx, dy)
+            strikes = strikes + (M.strike(game) and 1 or 0)
+            press = nil
+        end
     end
     if delay then
         game.player.x, game.player.y = options.x, options.y
@@ -161,15 +188,10 @@ return function(chart, bot, options)
                         end
                     end
                     for _, event in ipairs(frames[j]) do
-                        local pad = bot == "grazer" and 5
-                            or bot == "human" and 13
-                            or 24
+                        local pad = bot == "grazer" and 5 or bot == "human" and 13 or 24
                         if M.danger(event.kind, event.h, u, v, pad) then
                             score = score - 100 / j
-                        elseif
-                            bot == "grazer"
-                            and M.danger(event.kind, event.h, u, v, 28)
-                        then
+                        elseif bot == "grazer" and M.danger(event.kind, event.h, u, v, 28) then
                             score = score + 3 / j
                         end
                     end
@@ -187,7 +209,9 @@ return function(chart, bot, options)
             dx, dy = -dy, dx
         end
         -- Reaction is late, but the hand still corrects itself several times a second.
-        M.update(game, game.time + (bot == "human" and math.min(0.1, delay) or delay or 0.1), dx, dy)
+        local to = game.time + (bot == "human" and math.min(0.1, delay) or delay or 0.1)
+        strike(to, dx, dy)
+        M.update(game, to, dx, dy)
         if options and options.onhit and game.hp < 6 then
             -- A level test goes on to the end and only notes where it hurt.
             options.onhit(game, 6 - game.hp)

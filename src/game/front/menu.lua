@@ -7,6 +7,7 @@ local white={0.96,0.97,1}
 local violet={0.66,0.55,0.98}
 local bg={0.043,0.043,0.102}
 local pink={1,0.29,0.49}
+local gold={1,0.76,0.26}
 
 function Menu.load()
     for _,size in ipairs({14,16,19,24,36,52,74}) do
@@ -23,6 +24,26 @@ local function label(size,title,x,y,color,width,align)
     if width then g.printf(title,x,y,width,align or "center") else g.print(title,x,y) end
 end
 Menu.label=label
+
+--- A star of a song: filled in its color, or only an outline while it is missing.
+function Menu.star(x,y,r,color,glow)
+    local tips={}
+    for i=0,9 do
+        local u,far=-math.pi/2+i*math.pi/5,i%2==0 and r or 0.44*r
+        tips[2*i+1],tips[2*i+2]=x+far*math.cos(u),y+far*math.sin(u)
+    end
+    if color then
+        if glow then
+            g.setColor(color[1],color[2],color[3],0.18)
+            g.circle("fill",x,y,1.45*r)
+        end
+        g.setColor(color)
+        for _,t in ipairs(love.math.triangulate(tips)) do g.polygon("fill",t) end
+    end
+    g.setColor(color or {0.35,0.38,0.55})
+    g.setLineWidth(1.5)
+    g.polygon("line",tips)
+end
 
 function Menu.clock(t)
     return string.format("%02d:%02d",math.floor(t/60),math.floor(t%60))
@@ -179,7 +200,9 @@ function Menu.library(s)
         local card=entry.card
         local clear=entry.clear
         local stats=card and (card.boss.."   /   "..card.difficulty.." of 5") or ""
-        if clear then stats=stats.."    "..clear.rank.."  "..string.rep("*",clear.stars) end
+        for k,goal in ipairs({"done","broke","clean"}) do
+            Menu.star(x+478+26*(k-1),y+56,10,clear and clear[goal] and gold or nil)
+        end
         if entry.localFile then
             label(16,entry.artist.."   /   "..entry.genre,x+20,y+48,dim)
             label(14,entry.status.."   /   "..(card and Menu.clock(card.length).."   /   "..stats or "Enter to analyze"),x+20,y+80,color)

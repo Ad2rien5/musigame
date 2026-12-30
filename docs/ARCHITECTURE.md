@@ -40,7 +40,7 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | `attacks.lua`, `route.lua` | The three rests with a composed way out: gates, cover, spotlight |
 | `steps.lua` | Refuse a strike that would leave no way out |
 | `runtime.lua`, `machines.lua`, `impact.lua`, `shots.lua` | Move, collide, count close shots |
-| `power.lua`, `score.lua`, `memory.lua`, `report.lua` | Power, blows, checkpoints, points, the sentence on the result screen |
+| `power.lua`, `score.lua`, `memory.lua`, `report.lua` | The gauge and the strike, points and stars, checkpoints, the sentence on the result screen |
 | `view.lua`, `machine_view.lua`, `machine_body.lua`, `machine_frame.lua`, `stage.lua` | Draw the run. None of them changes it |
 | `director.lua`, `habits.lua` | Watch the player, in a run and across runs |
 | `mind.lua` | Learn which way the player flees, bet on it and judge the bet |

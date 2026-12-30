@@ -147,7 +147,6 @@ do
         assert((a.coach.picks[i] ~= nil) == (turn ~= nil), "scene " .. i .. " was not decided once")
         assert(not turn or math.abs(a.coach.picks[i].time - turn + 0.95) < 0.02, "a late decision")
     end
-    assert(#Coach.story(a) <= 2)
     local scene = late(c.plan)
     hit(a, scene.time + 1, scene.machine)
     local first = Coach.turn(c.plan.scenes[1]) and 1 or 2

@@ -35,6 +35,7 @@ package.loaded["audio.tracks"] = {
 love = { filesystem = { read = read } }
 local Guide = require("music_run.guide")
 local M = require("music_run.runtime")
+local Power = require("music_run.power")
 local Mind = require("music_run.mind")
 
 --- Play for some seconds. `steer` gives a direction for the arena.
@@ -72,7 +73,7 @@ for i, l in ipairs(Guide.lessons) do
 end
 
 -- Somebody who does nothing never gets past the lessons that ask for a deed.
-for _, i in ipairs({ 2, 4 }) do
+for _, i in ipairs({ 2, 3, 4 }) do
     s = open()
     for _ = 2, i do
         Guide.key(s, "return")
@@ -127,6 +128,13 @@ while s.run.mode == "play" do
                 local up = move == "LEFT" or move == "RIGHT"
                 local p = r.arena.player
                 x, y = up and 0 or p.x < 640 and -1 or 1, up and (p.y < 360 and -1 or 1) or 0
+            end
+            if last == 3 then
+                -- The outer ring closes on the beat.
+                local _, beat = Power.beats(r.chart.plan, r.arena.time)
+                if beat and beat - r.arena.time < 0.05 and r.arena.score.flow >= 100 then
+                    Guide.key(s, "space")
+                end
             end
             return dodge(r, x, y, last == 2 and 6 or 12)
         end)

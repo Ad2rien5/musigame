@@ -4,7 +4,8 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 
 ## Next
 
-- [ ] Playtest the gauge: is it clear what fills it, is the blow felt, does the shield make it too easy, was the body of the machine noticed?
+- [ ] Playtest the strike: is pressing on the beat fun, is it clear when to press, is a full ring saved or used at once?
+- [ ] Playtest the stars: does anybody play a song again for them, is "at most two hits" within reach on Normal?
 - [ ] Playtest the great moment, the chorus room and the finale: are they the peak of the song, or do they come out of nowhere?
 - [x] Attacks changed before they could be understood, every 12 seconds. Now they stay for about 25 and tell a story in four parts.
 - [ ] Playtest the long scenes: is there time to learn an attack, does it grow enough, or does one stay too long?
@@ -18,7 +19,6 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 - [x] Rewrite the tutorial, which showed attacks of version 17.
 - [ ] Playtest the tutorial with somebody who has never seen the game: do they know afterwards what fills the ring and how to fool the machine?
 - [x] Remove the groups of version 17. No song used them any more, only old tests.
-- [ ] Look again at Hell. The simulated players finish 4 of 64 runs without checkpoints, on Relaxed 64 and on Normal 45. If people find it too hard, lower `fit.hits.hell` in `balance.lua` and design the songs again.
 
 ## Ideas, in this order, one per playtest
 

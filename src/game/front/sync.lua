@@ -60,7 +60,14 @@ function Sync.draw(s)
     g.rectangle("fill", 0, 0, 1280, 720)
     local mint, dim = { 0.33, 0.96, 0.85 }, { 0.64, 0.68, 0.82 }
     label(36, "Sound delay", 0, 84, mint, 1280)
-    label(19, "Bluetooth headphones play the sound late. Press Left or Right until light and click come together", 0, 144, dim, 1280)
+    label(
+        19,
+        "Bluetooth headphones play the sound late. Press Left or Right until light and click come together",
+        0,
+        144,
+        dim,
+        1280
+    )
     local age = Sync.age(source:tell("seconds"), s.delay)
     local flash = math.max(0, 1 - age / 0.16)
     g.setColor(mint[1], mint[2], mint[3], 0.12 + 0.88 * flash)
@@ -70,7 +77,14 @@ function Sync.draw(s)
     g.setLineWidth(3)
     g.circle("line", 640, 340, 72 + 150 * (1 - age / period))
     label(52, s.delay .. " ms", 0, 540, nil, 1280)
-    label(16, "Left  /  Right   Move the light       Enter   Done       Cable and speakers need 0", 0, 622, dim, 1280)
+    label(
+        16,
+        "Left  /  Right   Move the light       Enter   Done       Cable and speakers need 0",
+        0,
+        622,
+        dim,
+        1280
+    )
 end
 
 return Sync

@@ -9,20 +9,23 @@ return {
         hell = { name = "Hell", room = 1 },
     },
     -- The duel. A shot that passes within `reach` of the ship gives `graze` power, more on the beat, and a clean
-    -- second gives `calm`. Full power is 100. The machine breaks after `toughness` full gauges per minute.
-    -- `stretch` seconds without a hit give a life back. A blow flies for a beat, but at least `travel` seconds,
-    -- takes the shots within `clear` along and waits for a drop that is less than `wait` seconds away.
+    -- second gives `calm`. Full power is 100. The machine breaks after `toughness` points of damage per minute.
+    -- `stretch` seconds without a hit give a life back. A blow flies for a beat, but at least `travel` seconds, and
+    -- takes the shots within `clear` along. Pressed at most `window` seconds from a beat it hits twice as hard.
+    -- A gate that is passed less than `edge` pixels from its rim gives `gate`.
     duel = {
         reach = 44,
         graze = 4,
         beat = 6,
         calm = 0.8,
-        toughness = 1.3,
+        toughness = { easy = 3.2, normal = 3.8, hell = 3 },
         stretch = 12,
         travel = 0.28,
         clear = 175,
-        wait = 5,
-        share = { easy = 1.2, normal = 0.8, hell = 0.6 },
+        window = { easy = 0.16, normal = 0.12, hell = 0.09 },
+        edge = 56,
+        gate = 14,
+        share = { easy = 2.3, normal = 1.8, hell = 1.3 },
     },
     -- The show. `speed` of a shot in pixels per second and `gap` between the middles of two shots, `rows` the
     -- part of that distance between two waves, `guess` the beats between two guesses of the machine, and how
@@ -36,8 +39,8 @@ return {
     -- Every song is fitted to its mode: `hits` per minute for simulated players on a song with three stars. The
     -- search starts at `first` and stays between `least` and `most`. One is the table below as it stands.
     fit = {
-        hits = { easy = 0.9, normal = 2.6, hell = 5.5 },
-        first = { easy = 0.75, normal = 0.95, hell = 1.3 },
+        hits = { easy = 0.9, normal = 2.4, hell = 3.9 },
+        first = { easy = 0.75, normal = 0.9, hell = 1.1 },
         least = 0.5,
         most = 1.9,
         tries = 4,

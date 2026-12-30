@@ -27,14 +27,16 @@ Pink hurts, amber warns, mint is on your side. You have six lives.
 - Fly through the gaps. The patterns move on the beat, and the melody pushes them left and right.
 - Watch the eye. The machine learns which way you flee and reaches there with an amber claw. Go another way, and a wrong guess gives you power.
 - Fly close to shots. It fills the same ring, more so on the beat.
-- A full ring strikes the machine by itself, clears the shots nearby and leaves a shield for one hit. When the song opens up, all your power clears the room.
-- Break the machine before the song ends.
+- A full ring is yours. Press **Space** to strike the machine. When the outer ring closes on yours, it is the beat, and the strike hits twice as hard.
+- Or keep it: a full ring takes one hit for you, and at a drop it hits twice as hard by itself.
+- Three stars wait in every song and mode: finish it, break the machine, take at most two hits.
 
 Do you hear the beat later than you see it, as with many Bluetooth headphones? Open the settings with **S**, press **B** and move the light until it blinks with the click.
 
 | Key | Action |
 | --- | --- |
 | WASD or arrows | Move |
+| Space | Strike, when your ring is full |
 | Shift | Hold to move slowly |
 | Enter | Play, or resume from the last checkpoint after losing a long song |
 | Esc / R | Pause or back / start again |

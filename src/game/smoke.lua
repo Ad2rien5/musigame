@@ -75,6 +75,10 @@ local function script(s, full)
             end
         end
         if whole then
+            -- The one key of the player, while a pattern is still on.
+            a.score.flow = 100
+            love.keypressed("space")
+            assert(a.blow and a.score.flow < 100, "the strike does not leave")
             s.track.source:seek(math.max(a.time, a.finish - 0.2))
             wait(function()
                 return r.mode == "won"

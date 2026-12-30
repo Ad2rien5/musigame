@@ -18,7 +18,7 @@ function C.card(s, entry)
     local card = entry.card
         or bundled[entry.id]
         or digest and (ranks["card17:" .. digest] or localCards[digest])
-    return card, ranks[Score.clear(s.mode, digest or card and card.id or "")]
+    return card, Score.earned(ranks, s.mode, digest or card and card.id or "")
 end
 function C.order(s, entries)
     for _, e in ipairs(entries) do
@@ -42,7 +42,7 @@ function C.order(s, entries)
         e.chapter = math.ceil(i / 4)
         e.bossStage = i % 4 == 0 or i == #entries
         if e.card then
-            e.clear = (s.ranks or {})[Score.clear(s.mode, e.card.id)]
+            e.clear = Score.earned(s.ranks or {}, s.mode, e.card.id)
         end
     end
 end

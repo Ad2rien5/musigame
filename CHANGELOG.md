@@ -6,7 +6,8 @@
 - Every pattern plays the notes of its own instrument, and the machine is seen playing them. The Drop fills up with notes between its gates.
 - Every song has three attacks of its own, designed by an evolutionary search, and a machine drawn by its melody. New songs are designed while they load. Songs are told in acts, with less noise at once. Every gate of the Drop asks for a move.
 - The melody steers the patterns, scenes grow in parts at bar lines, and a chorus is faster and fuller than a verse.
-- Close shots and a fooled machine fill one ring. Full, it strikes the machine on the beat and leaves a shield. At a drop all power clears the room. Enough blows break the machine.
+- Close shots and a fooled machine fill one ring. Space strikes with a full one, twice as hard on the beat. Kept, it takes one hit or doubles at the next drop. Enough strikes break the machine.
+- Three stars per song and mode: finish it, break the machine, take at most two hits.
 - The AI Director acts again. It watches the first part of every scene. Then it can make the pattern calmer or fuller. The eye of the machine, a sound and a large line show it and say why. A tree trained on simulated players and a memory of earlier runs decide.
 - Waves turn, come back, wait in the air, wind and curl on the beat.
 - An attack stays for about 25 seconds and grows in four parts with two big strikes. Before, it changed every 12.

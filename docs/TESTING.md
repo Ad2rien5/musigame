@@ -12,7 +12,22 @@
 
 Lua 5.4 or newer is needed for the first and the fourth line. `lua scripts/coach_runs.lua <map> <model>` prints what every simulated player reaches on one song, without and with the AI.
 
-## Version 18, longer songs and fitted modes
+## Version 18, the strike
+
+Three simulated players with real lives, each on 16 songs, without going back to a checkpoint. They strike near the beat, up to 0.17 seconds off:
+
+| Mode | Runs finished | Machine broken | Hits per minute | Strikes per minute |
+| --- | ---: | ---: | ---: | ---: |
+| Relaxed | 96% | 73% | 1.4 | 1.5 |
+| Normal | 71% | 54% | 1.9 | 1.9 |
+| Hell | 15% | 19% | 3.1 | 1.9 |
+
+- On 18 other songs a good player finishes 5 on Hell. That was the aim, one in four.
+- "At most two hits" is reached in 14 percent of the runs on Relaxed and 2 percent on Normal. It is the star to come back for.
+- The ring fills about every 30 seconds. With the old gauge it took 80.
+- With the fit from before the strike only 1 of 48 runs on Hell got through. So all 46 songs were fitted again.
+
+## Version 18, longer songs and fitted modes, before the strike
 
 Two simulated players with endless lives, each on 32 local and 14 bundled songs:
 

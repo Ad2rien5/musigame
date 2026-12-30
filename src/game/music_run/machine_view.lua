@@ -462,7 +462,8 @@ end
 local function wreck(a)
     local t = a.broken and a.time - a.broken or 9
     if t < 2.2 then
-        local h, u = Body.heart(a, a.chart.plan.last), t / 2.2
+        local plan = a.chart.plan
+        local h, u = Body.heart(a, Orchestra.scene(plan, a.broken) or plan.last), t / 2.2
         g.setColor(1, 1, 1, 0.5 * math.max(0, 1 - t / 0.25))
         g.rectangle("fill", 64, 72, 1152, 576)
         for k = 0, 2 do
@@ -536,15 +537,15 @@ local function blast(a)
     end
 end
 
---- The blow of a full gauge: the melody of the song, folded into a star, flies to the
--- machine and takes the shots nearby along. It hits on the beat.
+--- The strike of the player: the melody of the song, folded into a star, flies to the
+-- machine and takes the shots nearby along. One that left on the beat is bigger all the way.
 local function counter(a)
     local b = a.blow
     local since = b and a.time - b.time or 9
     if since > 2.2 or since < 0 then
         return
     end
-    local long = b.land - b.time
+    local long, big = b.land - b.time, b.perfect and 1.5 or 1
     local h = Body.heart(a, b.scene)
     local function at(x, y, u)
         return x + (h[1] - x) * u, y + (h[2] - y) * u
@@ -552,8 +553,12 @@ local function counter(a)
     if since < 0.45 then
         local u = since / 0.45
         tint(mint, 0.9 * (1 - u))
-        g.setLineWidth(6 * (1 - u) + 1)
+        g.setLineWidth(6 * big * (1 - u) + 1)
         g.circle("line", b.x, b.y, 30 + (balance.duel.clear - 30) * math.sqrt(u))
+        if b.perfect then
+            g.setColor(1, 1, 1, 0.8 * (1 - u))
+            g.circle("line", b.x, b.y, 30 + (balance.duel.clear + 60) * math.sqrt(u))
+        end
     end
     if since < long then
         local u = since / long
@@ -562,7 +567,7 @@ local function counter(a)
             local v = math.max(0, u - 0.035 * i)
             local p, q = at(b.x, b.y, v * v)
             tint(mint, 0.4 * (1 - i / 11))
-            g.circle("fill", p, q, 15 * (1 - i / 11))
+            g.circle("fill", p, q, 15 * big * (1 - i / 11))
         end
         for i, s in ipairs(b.shots) do
             local w = math.max(0, math.min(1, (u - 0.012 * (i % 9)) / 0.9)) ^ 2
@@ -573,12 +578,12 @@ local function counter(a)
         local mark, line = a.chart.plan.signature, {}
         for i = 0, 47 do
             local v = i / 48
-            local far = 24 * (0.7 + 0.6 * Signature.outline(mark, v * mark.arms))
+            local far = 24 * big * (0.7 + 0.6 * Signature.outline(mark, v * mark.arms))
             line[2 * i + 1] = x + far * math.cos(2 * pi * v + 9 * since)
             line[2 * i + 2] = y + far * math.sin(2 * pi * v + 9 * since)
         end
         g.setColor(1, 1, 1)
-        g.circle("fill", x, y, 13)
+        g.circle("fill", x, y, 13 * big)
         tint(mint)
         g.setLineWidth(4)
         g.polygon("line", line)
@@ -586,14 +591,19 @@ local function counter(a)
     end
     local u = (since - long) / 0.6
     if u < 1 then
+        if b.perfect then
+            g.setColor(0.85, 1, 0.97, 0.16 * (1 - u) ^ 3)
+            g.rectangle("fill", 64, 72, 1152, 576)
+        end
         for i = 0, 1 do
             tint(i == 0 and mint or { 1, 1, 1 }, (1 - u) ^ 1.5)
             g.setLineWidth(9 * (1 - u) + 1)
-            g.circle("line", h[1], h[2], 30 + (190 - 60 * i) * math.sqrt(u))
+            g.circle("line", h[1], h[2], 30 + big * (190 - 60 * i) * math.sqrt(u))
         end
-        for i = 1, 14 do
-            local v = 2 * pi * i / 14 + 0.3 * (i % 3)
-            local far = 60 + (120 + 50 * (i % 3)) * (1 - (1 - u) ^ 2)
+        local rays = b.perfect and 24 or 14
+        for i = 1, rays do
+            local v = 2 * pi * i / rays + 0.3 * (i % 3)
+            local far = 60 + big * (120 + 50 * (i % 3)) * (1 - (1 - u) ^ 2)
             local c, s = math.cos(v), math.sin(v)
             tint(mint, 1 - u)
             g.setLineWidth(3)
@@ -848,6 +858,14 @@ function V.message(a)
     if alpha > 0 then
         return title, why, pick.choice == "calm" and mint or amber, alpha
     end
+    local blow = a.blow
+    alpha = blow and fade(t - blow.time, 1.4) or 0
+    if alpha > 0 then
+        return blow.perfect and "ON THE BEAT   x2" or "STRIKE",
+            blow.perfect and "Twice the damage" or "Press when the rings meet, then it hits twice as hard",
+            mint,
+            alpha
+    end
     local mark, moment = plan.signature, plan.moment
     alpha = moment and fade(t - moment.from + 1.1, 3) or 0
     if alpha > 0 then
@@ -860,10 +878,13 @@ function V.message(a)
             return mark.name, "The song signs its name", amber, alpha
         end
     end
-    local blast = a.blast
-    alpha = blast and blast.power > 5 and fade(t - blast.time, 1.6) or 0
+    local drop = a.blast
+    alpha = drop and drop.power > 5 and fade(t - drop.time, 1.6) or 0
     if alpha > 0 then
-        return string.format("POWER  %d%%", blast.power), "All of it hits the machine", mint, alpha
+        return drop.power >= 100 and "FULL POWER   x2" or string.format("POWER   %d%%", drop.power),
+            "The drop throws all of it at the machine",
+            mint,
+            alpha
     end
     local before = plan.scenes[scene.index - 1]
     if not before or before.machine ~= scene.machine or before.theme ~= scene.theme then
@@ -877,6 +898,9 @@ function V.message(a)
             end
             return info.name, hint, { 1, 1, 1 }, alpha
         end
+    end
+    if a.score.flow >= 100 and not a.blow then
+        return "SPACE", "Strike when the rings meet, keep it as a shield, or save it for the drop", mint, 0.9
     end
     local note = a.notice
     alpha = note and fade(t - note.time, 3) or 0

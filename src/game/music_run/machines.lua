@@ -17,7 +17,7 @@ M.info = {
     cover = { name = "SPEAKER WALL", hint = "Hide in the shadow of a block" },
     spot = { name = "SPOTLIGHT", hint = "Stay in the light" },
     own = { name = "THE SONG", hint = "Listen to the melody" },
-    rush = { name = "THE DROP", hint = "Fly through the gates" },
+    rush = { name = "THE DROP", hint = "Fly through the gates. Close to their rim gives power" },
 }
 --- The balance of the mix casts the machines, so a song always keeps its own.
 -- Centre and spread come from 32 varied recordings and only level the scales.

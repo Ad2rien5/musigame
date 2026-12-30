@@ -117,14 +117,14 @@ function M.prepare(c)
         while beats[beat + 1] and beats[beat + 1] <= t do
             beat = beat + 1
         end
-        local pulse = c.features.pulse[i]
+        local push = c.features.pulse[i]
         if beats[beat] and (c.regularity or c.confidence or 0) > 0.18 then
             local dt = t - beats[beat]
-            pulse = dt >= 0 and limit(1 - dt / 0.21, 0, 1) or 0
+            push = dt >= 0 and limit(1 - dt / 0.21, 0, 1) or 0
         end
         local speed = 0.44
             + 0.27 * (c.features.bass[i] or 0)
-            + 0.56 * math.max(pulse, (c.features.kick or {})[i] or 0)
+            + 0.56 * math.max(push, (c.features.kick or {})[i] or 0)
         flow[i] = limit(speed, 0.44, 1)
         clock[i] = clock[i - 1] + flow[i] / c.fps
     end
@@ -217,14 +217,31 @@ function M.new(c, start, duration, memory)
     memory.snapshots[start] = Score.copy(a.score)
     while
         a.memory.events[a.index]
-        and (
-            a.memory.events[a.index].time < start + 0.8
-            or a.memory.events[a.index].warningTime < start
-        )
+        and (a.memory.events[a.index].time < start + 0.8 or a.memory.events[a.index].warningTime < start)
     do
         a.index = a.index + 1
     end
     return a
+end
+
+--- The one key of the player, see power.lua.
+function M.strike(a)
+    return Power.strike(a, M.shape)
+end
+
+-- Whoever flies through a gate close to its edge gets power for it.
+local function skim(a, e, h)
+    local p = a.player
+    if h.x > p.x then
+        return
+    end
+    e.passed = true
+    local edge = math.min(p.y - h.rects[1][4], h.rects[2][2] - p.y)
+    if edge > 0 and edge < balance.duel.edge and not e.damaged and a.time >= a.immune then
+        a.score.grazes = a.score.grazes + 1
+        Score.graze(a, balance.duel.gate)
+        a.spark = a.time
+    end
 end
 
 function M.update(a, at, dx, dy)
@@ -293,6 +310,9 @@ function M.update(a, at, dx, dy)
                 local h = M.shape(c, e, t, true)
                 local quick = e.shots and not h.waiting
                 local touched
+                if e.gate and not e.passed then
+                    skim(a, e, h)
+                end
                 if quick then
                     touched = Shots.graze(a, e, h)
                 else
@@ -325,7 +345,7 @@ function M.update(a, at, dx, dy)
         Power.note(a, a.hp < hp)
         Power.bar(a, a.hp < hp)
         Power.blast(a, M.shape)
-        Power.counter(a, M.shape, scene)
+        Power.arrive(a)
         Power.finale(a, M.shape)
         if m.clean > clean then
             a.score.points = a.score.points + 250

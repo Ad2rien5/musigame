@@ -322,44 +322,10 @@ function C.apply(a, q)
     return new
 end
 
---- How often the player was hit after a decision, until its scene was over.
-function C.outcome(a, pick)
-    local s = a.chart.plan.scenes[pick.index]
-    return between(a, pick.time, s.stop)
-end
-
 --- The hits right after a decision. The tree learns this, so it means the same in every
 -- scene, however long.
 function C.felt(a, pick)
     return between(a, pick.time, pick.time + 10)
-end
-
---- The decisions worth telling after a run, two at most, in the order they came.
-function C.story(a)
-    local list, plan = {}, a.chart.plan
-    for i, pick in pairs(a.coach and a.coach.picks or {}) do
-        local s = plan.scenes[i]
-        if pick.reason and a.time > pick.time + 3 then
-            local hits, name = C.outcome(a, pick), Report.names[s.machine]
-            local what = pick.choice == "calm" and "Calmer " .. name:gsub("^the ", "")
-                or "Fuller " .. name:gsub("^the ", "")
-            -- A choice that worked is the better story, and changes are rarer than growth.
-            local value = (pick.choice == "grow" and 0 or 2) + (hits == 0 and 1 or 0) + i / 100
-            list[#list + 1] = {
-                index = i,
-                value = value,
-                text = what .. ": " .. (hits == 0 and "no hit" or "hit " .. times(hits)),
-            }
-        end
-    end
-    table.sort(list, function(x, y)
-        return x.value > y.value
-    end)
-    local best = { list[1], list[2] }
-    table.sort(best, function(x, y)
-        return x.index < y.index
-    end)
-    return best
 end
 
 --- A model is the tree and the effect of every choice.

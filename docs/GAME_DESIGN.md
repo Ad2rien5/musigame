@@ -2,7 +2,7 @@
 
 **Goal:** a player who hears a beat knows what will move, before looking. The game must also work with the sound off, through its warnings.
 
-It is a bullet hell, and it stays one. Movement is the only input besides Shift for slow flight. There is no dash, no parry and no shoot button.
+It is a bullet hell, and it stays one. The player flies, slowly with Shift, and has one key to strike, Space. There is no dash, no parry and no gun that fires all the time.
 
 ## A song is a fight
 
@@ -37,7 +37,7 @@ How the song shows in the play:
 - **Calm picture:** at most two kinds of danger at once, the pattern and one accent. The more shots fly, the darker the scenery and the glow get.
 - **Silence:** everything freezes and nothing hurts.
 - **The Drop** grows: first gates, then a few notes between them, then whole columns. Like a gate, every column reaches the player on its note. A tunnel in the colours of the song gets brighter to the end.
-- **Drop:** the power that is left of the player hits the machine, every shot in the air turns into points, and the song signs with a figure drawn by its own melody. The stage stays brighter for a few bars.
+- **Drop:** passing close to the rim of a gate gives power. The power that is left of the player hits the machine, every shot in the air turns into points, and the song signs with a figure drawn by its own melody. The stage stays brighter for a few bars.
 
 ## What is seen
 
@@ -71,7 +71,7 @@ The song sets the rhythm and one to five stars. The mode sets how much flies.
 | Seconds the claw is visible before it closes | 1.2 | 1 | 0.85 |
 | Warning before a big strike, seconds | 1.4 | 1.15 | 0.95 |
 | 12 seconds without a hit give a life back | always | at a peak | at a peak |
-| Hits per minute the song is fitted to, three stars | 0.9 | 2.6 | 5.5 |
+| Hits per minute the song is fitted to, three stars | 0.9 | 2.4 | 3.9 |
 
 The table is where every song starts. Then the song is fitted to each mode: simulated players play all of it, and its shots get closer and faster, or wider and slower, until they are hit as often as the mode wants. Before that, Hell ranged from 0.9 to 8.1 hits per minute, and on some songs it was easier than Normal.
 
@@ -97,8 +97,23 @@ The machine learns which way the player flees. It looks at the place it expects,
 
 The result screen tells how many guesses were right and which way the player fled most.
 
-## Power and score
+## The strike
 
-There is one gauge, the ring around the ship. A shot that passes within 44 pixels fills it, more on the beat. So do a fooled machine and, slowly, time without a hit. When it is full the ship strikes back by itself on the next beat: the figure of the song flies to the machine, takes the shots nearby along and tears armour off on the beat after. A shield stays, seen as a second ring, and takes one hit. Before a drop the gauge waits, because there all of it hits at once and clears the room. About 1.3 full gauges per minute break the machine, on the last beat of its last hot scene, for a bonus. A hit costs half of the gauge. Rank and stars come from clean parts, hits, rhythm and retries. The result screen shows the heat of the song, every hit and every clean pattern. Each mode has its own records.
+There is one gauge, the ring around the ship. A shot that passes within 44 pixels fills it, more on the beat. So do the rim of a gate, a fooled machine and, slowly, time without a hit. It is full about every 30 seconds. Then the player decides:
 
-Long songs have checkpoints. Enter continues from the last one, R starts over.
+| With a full ring | What happens |
+| --- | --- |
+| Space on the beat | The figure of the song flies to the machine, takes the shots nearby along and does two points of damage. Bigger sound, light and camera |
+| Space off the beat | The same with one point. There is no other penalty |
+| Wait | The ring takes one hit and is empty |
+| Save it for a drop | The drop does two points by itself. A ring that is not full does its share of one |
+
+An outer ring closes on the ring of the ship with every beat, and both turn white while a press counts as on it: 0.16 seconds around the beat on Relaxed, 0.12 on Normal, 0.09 on Hell, but never more than 30 percent of a beat. Without a full ring the key does nothing. A strike lands on a beat.
+
+The machine breaks on the last beat of its last hot scene after about 3 points per minute on Hell, 3.2 on Relaxed and 3.8 on Normal. If it still stands then, any later strike can finish it. Somebody who never strikes can still finish every song.
+
+## Stars and score
+
+Every song has three stars in every mode: finish it, break the machine, take at most two hits. Each one is kept once it was earned. Songs that were finished before there were stars keep the first one. The result screen shows the stars, the heat of the song with every hit and strike, one sentence about the run and what the next star asks for.
+
+A hit costs half of the gauge. Each mode has its own records. Long songs have checkpoints. Enter continues from the last one, R starts over.

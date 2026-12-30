@@ -45,14 +45,22 @@ Guide.lessons = {
     },
     {
         title = "STRIKE BACK",
-        text = "A full ring strikes on the beat by itself and leaves a shield. Fill it up",
+        text = "Your ring is full. Press SPACE when the outer ring closes on it: that is the beat",
         from = 40,
         to = 54,
         shots = { shape = true },
-        flow = 70,
+        flow = 100,
+        refill = true,
         goal = 1,
+        live = function(a)
+            local b = a.blow
+            if b and a.time < b.time + 2.5 then
+                return b.perfect and "On the beat! It hits twice as hard"
+                    or "That works, but on the beat it hits twice as hard. Once more"
+            end
+        end,
         count = function(a)
-            return a.blow and a.blow.done and 1 or 0
+            return a.blow and a.blow.done and a.perfects or 0
         end,
     },
     {
@@ -73,7 +81,7 @@ Guide.lessons = {
     },
     {
         title = "THE DROP",
-        text = "When the song opens up, all your power hits the machine at once",
+        text = "The song opens up soon. A full ring you saved hits twice as hard there",
         from = 58,
         to = 74,
         flow = 100,
@@ -114,7 +122,8 @@ local function begin(s, again)
     a.immune = l.from + 0.5
     r.arena, r.start = a, l.from
     -- Sounds and pictures of the round before belong to it.
-    r.hit, r.rescues, r.blasts, r.broken, r.told, r.stun, r.blow, r.misread = nil, nil, nil, nil, nil, nil, nil, nil
+    r.hit, r.rescues, r.blasts, r.broken, r.told, r.stun, r.blow, r.misread =
+        nil, nil, nil, nil, nil, nil, nil, nil
     s.track.source:seek(l.from)
 end
 
@@ -178,6 +187,9 @@ function Guide.follow(s)
         -- The strike has a lesson of its own.
         a.score.flow = math.min(90, a.score.flow)
     end
+    if l.refill and (not a.blow or a.blow.done) and a.time > (a.rescued and a.rescued.time + 1 or 0) then
+        a.score.flow = 100
+    end
     local n, goal = Guide.progress(r)
     if n >= goal and not r.passed then
         -- One bar to enjoy it, then on with the first beat of another.
@@ -195,6 +207,8 @@ function Guide.key(s, key)
     local r = s.run
     if key == "escape" then
         leave(s)
+    elseif key == "space" and r.mode == "play" then
+        Runtime.strike(r.arena)
     elseif key == "r" then
         if r.mode == "won" then
             r.lesson, r.mode = 1, "play"

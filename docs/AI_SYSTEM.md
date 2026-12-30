@@ -42,7 +42,7 @@ Before a big strike appears, `steps.lua` floods a grid of 48 × 24 cells through
 
 ## Simulated players
 
-`src/game/music_run/pilot.lua` plays with a reaction delay, a limited view into the future, one plan at a time and repeatable slips. It is how a change is measured before a person plays it. Others stand still, hide in a corner, sway or circle, and must lose. These players see the exact shapes of attacks, so they are no proof that a person has fun.
+`src/game/music_run/pilot.lua` plays with a reaction delay, a limited view into the future, one plan at a time and repeatable slips. It strikes near a beat, up to 0.17 seconds off, and keeps a full ring for a drop that is close. It is how a change is measured before a person plays it. Others stand still, hide in a corner, sway or circle, and must lose. These players see the exact shapes of attacks, so they are no proof that a person has fun.
 
 ## The Director answers the player
 
@@ -59,7 +59,7 @@ It works like this:
 1. **Look.** Hits in this scene and the two before it, by this pattern and per minute, lives, close shots, waiting, edge running.
 2. **Judge.** The tree gives the chance of a hit in the rest of the scene as the song wrote it. The memory of earlier runs shifts it.
 3. **Aim.** Every mode has a chance it wants: 35 percent on Relaxed, 38 on Normal, 58 on Hell. Fewer lives lower it. Above it the scene gets calmer, below it fuller, near it nothing changes.
-4. **Show it.** Every machine has an eye that follows the player. At the decision it changes shape and color, a sound plays, and a large line tells the choice and the reason, for example `CALMER` and `the Weave hit you twice`. The result screen lists the two decisions that mattered most. Key 1 shows all chances and the aim.
+4. **Show it.** Every machine has an eye that follows the player. At the decision it changes shape and color, a sound plays, and the line below the arena tells the choice and the reason, for example `CALMER` and `the Weave hit you twice`. Key 1 shows all chances and the aim.
 
 It never touches the song: the moments of the shots, the order of the scenes and the drops stay. The plan is not changed either, the Director works on copies. Rests and scenes of a single part stay as written. No choice comes three times in a row. Without a model a few plain rules decide.
 
@@ -83,20 +83,22 @@ How well it predicts, for simulated players on 16 songs: 32 to 36 percent of all
 
 `scripts/coach_runs.lua` lets players with four different reaction times play every song in every mode. Their choices are **drawn by lot**. If the Director had chosen, calm scenes would follow hits, and the data would say that calm is dangerous. With a lot the difference between two choices is what the choice did.
 
-`analysis/train.py` learns two things from it: a tree on 25 inputs that judges the situation, and one number per choice that says how it changes the odds of a hit after the decision. Songs never appear on both sides of a split. There are 6,912 scenes from 32 private recordings and the 14 bundled songs, all with the attacks designed for them. On nine songs that chose neither the tree nor its depth, both together have a Brier score of 0.207, against 0.244 for always guessing the average. That is a modest advantage, and a hit in ten seconds is mostly chance. The effect of the choices points the same way on songs that were not used for training:
+`analysis/train.py` learns two things from it: a tree on 25 inputs that judges the situation, and one number per choice that says how it changes the odds of a hit after the decision. Songs never appear on both sides of a split. There are 6,912 scenes from 32 private recordings and the 14 bundled songs, all with the attacks designed for them. On nine songs that chose neither the tree nor its depth, both together have a Brier score of 0.203, against 0.226 for always guessing the average. The tree from before the strike reaches 0.204 there, although it had seen those songs. That is a modest advantage, and a hit in ten seconds is mostly chance. The effect of the choices points the same way on songs that were not used for training:
 
 | Odds of a hit, compared with the plain scene | Training songs | Unseen songs |
 | --- | ---: | ---: |
-| Calm | 0.46 | 0.59 |
-| Grow | 1.19 | 1.54 |
+| Calm | 0.65 | 0.60 |
+| Grow | 1.36 | 1.56 |
 
 What the Director changes on 18 songs the tree had not seen, for four simulated players:
 
 | Mode | Runs finished without | With | Hits per minute without | With |
 | --- | ---: | ---: | ---: | ---: |
-| Relaxed | 71 of 72 | 69 | 0.33 | 0.41 |
-| Normal | 33 of 72 | 47 | 2.35 | 1.83 |
-| Hell | 6 of 72 | 8 | 4.93 | 4.84 |
+| Relaxed | 72 of 72 | 70 | 0.20 | 0.40 |
+| Normal | 45 of 72 | 44 | 1.92 | 2.01 |
+| Hell | 21 of 72 | 22 | 3.75 | 3.68 |
+
+So a run with the Director is about as hard as one without it. It costs careful players on Relaxed a little, because it lets clean scenes grow. What it changes is the course of a run, and whether that is more fun only people can say.
 
 The tree sees all three choices mixed. So the plain scene has a number of its own, and the game multiplies the odds of the tree with the number of the choice. An earlier version took the mix for the plain scene. It believed every player was in trouble and almost never let a scene grow.
 

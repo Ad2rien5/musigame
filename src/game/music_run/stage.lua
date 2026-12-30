@@ -4,6 +4,7 @@ local sim = require("music_run.runtime")
 local Palette = require("music_run.palette")
 local Themes = require("music_run.themes")
 local balance = require("music_run.balance")
+local Power = require("music_run.power")
 local mint = { 0.29, 1, 0.86 }
 local function line(x, y, r, angle)
     g.line(x, y, x + r * math.cos(angle), y + r * math.sin(angle))
@@ -233,32 +234,35 @@ local function lives(a, hitAt)
 end
 
 --- The ring a shot has to cross to give power. It is the one gauge: it brightens with
--- every close shot, and beats while it is full or the song is about to
--- open up. A second ring is the shield.
+-- every close shot. Once it is full, an outer ring closes on it with every beat, and
+-- both turn white while a strike would be on the beat.
 function S.halo(a)
     local p, t, full = a.player, a.time, a.score.flow >= 100
     local r = balance.duel.reach - 6
     local near = a.spark and math.max(0, 1 - (t - a.spark) / 0.25) or 0
-    local soon = full and 0.5 + 0.5 * math.sin(16 * t) or 0
-    for _, at in ipairs(a.chart.plan.blasts or {}) do
-        if at > t and at - t < 2 then
-            soon = 0.5 + 0.5 * math.sin(16 * t)
-        end
-    end
-    if a.score.guard then
-        g.setLineWidth(2)
-        g.setColor(0.85, 1, 0.97, 0.75)
-        for i = 0, 5 do
-            local u = i * math.pi / 3 + 0.6 * t
-            g.arc("line", "open", p.x, p.y, r + 8, u + 0.1, u + math.pi / 3 - 0.1, 8)
-        end
-    end
     g.setLineWidth(1.5)
     g.setColor(mint[1], mint[2], mint[3], 0.16 + 0.3 * near)
     g.circle("line", p.x, p.y, r)
-    if a.score.flow > 1 then
-        g.setLineWidth(2.5 + 2 * near + 2 * soon)
-        g.setColor(mint[1], mint[2], mint[3], (full and 0.95 or 0.6) + 0.35 * math.max(near, soon))
+    if full then
+        local before, after = Power.beats(a.chart.plan, t)
+        local long = before and after and after - before or 0.5
+        local left = after and after - t or long
+        local off = math.min(before and t - before or 9, left)
+        local now = off <= Power.window(a)
+        local u = 1 - math.min(1, left / long)
+        g.setLineWidth(2 + 2 * u)
+        g.setColor(mint[1], mint[2], mint[3], 0.15 + 0.75 * u)
+        g.circle("line", p.x, p.y, r + 44 * (1 - u))
+        if now then
+            g.setColor(1, 1, 1, 0.95)
+        else
+            g.setColor(mint[1], mint[2], mint[3], 0.9)
+        end
+        g.setLineWidth(now and 6 or 3.5)
+        g.circle("line", p.x, p.y, r)
+    elseif a.score.flow > 1 then
+        g.setLineWidth(2.5 + 2 * near)
+        g.setColor(mint[1], mint[2], mint[3], 0.6 + 0.35 * near)
         g.arc("line", "open", p.x, p.y, r, -math.pi / 2, -math.pi / 2 + 2 * math.pi * a.score.flow / 100, 40)
     end
 end

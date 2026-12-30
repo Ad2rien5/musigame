@@ -63,13 +63,16 @@ local function respond(s, r, a)
         FX.play(s, "chime")
     end
     r.misread = a.misread
-    -- A blow leaves the ship on one beat and hits on the next.
+    -- A blow leaves with the key and hits on a beat. In time it sounds twice as big.
     local blow = a.blow
     if blow and blow ~= r.blow then
-        FX.play(s, "streak")
+        FX.play(s, blow.perfect and "perfectplus" or "streak")
     elseif blow and blow.done and r.landed ~= blow then
         r.landed = blow
         FX.play(s, "impact")
+        if blow.perfect then
+            FX.play(s, "boost")
+        end
     end
     r.blow = blow
 end
@@ -308,8 +311,7 @@ begin = function(s, retry)
     r.arena.noAssist = s.adaptive == false
     r.key = Score.key(s.track, r)
     r.best = s.records[r.key] or 0
-    r.cleanBest = s.records[r.key .. "|clean"] or 0
-    r.unsaved = nil
+    r.unsaved, r.stars, r.freshStar = nil, nil, nil
     r.mode, r.count, r.hit = "count", 3, nil
     r.tick, r.rescues, r.dull, r.blasts, r.ending, r.misread = nil, nil, nil, nil, nil, nil
     muffle(s.track.source, 0)
@@ -344,6 +346,8 @@ function Run.key(s, key)
         end
     elseif key == "f1" or key == "f2" or key == "f3" or key == "f4" then
         r[key] = not r[key]
+    elseif key == "space" and r.mode == "play" then
+        Runtime.strike(r.arena)
     elseif r.mode == "design" and key == "return" then
         r.skip = true
         r.note = "Its own attacks are still being designed. Open the song again later"
@@ -458,7 +462,7 @@ function Run.update(s, dt)
         local hp = a.hp
         Runtime.update(a, t, x, y)
         if a.hp < hp then
-            r.hit = t
+            r.hit = a.time
             FX.play(s, "hit")
         end
         respond(s, r, a)
@@ -472,25 +476,15 @@ function Run.update(s, dt)
             if s.habits then
                 Habits.save(Habits.observe(Habits.load(), a))
             end
-            if won then
-                local rank, stars = Score.rank(a)
-                local id = Score.clear(r.chart.mode, s.track.audioId)
-                local old = s.ranks[id]
-                if type(old) ~= "table" or stars > old.stars or (stars == old.stars and rank == "S") then
-                    s.ranks[id] = { rank = rank, stars = stars }
-                end
+            local stars, fresh = Score.earn(s.ranks, r.chart.mode, s.track.audioId, Score.stars(a, won))
+            r.stars, r.freshStar = stars, fresh
+            if fresh then
                 require("profile").save(s)
             end
-            -- Clean patterns count in lost runs too, so every try can set a record.
-            local clean = a.chart.plan.scenes and require("music_run.power").clean(a) or 0
-            local better = clean > (r.cleanBest or 0)
+            local better = won and a.score.points > r.best
             if better then
-                s.records[r.key .. "|clean"] = clean
-            end
-            if won and a.score.points > r.best then
                 r.best = a.score.points
                 s.records[r.key] = r.best
-                better = true
             end
             if better then
                 r.unsaved = not love.filesystem.write("scores.json", json.encode(s.records))

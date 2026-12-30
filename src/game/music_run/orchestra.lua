@@ -241,7 +241,8 @@ function O.compose(c, plan, v)
     for _, scene in ipairs(scenes) do
         plan.blasts[#plan.blasts + 1] = scene.blast and scene.time or nil
     end
-    plan.toughness = math.max(1, balance.duel.toughness * (plan.finish - plan.start) / 60)
+    local tough = balance.duel.toughness[c.mode or "normal"]
+    plan.toughness = math.max(1, tough * (plan.finish - plan.start) / 60)
     return events
 end
 

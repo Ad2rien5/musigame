@@ -284,6 +284,17 @@ Looking at the pictures and the numbers again showed what did not work:
 - Over Bluetooth even a perfect attack looks wrong. The settings now correct the delay.
 - The attacks of version 17 and their tests were removed. The plans and runs of 16 songs on two modes stayed exactly the same without them.
 
+### 31. The strike belongs to the player
+
+Until now the player only dodged. The counter-blow fired by itself, so there was no moment to take part in the music. Bullet hells solve this with a bomb whose time the player chooses, and in Cattle Crisis one gauge is both the attack and the shield.
+
+- Space strikes with a full ring, twice as hard on the beat. Kept, the ring takes one hit. Saved, it doubles at the drop. The free shield after every blow is gone.
+- With the old gauge a ring filled every 80 seconds, too rarely for the only thing the player does. Now it is about every 30.
+- The rim of a gate gives power, so a drop is more than a safe path.
+- Three stars per song and mode replace the rank, the five numbers and the impossible "15 / 8" of the result screen.
+- The machine could only break at one moment. In some songs that came early, and all later damage was lost. Now a strike can break it until the end.
+- The tutorial teaches the strike and waits for one on the beat.
+
 ## Version 17
 
 ### Version 17 timing checks

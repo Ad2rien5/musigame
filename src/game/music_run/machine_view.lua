@@ -175,7 +175,17 @@ local function shots(a, e, part, faint)
             local fresh = math.max(0, 1 - (clock - (s.from or e.origin)) / 0.15)
             local size = s.bent and scale * (1 + 0.5 * fresh) or scale
             local sx = tail and scale * long * (1 - fresh) or size
-            g.draw(sprites.image, quad, x, y, math.atan2(s.dy, s.dx), sx, tail and scale or size, 180, tall / 2)
+            g.draw(
+                sprites.image,
+                quad,
+                x,
+                y,
+                math.atan2(s.dy, s.dx),
+                sx,
+                tail and scale or size,
+                180,
+                tall / 2
+            )
         end
     end
 end

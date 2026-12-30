@@ -125,7 +125,9 @@ function frame.weave(s)
     for i = 0, 2 do
         g.push()
         g.translate(-26 + 26 * i, 0)
-        g.rotate((s.step % 2 == 0 and 1 or -1) * (0.05 + 0.2 * s.ring) * (i - 0.4) + 0.03 * sin(7 * s.time + i))
+        g.rotate(
+            (s.step % 2 == 0 and 1 or -1) * (0.05 + 0.2 * s.ring) * (i - 0.4) + 0.03 * sin(7 * s.time + i)
+        )
         local tall = 92 - 20 * i
         dark(s, 0.7 * s.ring)
         g.ellipse("fill", 0, 0, 10, tall, 40)

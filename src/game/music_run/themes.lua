@@ -283,6 +283,31 @@ function T.place(q, mode)
     q.slide = min(far, 0.55 * (q.gap + 2 * T.stroke)) * q.sway
 end
 
+--- Where a machine sings from and which way: place, middle angle, and how far it turns
+-- to either side. Pairs of sources answer each other line by line.
+function T.mouth(theme, line, tune)
+    local one = line % 2 == 1
+    local from = ({
+        sides = one and "left" or "right",
+        ends = one and "top" or "bottom",
+        corners = one and "nw" or "ne",
+    })[theme.from] or theme.from
+    if from == "center" then
+        local angle = (line % 4) * pi / 2 + pi / 4
+        return 640 + 52 * cos(angle), 360 + 52 * sin(angle), angle, 0.8
+    elseif from == "rover" then
+        return 260 + 760 * tune, 128, pi / 2, 0.95
+    elseif points[from] then
+        local p = points[from]
+        return p[1], p[2], p[3] + p[4] / 2, 0.55
+    end
+    local e = edges[from]
+    local middle = e[3] == 1 and { 640, e[2] } or { e[1], 360 }
+    -- A high voice always points up, or to the right.
+    local side = (from == "right" or from == "bottom") and -1 or 1
+    return middle[1], middle[2], e[5], side * (e[3] == 1 and 0.95 or 0.5)
+end
+
 --- The front of a wave: how far a shot stays behind, from 0 to 1.
 local function profile(theme, mark, u)
     if theme.front == "arrow" then
@@ -387,6 +412,7 @@ function T.wave(e, q, mark, slide, tune, add)
     local tilt = has("sway") and odd and -theme.tilt or theme.tilt
     local gap, door = q.gap, T.open(theme, q.gap)
     local comb = theme.ways == "comb"
+    local bend = theme.bend * (q.curve or 1)
     local function free(w, long)
         if comb then
             return true
@@ -437,7 +463,7 @@ function T.wave(e, q, mark, slide, tune, add)
                 end
                 x, y = x + dx * wait, y + dy * wait
                 if x > 66 and x < 1214 and y > 74 and y < 646 then
-                    put(x, y, angle, wait + theme.bend * profile(theme, mark, max(0, min(0.999, at / long))))
+                    put(x, y, angle, wait + bend * profile(theme, mark, max(0, min(0.999, at / long))))
                 end
             end
         end
@@ -472,12 +498,7 @@ function T.wave(e, q, mark, slide, tune, add)
                     and not (q.thin and comb and n > 5 and (i + q.step) % 2 == 0)
                 then
                     local a = p[3] + u
-                    put(
-                        x + 44 * cos(a),
-                        y + 44 * sin(a),
-                        a,
-                        theme.bend * profile(theme, mark, (u / p[4]) % 1)
-                    )
+                    put(x + 44 * cos(a), y + 44 * sin(a), a, bend * profile(theme, mark, (u / p[4]) % 1))
                 end
             end
         end

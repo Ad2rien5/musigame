@@ -176,7 +176,7 @@ local function schedule(a, item)
     if item.show and t < (a.mercy or 0) + (a.chart.mode == "easy" and 1 or 0) then
         return
     end
-    if Mind.stunned(a, t) and (item.shot == "shape" or item.shot == "guess") then
+    if Mind.stunned(a, t) and (item.shot == "shape" or item.shot == "guess" or item.shot == "sung") then
         return
     end
     if a.coach then

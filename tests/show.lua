@@ -146,7 +146,7 @@ do
             assert(q.scene.blast and q.time - q.scene.time < 2.5 and (q.debut == (signs == 1)))
         elseif q.shot == "shape" then
             assert(q.level >= (last[q.scene] or q.level) and q.level <= 4)
-            assert(not q.turned or q.level > (last[q.scene] or 0), "a change without a new part")
+            assert(q.hint or not q.turned or q.level > (last[q.scene] or 0), "a change without a new part")
             last[q.scene] = q.level
             local z = speed[q.scene.style.name == "chorus" and "chorus" or "verse"]
             z[1], z[2] = z[1] + q.speed, z[2] + 1

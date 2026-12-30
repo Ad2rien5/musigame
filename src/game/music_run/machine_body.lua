@@ -47,6 +47,15 @@ local function note(a, scene)
             if u > best then
                 best, wave = u, e
             end
+        elseif e.scene == scene and e.voice == "sung" and a.time >= e.time then
+            -- It opens up with every syllable, and stays open while a note is held.
+            for _, n in ipairs(e.item.notes) do
+                local since = a.time - math.min(a.time, math.max(n.time, n.stop - 0.25))
+                local u = a.time >= n.time and 0.8 * (1 - since / 0.3) or 0
+                if u > best then
+                    best, wave = u, e
+                end
+            end
         end
     end
     return best, wave

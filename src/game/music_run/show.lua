@@ -3,9 +3,11 @@ local Groove = require("music_run.groove")
 local Machines = require("music_run.machines")
 local Mind = require("music_run.mind")
 local Phrase = require("music_run.phrase")
+local Sheet = require("music_run.sheet")
 local Signature = require("music_run.signature")
 local Steps = require("music_run.steps")
 local Themes = require("music_run.themes")
+local Voice = require("music_run.voice")
 local Voices = require("music_run.voices")
 -- A song is a fight against one machine. Every scene is a pattern of bullets
 -- with a name: one shape that fills the room and one guess where the player goes.
@@ -185,11 +187,12 @@ local acts = {
     breathe = { gap = 1.15, wait = 1.2, alone = true },
 }
 
---- The theme of one wave. At the peak both take turns.
-local function theme(plan, scene, step)
+--- The theme of one wave. At the peak the chorus plays on as everybody knows it, and one
+-- wave of every phrase is `added` by the main theme.
+local function theme(plan, scene, added)
     local name = scene.theme
     if name == "duet" then
-        name = step % 2 == 1 and "main" or "chorus"
+        name = added and "main" or "chorus"
     end
     return plan.themes[name]
 end
@@ -325,7 +328,7 @@ end
 --- The instrument of the scene, or the next one that plays enough notes. Only when
 -- nobody does, the waves keep to the beat.
 local function play(c, plan, scene, v, beats, space, from, to)
-    local key = scene.theme and theme(plan, scene, 1).lead or S.leads[scene.machine]
+    local key = scene.theme and theme(plan, scene).lead or S.leads[scene.machine]
     key = Groove.lead(c, scene, key, v)
     local list = key and follow(c, plan, scene, v, beats, space, from, to, key)
     -- A quick estimate without an ear knows no instruments at all.
@@ -423,16 +426,19 @@ local function stream(c, plan, scene, v, gates, mode, emit)
 end
 
 --- How fast the shots of a scene fly and how far apart they stand. A chorus is
--- faster and fuller than a verse.
-local function tune(scene, mode, force)
+-- faster and fuller than a verse, the more so the more the song itself makes of it.
+local function tune(scene, mode, force, sheet)
     local u = (scene.star - 1) / 4
-    local story = balance.story[scene.style.name == "chorus" and "chorus" or "verse"]
+    local loud = scene.style.name == "chorus"
+    local story = balance.story[loud and "chorus" or "verse"]
+    local far = 1 + (loud and -1 or 1) * balance.story.contrast * sheet.contrast
     local speed = mode.speed[1] + (mode.speed[2] - mode.speed[1]) * (0.6 * u + 0.4 * scene.heat)
     local gap = mode.gap * (1.12 - 0.12 * u)
     -- The attacks of a song are balanced on Normal, so Hell needs an easing of its own.
     local own = scene.theme and mode.own or { 1, 1 }
     -- What the balance of this song says: closer first, and a little faster.
-    return story[1] * speed * own[1] * force ^ 0.4, max(mode.least, min(240, story[2] * gap * own[2] / force))
+    return story[1] * speed * own[1] * force ^ 0.4,
+        max(mode.least, min(240, far * story[2] * gap * own[2] / force))
 end
 
 --- A scene tells its pattern in parts of whole phrases, and most of them are heard
@@ -482,12 +488,38 @@ local function hottest(plan)
     return best
 end
 
+--- The lines of a scene that the machine sings, in pieces that leave out what is not
+-- `free`. In a chorus only long notes are left.
+local function lines(c, scene, from, stop, free)
+    local list = {}
+    for _, line in ipairs(Voice.read(c).lines) do
+        local piece
+        for _, n in ipairs(line.time < stop and line.stop > from and line.notes or {}) do
+            local long = n.stop - n.time >= Voice.held
+            if
+                n.time >= from
+                and n.stop <= stop
+                and (long or scene.sung == "all")
+                and free(n.time, n.stop)
+            then
+                piece = piece or {}
+                piece[#piece + 1] = n
+            elseif piece then
+                list[#list + 1], piece = piece, nil
+            end
+        end
+        list[#list + 1] = piece
+    end
+    return list
+end
+
 function S.compose(c, plan, v, only)
     -- A single scene on trial plays without it.
     local heart = not only and hottest(plan) or nil
     plan.moment, plan.phrases = nil, {}
     local mode, events = balance.show[c.mode or "normal"], {}
     local unit, signs = plan.unit, 0
+    local sheet = Sheet.read(c, plan, only or plan.scenes, v)
     local force = plan.themes and plan.themes.tune and plan.themes.tune[c.mode or "normal"] or 1
     force = force * (c.personal or 1)
     if plan.signature.family == "wheel" then
@@ -496,7 +528,7 @@ function S.compose(c, plan, v, only)
     -- Scenes with the same attack say the same phrase.
     local kin = {}
     for _, scene in ipairs(only or plan.scenes) do
-        local key = scene.theme or scene.machine
+        local key = scene.theme == "duet" and "chorus" or scene.theme or scene.machine
         kin[key] = kin[key] or {}
         table.insert(kin[key], scene)
     end
@@ -543,7 +575,9 @@ function S.compose(c, plan, v, only)
                 end
             end
         else
-            local speed, gap = tune(scene, mode, force)
+            local rise, along =
+                balance.story.rise, (scene.time - plan.start) / max(1, plan.finish - plan.start)
+            local speed, gap = tune(scene, mode, force * (rise[1] + (rise[2] - rise[1]) * along), sheet)
             local act = acts[scene.act or "grow"]
             gap = act.gap * gap
             local from, last = scene.time - 0.01, scene.bars[#scene.bars]
@@ -573,8 +607,8 @@ function S.compose(c, plan, v, only)
                 wait = unit
             end
             if scene.theme then
-                local every = max(theme(plan, scene, 1).every, theme(plan, scene, 2).every)
-                local far = max(Themes.pace(theme(plan, scene, 1)), Themes.pace(theme(plan, scene, 2)))
+                -- The peak keeps the rhythm of the chorus.
+                local every, far = theme(plan, scene).every, Themes.pace(theme(plan, scene))
                 -- The harder a song is fitted, the more of its notes send a wave.
                 far = far / max(1, force) ^ 0.7
                 wait = unit * max(force > 1.1 and 1 or min(2, every), ceil(far / speed / unit - 0.3))
@@ -582,9 +616,10 @@ function S.compose(c, plan, v, only)
                 -- Lines need air between them, or they melt into single dots.
                 wait = unit * max(wait / unit, ceil(S.pace / speed / unit - 0.3))
             end
-            wait = unit * max(1, floor(act.wait * wait / unit / (c.personal or 1) + 0.5))
-            local key = scene.theme or idea
-            local lead = scene.theme and theme(plan, scene, 1).lead or S.leads[idea]
+            local rests = act.wait * (scene.sung == "all" and balance.sung.wait or 1)
+            wait = unit * max(1, floor(rests * wait / unit / (c.personal or 1) + 0.5))
+            local key = scene.theme == "duet" and "chorus" or scene.theme or idea
+            local lead = scene.theme and theme(plan, scene).lead or S.leads[idea]
             local phrase = Phrase.read(c, plan, kin[key], key, lead, wait, v)
             scene.phrase = phrase
             scene.parts = course(scene, #scene.bars - (strike and 1 or 0), phrase.bars)
@@ -628,7 +663,10 @@ function S.compose(c, plan, v, only)
                 end
                 list = kept
             end
-            local part, reached = 1, 9
+            local part, reached, final = 1, 9, 0
+            for _, h in ipairs(list) do
+                final = max(final, h.step)
+            end
             for _, h in ipairs(list) do
                 local turned = false
                 while scene.parts[part + 1] and scene.parts[part + 1].time <= h.time + 0.05 do
@@ -648,9 +686,21 @@ function S.compose(c, plan, v, only)
                     level = level,
                     -- A calm act may hold the pattern back, then nothing turns.
                     turned = turned and level > reached,
-                    theme = scene.theme and theme(plan, scene, h.step),
+                    theme = scene.theme and theme(plan, scene, h.step == final),
+                    curve = 1.3 - 0.55 * sheet.hard,
                 }, h.time, 0.9)
                 reached = level
+            end
+            -- Before a chorus the verse already plays one wave of it.
+            local hint = after and scene.theme and scene.theme ~= "chorus" and scene.theme ~= "duet"
+            if hint and (after.theme == "chorus" or after.theme == "duet") then
+                for i = #scene.shapes, 2, -1 do
+                    local q = scene.shapes[i]
+                    if q.time <= stop - 1.6 then
+                        q.theme, q.hint, q.turned, q.thin = plan.themes.chorus, true, true, false
+                        break
+                    end
+                end
             end
             for _, q in ipairs(scene.shapes) do
                 Themes.place(q, mode)
@@ -704,7 +754,8 @@ function S.compose(c, plan, v, only)
             -- The opening shows its pattern first. The machine guesses from its second half on.
             local second = scene.parts[min(3, #scene.parts)]
             local quiet = act.silent and (#scene.parts > 1 and second.time or scene.stop) - scene.time or 0
-            for _, h in ipairs(snares(mode.guess * plan.beat, quiet + ahead + 0.3)) do
+            local often = mode.guess * (scene.sung == "all" and balance.sung.calm or 1)
+            for _, h in ipairs(snares(often * plan.beat, quiet + ahead + 0.3)) do
                 local free = not strike or h.time < strike.time - mode.warn - 0.6
                 free = free
                     and not (
@@ -721,6 +772,44 @@ function S.compose(c, plan, v, only)
                 if free then
                     scene.guesses = scene.guesses + 1
                     emit({ shot = "guess", step = scene.guesses }, h.time, ahead)
+                end
+            end
+            if scene.sung then
+                -- The voice waits until the pattern was shown, and it never sings over a strike,
+                -- the great moment or a guess that closes.
+                local near = balance.sung.near
+                local start = scene.act == "meet" and #scene.parts > 1 and scene.parts[2].time or from
+                local function free(t, till)
+                    for k = 1, 2 do
+                        local hit = k == 1 and strike or k == 2 and middle
+                        if hit and till > hit.time - near * mode.warn and t < hit.time + 0.3 then
+                            return false
+                        end
+                    end
+                    if moment and till > moment.from - 1.2 and t < moment.to then
+                        return false
+                    end
+                    for i = #events, 1, -1 do
+                        local q = events[i]
+                        if
+                            q.scene == scene
+                            and q.shot == "guess"
+                            and t < q.time + 0.2
+                            and till > q.time - 0.35
+                        then
+                            return false
+                        end
+                    end
+                    return true
+                end
+                for i, notes in ipairs(lines(c, scene, start, stop, free)) do
+                    emit({
+                        shot = "sung",
+                        step = i,
+                        notes = notes,
+                        speed = balance.sung.speed * speed,
+                        gap = gap,
+                    }, notes[1].time, 0.9)
                 end
             end
             if idea == "lasers" then
@@ -939,6 +1028,36 @@ local function sign(e, q, s, origin)
     end
 end
 
+--- One line of the song. Every syllable is a short stroke that points as high as it is
+-- sung, and a held note is a long line that bends with the voice.
+local function sing(c, e, q, v)
+    local rule, high = balance.sung, nil
+    for i, n in ipairs(q.notes) do
+        -- The melody glides, so the strokes of a line stand like beads on a string.
+        high = high and 0.35 * high + 0.65 * n.pitch or n.pitch
+        local x, y, middle, turn = Themes.mouth(q.voice, q.step, Phrase.tune(c, q.scene, n.time, v))
+        local first, last = v(c, "flowClock", n.time) - e.origin, v(c, "flowClock", n.stop) - e.origin
+        local long = n.stop - n.time >= Voice.held
+        local count = max(0, floor((last - first) * q.speed / stroke))
+        for k = 0, long and count or min(2, count) do
+            local pitch = long and v(c, "pitch", n.time + (n.stop - n.time) * k / max(1, count)) or high
+            local angle = middle
+                + turn * rule.wide * (1 - 2 * pitch)
+                + (long and 0 or (i % 2 * 2 - 1) * rule.lean)
+            local wait = first + k * stroke / q.speed
+            Voices.add(
+                e,
+                x,
+                y,
+                angle,
+                q.speed,
+                "orb",
+                wait > 0 and { clock = e.origin + wait, wait = wait } or nil
+            )
+        end
+    end
+end
+
 -- How high the tune is where the machine of a wave stands.
 local function height(c, q, v)
     return q.sway and 0.5 + Phrase.reach * q.sway or v(c, "tune", q.time)
@@ -950,11 +1069,13 @@ function S.shoot(a, q, v)
     e.origin = v(c, "flowClock", q.time)
     e.turned = q.turned
     if q.scene.theme then
-        q.voice = theme(c.plan, q.scene, q.step)
+        q.voice = q.theme or theme(c.plan, q.scene, q.shot == "sung")
         q.x, q.y = Themes.at(q.voice, height(c, q, v))
     end
     if q.shot == "sign" then
         sign(e, q, c.plan.signature, e.origin)
+    elseif q.shot == "sung" then
+        sing(c, e, q, v)
     elseif q.theme then
         Themes.wave(e, q, c.plan.signature, q.slide or v(c, "lead", q.time), height(c, q, v), Voices.add)
     else

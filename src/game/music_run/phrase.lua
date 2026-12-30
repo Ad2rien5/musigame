@@ -176,7 +176,7 @@ local function choose(x, apart, unit, full)
 end
 
 --- What a pattern has to say, the same whenever it plays. A phrase is as short as it
--- can be with enough waves in it.
+-- can be with enough waves in it. Hard drums speak in short ones, a soft song takes its time.
 function P.read(c, plan, scenes, key, lead, wait, v)
     plan.phrases = plan.phrases or {}
     local x = plan.phrases[key]
@@ -185,7 +185,8 @@ function P.read(c, plan, scenes, key, lead, wait, v)
         local bar = x.size * plan.unit
         x.bars = 1
         local apart = max(1, floor(wait / plan.unit + 0.5))
-        while x.bars < 4 and (x.bars * bar < P.least or #choose(x, apart, plan.unit, true) < P.few) do
+        local least = P.least * (plan.sheet and 1.25 - 0.4 * plan.sheet.hard or 1)
+        while x.bars < 4 and (x.bars * bar < least or #choose(x, apart, plan.unit, true) < P.few) do
             x.bars = 2 * x.bars
         end
         x.long = x.bars * bar

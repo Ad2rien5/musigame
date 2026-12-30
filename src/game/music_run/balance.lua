@@ -39,7 +39,7 @@ return {
     -- Relaxed and Normal they are newcomers, because practised ones say little about people. The search starts at
     -- `first` and stays between `least` and `most`. One is the table below as it stands.
     fit = {
-        hits = { easy = 1.6, normal = 3.3, hell = 3.9 },
+        hits = { easy = 2.2, normal = 4.3, hell = 3.9 },
         first = { easy = 0.5, normal = 0.55, hell = 1.1 },
         least = 0.4,
         most = 1.9,
@@ -50,7 +50,20 @@ return {
     scene = { least = 19, most = 34, stretch = 38 },
     -- The great moment: how many figures, the seconds between two and what has to be left of the scene.
     moment = { count = 4, space = 1.8, after = 2 },
-    story = { slide = 40, chorus = { 1.07, 1 }, verse = { 0.95, 1.08 }, sign = 0.8 },
+    -- A song gets denser from its first scene to its last, by the two shares in `rise`. The more its loud and quiet
+    -- parts differ, the more a verse and a chorus do, up to `contrast` of the gap.
+    story = {
+        slide = 40,
+        chorus = { 1.07, 1 },
+        verse = { 0.95, 1.08 },
+        sign = 0.8,
+        rise = { 0.95, 1.17 },
+        contrast = 0.07,
+    },
+    -- The voice. In a scene it leads, the big waves come `wait` times as rarely. A line of the song leaves the
+    -- machine as strokes that point as high as it is sung, `wide` times as far as the machine can turn, and
+    -- neighbours lean `lean` to either side. A held note is one long line. `calm` keeps the guesses apart.
+    sung = { wait = 1.5, wide = 0.9, lean = 0.03, speed = 1, calm = 1.6, near = 0.75 },
     show = {
         easy = {
             speed = { 100, 130 },

@@ -131,6 +131,8 @@ end
 local function player(e)
     if e.voice == "sign" then
         return "orb"
+    elseif e.voice == "sung" then
+        return "vocals"
     end
     local scene, voice = e.scene, e.item and e.item.voice
     local key = scene
@@ -188,6 +190,27 @@ local function shots(a, e, part, faint)
             )
         end
     end
+end
+
+--- A thin thread holds the strokes of a sung line together, so the eye follows the melody
+-- and does not see single dots. It does no harm.
+local function thread(a, e)
+    local rays, clock = sim.shape(a.chart, e, a.time, true), sim.value(a.chart, "flowClock", a.time)
+    local k, x, y = Palette.of(a.chart.plan).line, nil, nil
+    g.setLineWidth(2)
+    g.setColor(k[1], k[2], k[3], a.frozen and 0.25 or 0.55)
+    for _, s in ipairs(rays.shots) do
+        if clock < s.out and clock >= (s.from or 0) then
+            local u, w = s.x + s.dx * rays.distance, s.y + s.dy * rays.distance
+            if x then
+                g.line(x, y, u, w)
+            end
+            x, y = u, w
+        else
+            x = nil
+        end
+    end
+    g.setLineWidth(1)
 end
 
 --- A wave glows at its source just before it leaves.
@@ -798,6 +821,11 @@ function V.scene(a)
     end
     -- The tails lie under every head, so nothing ever covers what hurts.
     local ghosts = a.faded
+    for _, e in ipairs(a.active) do
+        if e.voice == "sung" and t >= e.time then
+            thread(a, e)
+        end
+    end
     g.setBlendMode("alpha", "premultiplied")
     for _, part in ipairs({ "tail", "head" }) do
         for _, e in ipairs(a.active) do

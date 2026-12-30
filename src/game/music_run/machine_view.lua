@@ -728,7 +728,10 @@ function V.scene(a)
     local heat = sim.value(a.chart, "heat", t)
     -- After a blow of the player it stays bright for a few bars.
     local glow = a.blast and 0.2 * math.max(0, 1 - (t - a.blast.time) / 6) or 0
-    local shade = math.max(0.12, (t < scene.clear and 0.7 or 0.5) - (scene.style.name == "chorus" and 0.42 or 0.28) * heat - glow)
+    local shade = math.max(
+        0.12,
+        (t < scene.clear and 0.7 or 0.5) - (scene.style.name == "chorus" and 0.42 or 0.28) * heat - glow
+    )
     g.setColor(0.01, 0.01, 0.04, math.min(0.82, shade + 0.25 * (a.crowd and a.crowd.level or 0)))
     g.rectangle("fill", 64, 72, 1152, 576)
     current(a, scene)

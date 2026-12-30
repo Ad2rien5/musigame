@@ -124,7 +124,10 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
     end
     -- On Relaxed this short song only leaves time for a few guesses.
     local few = mode == "easy"
-    assert(fooled >= (few and 2 or 3) and (few or stuns >= 1) and waves == 0, mode .. " " .. fooled .. " " .. stuns .. " " .. waves)
+    assert(
+        fooled >= (few and 2 or 3) and (few or stuns >= 1) and waves == 0,
+        mode .. " " .. fooled .. " " .. stuns .. " " .. waves
+    )
     local told = Mind.story(a)
     assert(mind.total >= fooled and (few and not told or told:find("guessed %d+ of %d+ moves")))
 end

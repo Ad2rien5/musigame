@@ -667,9 +667,10 @@ function S.compose(c, plan, v, only)
             if scene.theme then
                 Themes.steer(c, scene, mode, v)
             end
-            local moment = scene == heart and S.moment(scene, stop, balance.moment, function(t)
-                return v(c, "hush", t + 0.05) < 0.1
-            end)
+            local moment = scene == heart
+                and S.moment(scene, stop, balance.moment, function(t)
+                    return v(c, "hush", t + 0.05) < 0.1
+                end)
             if moment then
                 plan.moment = moment
                 -- The pattern makes room for it and comes back when it is over.
@@ -691,7 +692,8 @@ function S.compose(c, plan, v, only)
                         shot = "sign",
                         moment = k,
                         step = k,
-                        family = k % 2 == 0 and plan.signature.second ~= "wheel" and plan.signature.second or nil,
+                        family = k % 2 == 0 and plan.signature.second ~= "wheel" and plan.signature.second
+                            or nil,
                         speed = balance.story.sign * speed,
                         gap = gap,
                     }, t, 0.9)
@@ -712,7 +714,8 @@ function S.compose(c, plan, v, only)
             -- guesses while no beams burn and long before the big strike is called.
             local ahead = Mind.lead(plan)
             -- The opening shows its pattern first. The machine guesses from its second half on.
-            local quiet = act.silent and (scene.parts[3] and scene.parts[3].time or scene.stop) - scene.time or 0
+            local quiet = act.silent and (scene.parts[3] and scene.parts[3].time or scene.stop) - scene.time
+                or 0
             for _, h in ipairs(snares(mode.guess * plan.beat, quiet + ahead + 0.3)) do
                 local free = not strike or h.time < strike.time - mode.warn - 0.6
                 free = free
@@ -721,8 +724,7 @@ function S.compose(c, plan, v, only)
                         and h.time > middle.time - mode.warn - 0.6
                         and h.time < middle.time + ahead + 0.5
                     )
-                free = free
-                    and not (moment and h.time > moment.from - 1.2 and h.time < moment.to + ahead)
+                free = free and not (moment and h.time > moment.from - 1.2 and h.time < moment.to + ahead)
                 for i, bar in ipairs(idea == "lasers" and scene.bars or {}) do
                     -- Beams burn for two bars and rest for one.
                     local rests = (i - (scene.blast and 2 or 1)) % 3 == 2

@@ -1,29 +1,25 @@
 local balance = require("music_run.balance")
 local S = {}
 function S.reset()
-    return { points = 0, streak = 0, maximum = 0, mult = 1, grazes = 0, rhythm = 0, flow = 0, bonus = 0 }
+    return { points = 0, streak = 0, maximum = 0, mult = 1, grazes = 0, rhythm = 0, flow = 0 }
 end
--- Sparse songs offer fewer close passes, so each one is worth more Flow.
-local gain = { 2.4, 2, 1, 0.8, 0.7 }
-local function worth(star)
-    return star and gain[star] or 1
-end
+--- A big strike that was survived.
 function S.complete(s, e)
-    s.points = s.points + 100 * s.mult * (s.bonus > (e.stop or 0) and 2 or 1)
+    s.points = s.points + 100 * s.mult
     if not e.damaged then
-        s.flow = math.min(100, s.flow + ((e.steps or e.show) and 0 or 5 * worth(e.item and e.item.star)))
+        s.flow = math.min(100, s.flow + ((e.steps or e.show) and 0 or 5))
         s.streak = s.streak + 1
         s.maximum = math.max(s.maximum, s.streak)
         s.mult = math.min(5, 1 + 0.5 * math.floor(s.streak / 5))
     end
 end
 function S.hit(s)
-    s.mult, s.streak = 1, 0
-    s.flow, s.bonus = 0.5 * s.flow, 0
+    s.mult, s.streak, s.flow = 1, 0, 0.5 * s.flow
 end
+--- A shot passed close by. On the beat it is worth more.
 function S.graze(a)
-    local s = a.score
-    local beats = a.chart.plan and a.chart.plan.beats or {}
+    local s, duel = a.score, balance.duel
+    local beats = a.chart.plan.beats
     local j = a.grazeBeat or 1
     while beats[j] and beats[j] < a.time - 0.1 do
         j = j + 1
@@ -34,21 +30,15 @@ function S.graze(a)
         s.rhythm = s.rhythm + 1
         a.perfect = a.time
     end
-    if a.chart.plan and a.chart.plan.scenes then
-        local duel = balance.duel
-        if s.grazes == 1 and not a.notice then
-            a.notice = { time = a.time, text = "CLOSE SHOTS FILL YOUR RING. FULL, IT STRIKES BACK" }
-        end
-        local share = duel.share[a.chart.mode or "normal"]
-        s.flow = math.min(100, s.flow + (perfect and duel.beat or duel.graze) * share)
-        s.points = s.points + (perfect and 60 or 25) * s.mult
-        return
+    if s.grazes == 1 and not a.notice then
+        a.notice = {
+            time = a.time,
+            title = "CLOSE",
+            text = "Close shots fill your ring. When it is full, it strikes back",
+        }
     end
-    s.flow = math.min(
-        100,
-        s.flow + (perfect and 18 or 8) * worth(a.chart.plan and a.chart.plan.profile.difficulty)
-    )
-    s.points = s.points + (perfect and 60 or 25) * s.mult * (s.bonus > a.time and 2 or 1)
+    s.flow = math.min(100, s.flow + (perfect and duel.beat or duel.graze) * duel.share[a.chart.mode or "normal"])
+    s.points = s.points + (perfect and 60 or 25) * s.mult
 end
 function S.rank(a)
     local m = a.memory

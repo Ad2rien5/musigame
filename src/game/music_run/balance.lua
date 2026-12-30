@@ -2,11 +2,6 @@
 return {
     lives = 6,
     immunity = 2,
-    speed = 250,
-    aimed = 350,
-    warning = 1.3,
-    gapScale = 1.25,
-    caps = { 80, 130, 190, 260, 350 },
     -- `room` widens gates and shelters.
     modes = {
         easy = { name = "Relaxed", room = 1.35 },
@@ -143,11 +138,6 @@ return {
         sure = 0.45,
         row = 3,
     },
-    -- Dancing: whoever flies at least `far` pixels per beat the way the melody pushes is in step. A step
-    -- gives `power`, and `row` more for every one before it.
-    dance = { far = 45, power = 3, row = 0.25, wall = 60 },
-    recovery = 3,
-    aimCooldown = 3,
     pace = {
         Intro = 0.60,
         Verse = 0.80,

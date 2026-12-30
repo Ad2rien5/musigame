@@ -44,7 +44,7 @@ local function rows(s)
         local function flag(x) return x and "On" or "Off" end
         return {{"adaptive","Adaptive difficulty",flag(s.adaptive)},{"effects","Visual effects",flag(s.effects)},
             {"shake","Screen shake",flag(s.shake)},{"volume","Music",s.volume.."%"},
-            {"sfx","Sound effects",s.sfx.."%"},{"rhythmVolume","Rhythm FX   /   H",s.rhythmVolume.."%"},{"director","AI Director",flag(s.director)},
+            {"sfx","Sound effects",s.sfx.."%"},{"rhythmVolume","Rhythm FX   /   H",s.rhythmVolume.."%"},{"delay","Sound delay   /   B",s.delay.." ms"},{"director","AI Director",flag(s.director)},
             {"habits","AI learns your play   /   Off forgets",flag(s.habits)},
             {"fullscreen","Fullscreen   /   Ctrl+Enter",flag(s.fullscreen)},
             {"back","Back","ESC"}}
@@ -60,15 +60,15 @@ end
 local function layout(s)
     if s.state=="paused" then return 445,315,390 end
     if s.state=="won" or s.state=="lost" then return 445,470,390 end
-    if s.state=="settings" then return 88,165,402 end
+    if s.state=="settings" then return 88,152,402 end
     return 88,212,430
 end
 
 function Menu.hit(s,mx,my)
     local x,y,w=layout(s)
     for i,b in ipairs(rows(s)) do
-        local top=y+(i-1)*((s.state=="settings" or s.state=="menu") and (s.state=="menu" and 60 or 52) or 58)
-        if mx>=x and mx<=x+w and my>=top and my<=top+48 then return b[1] end
+        local top=y+(i-1)*(({menu=60,settings=48})[s.state] or 58)
+        if mx>=x and mx<=x+w and my>=top and my<=top+(s.state=="settings" and 43 or 48) then return b[1] end
     end
     if s.state=="menu" and mx>=780 and mx<=1020 and my>=345 and my<=390 then return "preview" end
     if s.state=="menu" and mx>=375 and mx<=518 and my>=642 and my<=672 then return "quit" end
@@ -78,7 +78,7 @@ end
 
 local function buttons(s)
     local x,y,w=layout(s)
-    for i,b in ipairs(rows(s)) do button(b,x,y+(i-1)*((s.state=="settings" or s.state=="menu") and (s.state=="menu" and 60 or 52) or 58),w,48,i==1) end
+    for i,b in ipairs(rows(s)) do button(b,x,y+(i-1)*(({menu=60,settings=48})[s.state] or 58),w,s.state=="settings" and 43 or 48,i==1) end
 end
 
 function Menu.draw(s)
@@ -132,7 +132,7 @@ function Menu.draw(s)
 
     end
     label(14,"WASD    /    Move       ·       Amber warns       ·       Pink hits on the beat",560,621,dim,680)
-    label(14,s.message or "Drop MP3, WAV or OGG here. Press T to learn the controls.",88,680,dim)
+    if s.state=="menu" or s.message then label(14,s.message or "Drop MP3, WAV or OGG here. Press T to learn the controls.",88,700-20*(s.state=="menu" and 1 or 0),dim) end
 end
 
 local function cardPosition(i)

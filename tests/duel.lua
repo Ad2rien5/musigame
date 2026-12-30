@@ -28,7 +28,6 @@ local function pass(off)
         voice = "shape",
         machine = "equalizer",
         kind = "shots",
-        barrage = true,
         motion = "Pulse",
         core = 8,
         grazed = {},

@@ -25,6 +25,7 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | Module | Job |
 | --- | --- |
 | `main.lua`, `front/`, `profile.lua`, `library.lua` | Window, menus, settings, song lists |
+| `front/sync.lua` | The setting for sound that arrives late |
 | `system.lua` | The only file that knows Windows, macOS and Linux: file names, folders and commands |
 | `audio/tracks.lua`, `audio/analyze.lua` | Decode a file and make the quick estimate, in a thread |
 | `controller.lua`, `worker.lua` | Choose the best map, run the optional analysis in the background, count in, play, pause, retry |
@@ -42,11 +43,9 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | `power.lua`, `score.lua`, `memory.lua`, `report.lua` | Power, blows, checkpoints, points, the sentence on the result screen |
 | `view.lua`, `machine_view.lua`, `machine_body.lua`, `machine_frame.lua`, `stage.lua` | Draw the run. None of them changes it |
 | `director.lua`, `habits.lua` | Watch the player, in a run and across runs |
-| `dance.lua` | The current of the melody, and the steps of a player who flies with it |
 | `mind.lua` | Learn which way the player flees, bet on it and judge the bet |
 | `coach.lua`, `risk.lua` | Choose how a scene answers the player and why, see [AI](AI_SYSTEM.md) |
-| `guide.lua` | The tutorial: six lessons that repeat a few bars of a bundled song until the player did what they are about |
-| `barrage.lua`, `barrage_view.lua`, `hunters.lua` | Groups of version 17. Only maps without scenes use them, and `hunters.lua` still prepares curves for every song |
+| `guide.lua` | The tutorial: five lessons that repeat a few bars of a bundled song until the player did what they are about |
 | `smoke.lua` | The self test, `love src/game --smoke` |
 
 `arena.lua` and the folders `ai`, `gameplay` and `entities` hold the first game mode and the steering lab. See [history](HISTORY.md).
@@ -56,6 +55,7 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 - `warningTime` is when an attack is shown, `launchTime` when it starts to move and `impactTime` the moment in the music it belongs to. All are seconds from the start of the song.
 - Shots are straight rays on `flowClock`, a clock that jumps on every beat. Position = start + direction × speed × clock. Drawing, contact and forecasts share this formula.
 - The same song, mode and version always give the same plan. Nothing reads the title, the artist or the file name. The Director may play a scene of it calmer or fuller, on copies, and only `coach.lua` does that. When a guess of the machine comes is part of the plan, where it goes depends on the player.
+- `controller.lua` runs the game `delay` milliseconds behind the sound. Everything that is seen or hit follows the game, only the filter before a drop follows the sound.
 - Only the main thread makes sound sources. Workers send progress numbers and one result.
 - A map never changes during a run. A better one is used the next time the song is opened.
 - Constants for balancing are in `balance.lua`.

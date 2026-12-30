@@ -8,7 +8,8 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 - [ ] Playtest the great moment, the chorus room and the finale: are they the peak of the song, or do they come out of nowhere?
 - [x] Attacks changed before they could be understood, every 12 seconds. Now they stay for about 25 and tell a story in four parts.
 - [ ] Playtest the long scenes: is there time to learn an attack, does it grow enough, or does one stay too long?
-- [ ] Playtest the dance, the new flights and the fitted modes: is Hell hard on every song, is Relaxed still relaxed, are the arrows help or noise?
+- [ ] Playtest the calm picture: is the line below the arena read, was the stage noticed to fill with the song, does the filter before a drop build tension?
+- [ ] Playtest the new flights and the fitted modes: is Hell hard on every song, is Relaxed still relaxed?
 - [ ] Playtest version 18: did the melody lead the bullets? Did the change inside a scene help or confuse? Did the chorus grow? Did two songs feel different?
 - [ ] Playtest own songs of several kinds: do they feel like different fights, is the screen calmer, can the opening, the peak and the end be felt?
 - [ ] Playtest the mind game: was it noticed that the machine reads the player, could its guess be seen coming, was it possible to fool it?
@@ -16,12 +17,12 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 - [ ] Playtest the Director again: was an answer noticed without being told, did its reason feel right?
 - [x] Rewrite the tutorial, which showed attacks of version 17.
 - [ ] Playtest the tutorial with somebody who has never seen the game: do they know afterwards what fills the ring and how to fool the machine?
-- [ ] Remove the groups of version 17: `barrage.lua`, `barrage_view.lua` and the shots of `hunters.lua`. No song uses them any more, only old tests.
+- [x] Remove the groups of version 17. No song used them any more, only old tests.
 - [ ] Look again at Hell. The simulated players finish 4 of 64 runs without checkpoints, on Relaxed 64 and on Normal 45. If people find it too hard, lower `fit.hits.hell` in `balance.lua` and design the songs again.
 
 ## Ideas, in this order, one per playtest
 
-- [x] One gauge for close shots and dancing, with a blow of the player that can be seen.
+- [x] One gauge for close shots, with a blow of the player that can be seen.
 - [x] The machine shows with its body that it read the player or was fooled.
 
 ## Look and sound

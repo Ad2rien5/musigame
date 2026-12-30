@@ -7,7 +7,6 @@ local Power = require("music_run.power")
 local Body = require("music_run.machine_body")
 local Orchestra = require("music_run.orchestra")
 local Coach = require("music_run.coach")
-local Dance = require("music_run.dance")
 local Palette = require("music_run.palette")
 local Signature = require("music_run.signature")
 local balance = require("music_run.balance")
@@ -150,12 +149,12 @@ local function shots(a, e, part, faint)
     if tail and a.frozen then
         return
     end
-    local now = faint and e.stop - 0.001 or e.held or a.time
+    local now = faint and e.stop - 0.001 or a.time
     local rays, clock = sim.shape(a.chart, e, now, true), sim.value(a.chart, "flowClock", now)
     local quad = sprites[part][player(e)]
     local birth = 1 + 0.5 * math.max(0, 1 - (now - e.time) / 0.16)
     local scale = birth * (1 + 0.14 * sim.value(a.chart, "pulse", a.time)) / zoom
-    local alpha, r, b, c = faint or e.held and 0.35 or 1, 1, 1, 1
+    local alpha, r, b, c = faint or 1, 1, 1, 1
     local long = 1
     if tail then
         -- Shots jump with the notes, and the tail shows how fast they are right now.
@@ -402,7 +401,7 @@ local function announce(a, e, nearest)
 end
 
 local function strike(a, e)
-    if e.disc or e.held then
+    if e.disc then
         return
     end
     local h = sim.shape(a.chart, e, a.time)
@@ -535,16 +534,6 @@ local function blast(a)
             g.circle("line", s.x, s.y, 9 + 26 * u)
         end
     end
-    if k > 0.05 then
-        label(
-            24,
-            string.format("POWER  %d%%", b.power),
-            440,
-            300,
-            { mint[1], mint[2], mint[3], math.min(1, 2.6 - 2 * t) },
-            400
-        )
-    end
 end
 
 --- The blow of a full gauge: the melody of the song, folded into a star, flies to the
@@ -618,80 +607,18 @@ local function counter(a)
     end
 end
 
---- The current of the song: faint dashes drift the way the melody pushes.
-local function current(a, scene)
-    local c, t = a.chart, a.time
-    local turn = c.features.turn and sim.value(c, "turn", t)
-    local k = Palette.of(c.plan).beam
-    local drift = sim.value(c, "lead", t)
-    local dim = 0.42 * (1 - 0.5 * (a.crowd and a.crowd.level or 0))
-    g.setLineWidth(3)
-    for i = 0, 27 do
-        local x, y = 120 + (i * 353) % 1040, 120 + (i * i * 37 + i * 131) % 480
-        local dx, dy, force = Dance.current(c, scene, x, y, turn)
-        if force == 0 then
-            return
-        end
-        -- They move with the pattern, but faster, so the way is easy to see.
-        local side = turn < 0 and -1 or 1
-        local far = (3 * side * drift + 57 * i) % 160 - 80
-        local fade = 1 - math.abs(far) / 80
-        x, y = x + dx * far, y + dy * far
-        g.setColor(k[1], k[2], k[3], dim * force * fade)
-        g.line(x - 16 * dx, y - 16 * dy, x + 16 * dx, y + 16 * dy)
-        g.line(x + 6 * dx - 8 * dy, y + 6 * dy + 8 * dx, x + 16 * dx, y + 16 * dy)
-        g.line(x + 6 * dx + 8 * dy, y + 6 * dy - 8 * dx, x + 16 * dx, y + 16 * dy)
-    end
-end
-
---- A step in time leaves a short trail of arrows behind the ship, longer in a long dance.
-local function dance(a)
-    local d, p = a.dance, a.player
-    local fresh = d and d.at and 1 - (a.time - d.at) / 0.4 or 0
-    if fresh <= 0 or not d.dx then
-        return
-    end
-    local k = Palette.of(a.chart.plan).beam
-    local dx, dy = d.dx, d.dy
-    g.setLineWidth(3)
-    for i = 1, math.min(4, 1 + math.floor(d.row / 3)) do
-        local x, y = p.x - dx * (40 + 15 * i), p.y - dy * (40 + 15 * i)
-        g.setColor(k[1], k[2], k[3], fresh * (1 - 0.18 * i))
-        g.line(
-            x - 6 * dx - 9 * dy,
-            y - 6 * dy + 9 * dx,
-            x + 5 * dx,
-            y + 5 * dy,
-            x - 6 * dx + 9 * dy,
-            y - 6 * dy - 9 * dx
-        )
-    end
-end
-
 --- Everything the player did to the machine, and the shield that took a hit.
 function V.power(a)
     wreck(a)
     blast(a)
     counter(a)
-    dance(a)
-    local caught = a.caught
-    if caught and a.time - caught.time < 1.1 then
-        local u = (a.time - caught.time) / 1.1
-        local color = { amber[1], amber[2], amber[3], math.min(1, 2 - 2 * u) }
-        label(24, "READ YOU", caught.x - 100, caught.y - 80 - 18 * u, color, 200)
-        label(16, "It knew you go " .. caught.move, caught.x - 160, caught.y - 50 - 18 * u, color, 320)
-    end
+    -- Words would cover the ship. The body of the machine and a ring tell who won the guess.
     local fooled = a.misread
     if fooled and a.time - fooled.time < 0.9 then
         local u = (a.time - fooled.time) / 0.9
-        local color = { mint[1], mint[2], mint[3], math.min(1, 2 - 2 * u) }
         tint(mint, 0.8 * (1 - u))
         g.setLineWidth(3)
         g.circle("line", fooled.x, fooled.y, 26 + 60 * u)
-        label(24, "MISREAD", fooled.x - 100, fooled.y - 66 - 18 * u, color, 200)
-        if fooled.row >= 3 then
-            label(16, "It lost you. One bar of rest", fooled.x - 160, fooled.y - 36 - 18 * u, color, 320)
-        end
     end
     local w = a.rescued
     if w and a.time - w.time < 0.5 then
@@ -701,7 +628,6 @@ function V.power(a)
             g.setLineWidth(7 - 2 * k)
             g.circle("line", w.x, w.y, math.max(1, 230 * math.sqrt(u) - 22 * k))
         end
-        label(19, "SAVED", w.x - 60, w.y - 64 - 20 * u, { mint[1], mint[2], mint[3], 1 - u }, 120)
     end
 end
 
@@ -790,12 +716,11 @@ function V.scene(a)
     -- After a blow of the player it stays bright for a few bars.
     local glow = a.blast and 0.2 * math.max(0, 1 - (t - a.blast.time) / 6) or 0
     local shade = math.max(
-        0.12,
-        (t < scene.clear and 0.7 or 0.5) - (scene.style.name == "chorus" and 0.42 or 0.28) * heat - glow
+        0.1,
+        (t < scene.clear and 0.72 or 0.5) - (scene.style.name == "chorus" and 0.52 or 0.3) * heat - glow
     )
     g.setColor(0.01, 0.01, 0.04, math.min(0.82, shade + 0.25 * (a.crowd and a.crowd.level or 0)))
     g.rectangle("fill", 64, 72, 1152, 576)
-    current(a, scene)
     local nearest = {}
     for _, e in ipairs(a.active) do
         if e.machine and t < e.time and not e.disc and e.kind ~= "trap" then
@@ -827,7 +752,7 @@ function V.scene(a)
         g.rectangle("fill", 64, 72, 1152, 576)
     end
     if off and t > scene.clear then
-        -- Before take-off the current shows where the wind will come from.
+        -- Before take-off the light shows where the wind will come from.
         local u = (t - scene.clear) / math.max(0.2, scene.stop - scene.clear)
         g.setLineWidth(6)
         for k = 0, 4 do
@@ -903,89 +828,60 @@ function V.rhythm(a)
     end
 end
 
-function V.banner(a)
-    local scene = Orchestra.scene(a.chart.plan, a.time)
+--- The one line below the arena, never two at once. What the AI does comes first, then
+-- the great moment, a new attack and a hint. Returns a title, a line, a color and its alpha.
+function V.message(a)
+    local plan, t = a.chart.plan, a.time
+    local scene = Orchestra.scene(plan, t)
     if not scene then
         return
     end
-    local info, age = Machines.info[scene.machine], a.time - scene.time
-    if scene.theme then
-        info = Themes.info(a.chart.plan.themes, scene.theme)
-    end
-    local hint, before = info.hint, a.chart.plan.scenes[scene.index - 1]
-    if scene == a.chart.plan.last and not a.broken then
-        local n, need = Power.cracks(a)
-        hint = n >= need and "Cracked through! It breaks on the last beat" or hint
-    end
-    -- What the AI changes from here on, and why. Nothing else is written meanwhile.
-    if scene.index == 1 then
-        hint = "Fly with the arrows. Moving with them fills your ring"
+    local function fade(age, long)
+        return age >= 0 and age < long and math.min(1, age * 6, (long - age) * 2) or 0
     end
     local pick = a.coach and a.coach.picks[scene.index]
-    local told = pick and a.time - pick.time or 9
     local title, why = nil, nil
-    if told < 2.4 then
+    if pick then
         title, why = Coach.text(pick)
     end
-    if title then
-        local color = pick.choice == "calm" and mint or amber
-        local alpha = math.min(1, told * 8, (2.4 - told) * 2)
-        label(36, title, 0, 548, { color[1], color[2], color[3], alpha }, 1280)
-        label(19, why, 0, 598, { 1, 1, 1, 0.9 * alpha }, 1280)
+    local alpha = title and fade(t - pick.time, 2.8) or 0
+    if alpha > 0 then
+        return title, why, pick.choice == "calm" and mint or amber, alpha
     end
-    local mark, signing = a.chart.plan.signature, false
-    local moment = a.chart.plan.moment
-    local into = moment and a.time - moment.from + 1.1 or -1
-    if into >= 0 and into < 2.8 and not title then
-        local alpha = math.min(1, into * 4, (2.8 - into) * 2)
-        signing = true
-        label(14, "THE HEART OF THE SONG", 0, 556, { amber[1], amber[2], amber[3], alpha }, 1280)
-        label(36, mark.name, 0, 576, { 1, 1, 1, alpha }, 1280)
+    local mark, moment = plan.signature, plan.moment
+    alpha = moment and fade(t - moment.from + 1.1, 3) or 0
+    if alpha > 0 then
+        return mark.name, "The heart of the song", amber, alpha
     end
-    for _, q in ipairs(mark and not title and not signing and a.memory.events or {}) do
-        local since = q.shot == "sign" and a.time - q.warningTime or -1
-        if since >= 0 and since < 2.4 and q.debut then
-            -- The song signs its name when the pattern first appears and at the peak.
-            local alpha = math.min(1, since * 4, (2.4 - since) * 2)
-            signing = true
-            label(14, "SONG SIGNATURE", 0, 566, { amber[1], amber[2], amber[3], alpha }, 1280)
-            label(24, mark.name, 0, 586, { 1, 1, 1, 0.8 * alpha }, 1280)
-            break
+    for _, q in ipairs(mark and a.memory.events or {}) do
+        -- The song signs its name when the pattern first appears and at the peak.
+        alpha = q.shot == "sign" and q.debut and fade(t - q.warningTime, 2.4) or 0
+        if alpha > 0 then
+            return mark.name, "The song signs its name", amber, alpha
         end
     end
-    local healed = a.healed and a.time - a.healed or 9
-    if healed < 1.6 then
-        label(
-            14,
-            "NO HIT   +1",
-            320,
-            24,
-            { mint[1], mint[2], mint[3], math.min(1, 3.2 - 2 * healed) },
-            220,
-            "left"
-        )
+    local blast = a.blast
+    alpha = blast and blast.power > 5 and fade(t - blast.time, 1.6) or 0
+    if alpha > 0 then
+        return string.format("POWER  %d%%", blast.power), "All of it hits the machine", mint, alpha
+    end
+    local before = plan.scenes[scene.index - 1]
+    if not before or before.machine ~= scene.machine or before.theme ~= scene.theme then
+        alpha = fade(t - scene.time, 3)
+        if alpha > 0 then
+            local info = scene.theme and Themes.info(plan.themes, scene.theme) or Machines.info[scene.machine]
+            local hint = info.hint
+            if scene == plan.last and not a.broken then
+                local n, need = Power.cracks(a)
+                hint = n >= need and "Cracked through! It breaks on the last beat" or hint
+            end
+            return info.name, hint, { 1, 1, 1 }, alpha
+        end
     end
     local note = a.notice
-    if note and a.time - note.time < 1.8 then
-        label(
-            14,
-            note.text,
-            850,
-            676,
-            { amber[1], amber[2], amber[3], math.min(1, (note.time + 1.8 - a.time) * 2) },
-            360,
-            "right"
-        )
-    end
-    if
-        age < 2.2
-        and not signing
-        and not title
-        and (not before or before.machine ~= scene.machine or before.theme ~= scene.theme)
-    then
-        local alpha = math.min(1, age * 4, (2.2 - age) * 2)
-        label(36, info.name, 0, 548, { 1, 1, 1, alpha }, 1280)
-        label(19, hint, 0, 598, { mint[1], mint[2], mint[3], alpha }, 1280)
+    alpha = note and fade(t - note.time, 3) or 0
+    if alpha > 0 then
+        return note.title, note.text, amber, alpha
     end
 end
 

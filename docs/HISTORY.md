@@ -274,6 +274,16 @@ The tutorial still showed the shots of version 17 in an empty room without music
 - One line below the arena says what to do. In the lesson about the guess it names the way the machine bets on. Arrows at the ship appear only in the dancing lesson, never in a song.
 - A simulated player who does what the text says needs about 90 seconds.
 
+### 30. A calm picture and a full sound
+
+Looking at the pictures and the numbers again showed what did not work:
+
+- Simulated players who dodge were in step on 2 to 11 percent of the beats, while 28 arrows filled the room and looked like shots. The dance and all arrows are gone. The melody still pushes the patterns.
+- `READ YOU`, `MISREAD` and the names of the attacks covered the ship and the shots. One line below the arena is left, and the body and the sounds of the machine tell the rest.
+- The song stopped with a cut when a run ended. Now it slows down or fades out, and it closes like a filter before a drop.
+- Over Bluetooth even a perfect attack looks wrong. The settings now correct the delay.
+- The attacks of version 17 and their tests were removed. The plans and runs of 16 songs on two modes stayed exactly the same without them.
+
 ## Version 17
 
 ### Version 17 timing checks

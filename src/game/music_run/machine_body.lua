@@ -388,6 +388,11 @@ function B.pose(a, x, y)
     return turn, dx, dy, light
 end
 
+--- The whole face has to be seen. Only the drawing moves, the shots keep their source.
+function B.inside(x, y)
+    return math.max(142, math.min(1138, x)), math.max(134, math.min(586, y))
+end
+
 -- In the middle of the room it stays where its shots start and only turns.
 local function place(a, theme)
     local x, y = Themes.at(theme, sim.value(a.chart, "tune", a.time))
@@ -395,7 +400,8 @@ local function place(a, theme)
     if theme.from == "center" then
         dx, dy = 0, 0
     end
-    return x + dx, y + dy, turn, light
+    x, y = B.inside(x + dx, y + dy)
+    return x, y, turn, light
 end
 local function stand(a, scene)
     return place(a, cast(a, scene)[1])
@@ -482,6 +488,7 @@ function body.own(a, scene, size, pulse)
         Frame.draw(s)
         s.x, s.y = Themes.twin(theme)
         if s.x then
+            s.x, s.y = B.inside(s.x, s.y)
             s.angle = across[theme.from]
             Frame.draw(s)
         end

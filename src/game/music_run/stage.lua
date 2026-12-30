@@ -63,104 +63,103 @@ function skyline.spires(k, bass)
         g.line(x, 432 - h, x, 432)
     end
 end
-local plain = { line = { 0.48, 0.38, 0.98 }, sun = { 0.6, 0.28, 0.8 } }
 
+-- How present an instrument is around a moment, from 0 to 1, compared with its loud parts.
+local function presence(c, layer, t)
+    c.stage = c.stage or {}
+    local list = c.stage[layer]
+    if not list then
+        local raw, sorted, now = c.features[layer] or {}, {}, 0
+        list = {}
+        for i = 1, #raw do
+            sorted[i] = raw[i]
+        end
+        table.sort(sorted)
+        local loud = math.max(0.08, sorted[math.max(1, math.floor(0.85 * #sorted))] or 0)
+        for i = 1, #raw do
+            local want = math.min(1, raw[i] / loud)
+            -- Lights come up within a beat and go down slowly.
+            now = now + (want - now) * (want > now and 0.16 or 0.035)
+            list[i] = now
+        end
+        c.stage[layer] = list
+    end
+    local i = 1 + math.floor(t * c.fps)
+    return list[math.max(1, math.min(#list, i))] or 0
+end
+
+--- The song builds the room. Drums light the floor, the bass lifts the horizon, the voice
+-- fills the sky and the melody moves the lamps. Who does not play leaves a dark place.
 local function room(a, effects, k)
     local t, c = a.time, a.chart
     local v = sim.value
+    local function on(layer)
+        return effects and presence(c, layer, t) or 0.4
+    end
+    local drums, low, voice, tune = on("drums"), on("bass"), on("vocals"), on("other")
     local bass = effects and v(c, "bass", t) or 0
-    local pulse = effects and v(c, "pulse", t) or 0
-    local warmth = effects and v(c, "energy", t) or 0.3
-    local motion = effects and (c.features.heat and 2.2 * v(c, "flowClock", t) or v(c, "motion", t)) or 0
-    local part = a.memory.parts[a.memory.index]
-    local profile = c.plan and c.plan.profile
-    local tone = profile
-        and ({ Hunter = 0.88, Architect = 0.35, Phantom = 0.54, Storm = 0.75, Conductor = 0.16 })[profile.boss]
-    local hue = tone or 0.26 + 0.5 * warmth
-    local focus = c.features.heat and v(c, "heat", t) or part and part.norm or 0
+    local pulse = effects and v(c, "pulse", t) * drums or 0
+    local kick = effects and v(c, "kick", t) or 0
+    local motion = effects and 2.2 * v(c, "flowClock", t) or 0
     g.setColor(0.021, 0.022, 0.074)
     g.rectangle("fill", 0, 0, 1280, 720)
     -- A low contrast horizon, with all decorative light behind the hit layer.
     for i = 1, 48 do
         local u = i / 48
-        if k then
-            local w = (0.55 + 0.45 * focus) * u * u
-            g.setColor(0.021 + k.sky[1] * w, 0.022 + k.sky[2] * w, 0.07 + k.sky[3] * w)
-        else
-            g.setColor(
-                0.025 + 0.15 * hue * u * u,
-                0.028 + (0.018 + 0.09 * (1 - hue)) * u,
-                0.085 + (0.09 + 0.08 * focus) * u * u
-            )
-        end
+        local w = (0.3 + 0.9 * voice) * u * u
+        g.setColor(0.021 + k.sky[1] * w, 0.022 + k.sky[2] * w, 0.07 + k.sky[3] * w)
         g.rectangle("fill", 0, (i - 1) * 9, 1280, 9)
     end
     if effects then
         for i = 1, 92 do
-            g.setColor(0.48, 0.65, 1, 0.18 + 0.13 * math.cos(i + motion))
-            g.circle("fill", (i * 347) % 1280, 78 + (i * i * 31) % 321, i % 3 == 0 and 1.4 or 0.8)
+            g.setColor(0.48, 0.65, 1, (0.08 + 0.3 * voice) * (0.75 + 0.25 * math.cos(i + motion)))
+            g.circle("fill", (i * 347) % 1280, 78 + (i * i * 31) % 321, i % 3 == 0 and 1.6 or 0.9)
         end
-        local beams = k and k.beams or 6
-        for i = 0, beams - 1 do
-            local x = 66 + i * 1150 / math.max(1, beams - 1)
-            local foot = x + 210 * math.sin(i * 1.7 + motion * 0.37)
-            local glow = 0.045 + 0.06 * v(c, "vocals", t)
-            if k then
-                local beam = i % 2 == 0 and k.beam or k.line
-                g.setColor(beam[1], beam[2], beam[3], glow)
-            else
-                g.setColor(i % 2 == 0 and hue or 0.2, 0.28, 1, glow)
-            end
-            g.polygon("fill", x - 3, 60, x + 3, 60, foot + 125, 432, foot - 125, 432)
+        -- The lamps turn with the melody and shine as long as it plays.
+        local swing = 210 * (2 * v(c, "tune", t) - 1)
+        for i = 0, k.beams - 1 do
+            local x = 66 + i * 1150 / math.max(1, k.beams - 1)
+            local foot = x + (i % 2 == 0 and swing or -swing) + 60 * math.sin(i * 1.7 + motion * 0.37)
+            local beam = i % 2 == 0 and k.beam or k.line
+            g.setColor(beam[1], beam[2], beam[3], 0.015 + 0.13 * tune)
+            g.polygon("fill", x - 3, 60, x + 3, 60, foot + 110, 432, foot - 110, 432)
         end
     end
-    if effects and part and part.stop - t < 0.55 then
-        local nextPart = a.memory.parts[a.memory.index + 1]
-        if nextPart and nextPart.name == "Drop" then
-            g.setColor(0.01, 0.01, 0.04, 0.55 * (1 - (part.stop - t) / 0.55))
-            g.rectangle("fill", 64, 72, 1152, 576)
-        end
-    end
-    local radius = 98 + 7 * bass
+    local radius = 84 + 30 * low + 8 * bass
     for j = 5, 1, -1 do
-        if k then
-            g.setColor(k.sun[1], k.sun[2], k.sun[3], 0.03)
-        else
-            g.setColor(hue, 0.22, 0.85, 0.027)
-        end
+        g.setColor(k.sun[1], k.sun[2], k.sun[3], 0.015 + 0.035 * low)
         g.circle("fill", 640, 408, radius + 19 * j)
     end
     for i = 0, 13 do
         local dy = (13 - i) * 7
-        local w = math.sqrt(radius * radius - dy * dy)
-        if k then
-            g.setColor(k.sun[1], k.sun[2], k.sun[3], 0.24 + 0.08 * pulse)
-        else
-            g.setColor(hue, 0.28, 0.8, 0.21 + 0.06 * pulse)
-        end
+        local w = math.sqrt(math.max(0, radius * radius - dy * dy))
+        g.setColor(k.sun[1], k.sun[2], k.sun[3], 0.1 + 0.3 * low + 0.08 * pulse)
         g.rectangle("fill", 640 - w, 408 - dy, 2 * w, 6 - i * 0.26)
     end
-    skyline[k and k.scenery or "city"](k or plain, bass, motion)
+    skyline[k.scenery](k, 0.25 * low + 0.75 * low * bass, motion)
     g.setLineWidth(1)
-    local floor = k and k.line or { 0.42, 0.27, 0.87 }
-    g.setColor(floor[1], floor[2], floor[3], k and 0.2 or 0.28)
+    local floor = k.line
+    g.setColor(floor[1], floor[2], floor[3], 0.07 + 0.2 * drums)
     for i = -16, 16 do
         g.line(640 + i * 40, 432, 640 + i * 152, 720)
     end
     for j = 0, 11 do
-        local y = 432 + 288 * ((j + (k and k.back and -1 or 1) * motion * 0.7 % 1) / 12) ^ 2
+        local u = ((j + (k.back and -1 or 1) * motion * 0.7 % 1) / 12) ^ 2
+        local y = 432 + 288 * u
+        g.setColor(floor[1], floor[2], floor[3], 0.07 + 0.2 * drums)
         g.line(0, y, 1280, y)
+        if kick > 0.05 then
+            -- Every kick lights the floor boards, the near ones most.
+            g.setColor(floor[1], floor[2], floor[3], 0.2 * kick * drums * u)
+            g.rectangle("fill", 0, y, 1280, 10 + 34 * u)
+        end
     end
-    g.setColor(floor[1], floor[2], floor[3], 0.35 + 0.22 * pulse)
+    g.setColor(floor[1], floor[2], floor[3], 0.2 + 0.3 * drums + 0.2 * pulse)
     g.line(0, 432, 1280, 432)
     for _, x in ipairs({ 63, 1217 }) do
         for j = 0, 31 do
-            local h = 5 + 23 * bass * (0.6 + 0.4 * math.cos(j * 0.8 + motion * 3)) + 10 * pulse
-            if k then
-                g.setColor(k.line[1], k.line[2], k.line[3], 0.42)
-            else
-                g.setColor(0.34, 0.59, 1, 0.42)
-            end
+            local h = 3 + (4 + 26 * bass) * low * (0.6 + 0.4 * math.cos(j * 0.8 + motion * 3)) + 10 * pulse
+            g.setColor(k.line[1], k.line[2], k.line[3], 0.2 + 0.4 * low)
             g.rectangle("fill", x < 640 and x - h - 7 or x + 7, 80 + 18 * j, h, 3)
         end
     end
@@ -177,10 +176,7 @@ end
 
 --- A new room spreads from the machine like a wave when the song opens up.
 function S.background(a, effects)
-    local plan = a.chart.features.heat and a.chart.plan
-    if not plan or not plan.scenes then
-        return room(a, effects, nil)
-    end
+    local plan = a.chart.plan
     local now
     for _, scene in ipairs(plan.scenes) do
         now = now or a.time < scene.stop and scene or nil
@@ -237,14 +233,12 @@ local function lives(a, hitAt)
 end
 
 --- The ring a shot has to cross to give power. It is the one gauge: it brightens with
--- every close shot and every step, and beats while it is full or the song is about to
+-- every close shot, and beats while it is full or the song is about to
 -- open up. A second ring is the shield.
 function S.halo(a)
     local p, t, full = a.player, a.time, a.score.flow >= 100
     local r = balance.duel.reach - 6
     local near = a.spark and math.max(0, 1 - (t - a.spark) / 0.25) or 0
-    local d = a.dance
-    near = math.max(near, d and d.at and 1 - (t - d.at) / 0.25 or 0)
     local soon = full and 0.5 + 0.5 * math.sin(16 * t) or 0
     for _, at in ipairs(a.chart.plan.blasts or {}) do
         if at > t and at - t < 2 then
@@ -300,23 +294,13 @@ function S.ship(a, effects, hitAt)
             end
         end
     end
-    if a.chart.plan and a.chart.plan.scenes then
-        S.halo(a)
-    end
+    S.halo(a)
     g.push()
     g.translate(p.x, p.y)
     -- In levels made of strikes the ship is exactly what can be hit. Nothing
     -- circles it, and it turns to glass while it cannot be hurt.
-    local small = a.chart.plan and a.chart.plan.scenes
     local safe = a.time < a.immune
-    -- Flow fills a ring around the ship, so the eyes never leave the shots.
-    local flow = not small and a.chart.plan and a.score.flow / 100 or 0
-    if flow > 0.02 then
-        g.setColor(mint[1], mint[2], mint[3], flow >= 1 and 1 or 0.75)
-        g.setLineWidth(3)
-        g.arc("line", "open", 0, 0, 26, -math.pi / 2, -math.pi / 2 + 2 * math.pi * flow, 40)
-    end
-    if a.chart.plan and a.chart.plan.scenes and (not small or hitAt and a.time - hitAt < 1.2) then
+    if hitAt and a.time - hitAt < 1.2 then
         lives(a, hitAt)
     end
     -- The hull eases into turns and stretches with speed. Control stays instant.
@@ -327,21 +311,16 @@ function S.ship(a, effects, hitAt)
     a.shipAt = a.time
     local bank = (want - a.shipAngle + math.pi) % (2 * math.pi) - math.pi
     g.rotate(a.shipAngle)
-    if small then
-        g.scale(0.78)
-        g.translate(-1, 0)
-        if safe then
-            -- A clear blink: this ship cannot be hurt right now.
-            local on = math.floor(a.time * 12) % 2 == 0
-            g.setColor(1, 1, 1, on and 0.75 or 0.2)
-            g.setLineWidth(2)
-            g.polygon("line", 16, 0, -12, -11, -7, 0, -12, 11)
-            g.pop()
-            return
-        end
-    else
-        g.setColor(0.19, 1, 0.89, 0.16)
-        g.circle("fill", 0, 0, 18)
+    g.scale(0.78)
+    g.translate(-1, 0)
+    if safe then
+        -- A clear blink: this ship cannot be hurt right now.
+        local on = math.floor(a.time * 12) % 2 == 0
+        g.setColor(1, 1, 1, on and 0.75 or 0.2)
+        g.setLineWidth(2)
+        g.polygon("line", 16, 0, -12, -11, -7, 0, -12, 11)
+        g.pop()
+        return
     end
     g.scale(1 + 0.12 * math.abs(bank), 1 - 0.3 * math.min(1, math.abs(bank)))
     g.setColor(0.4, 0.55, 1)
@@ -358,34 +337,7 @@ function S.ship(a, effects, hitAt)
     end
     g.setColor(1, 1, 1)
     g.circle("fill", 0, 0, a.focus and 5.5 or 4)
-    if a.time < a.immune then
-        g.setColor(0.9, 0.76, 1, 0.65 + 0.3 * math.sin(a.time * 24))
-        g.circle("line", 0, 0, 21)
-    end
     g.pop()
 end
 
-function S.enemy(kind, x, y, dx, dy, color)
-    g.push()
-    g.translate(x, y)
-    g.rotate(math.atan2(dy, dx))
-    g.setColor(color)
-    g.setLineWidth(2)
-    if kind == "orbit" then
-        g.circle("line", 0, 0, 12)
-        g.line(0, -16, 0, 16)
-    elseif kind == "echo" then
-        g.polygon("line", 14, 0, 0, -10, -14, 0, 0, 10)
-    elseif kind == "intercept" then
-        g.line(-8, -13, 10, 0, -8, 13)
-        g.line(-14, -10, -2, 0, -14, 10)
-    elseif kind == "swarm" then
-        g.polygon("line", 9, 0, -7, -8, -7, 8)
-    elseif kind == "sentinel" then
-        g.rectangle("line", -9, -9, 18, 18)
-    else
-        g.polygon("line", 14, -12, 6, 0, 14, 12, -12, 6, -12, -6)
-    end
-    g.pop()
-end
 return S

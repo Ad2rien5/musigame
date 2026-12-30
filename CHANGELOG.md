@@ -6,16 +6,17 @@
 - Every pattern plays the notes of its own instrument, and the machine is seen playing them. The Drop fills up with notes between its gates.
 - Every song has three attacks of its own, designed by an evolutionary search, and a machine drawn by its melody. New songs are designed while they load. Songs are told in acts, with less noise at once. Every gate of the Drop asks for a move.
 - The melody steers the patterns, scenes grow in parts at bar lines, and a chorus is faster and fuller than a verse.
-- Close shots, steps in time and a fooled machine fill one ring. Full, it strikes the machine on the beat and leaves a shield. At a drop all power clears the room. Enough blows break the machine.
+- Close shots and a fooled machine fill one ring. Full, it strikes the machine on the beat and leaves a shield. At a drop all power clears the room. Enough blows break the machine.
 - The AI Director acts again. It watches the first part of every scene. Then it can make the pattern calmer or fuller. The eye of the machine, a sound and a large line show it and say why. A tree trained on simulated players and a memory of earlier runs decide.
 - Waves turn, come back, wait in the air, wind and curl on the beat.
 - An attack stays for about 25 seconds and grows in four parts with two big strikes. Before, it changed every 12.
 - Every song has one great moment with figures drawn by its melody, a chorus in a room of its own, and a finale with both machines.
 - Levels play most of a song. Every song is fitted to all three modes by simulated players, so Hell is hard on each of them.
-- Dance with the song: flying the way the melody pushes fills the ring too.
+- Text stays below the arena, one line at a time. The song builds the stage: drums the floor, bass the horizon, voice the sky, melody the lamps.
+- The song closes like a DJ filter before a drop, slows down like a record on a loss and fades out on a win. A setting corrects late Bluetooth sound.
 - The shape of a shot tells its instrument, and its tail stretches with the beat. The machine of a song is built from its mix and melody, plays with its limbs and loses armour with every blow.
 - The machine plays a mind game. It learns which way the player flees, shows its guess and closes that way on the snare. Fooling it gives power, three times in a row stuns it. Its body leans, lunges and stumbles with it.
-- A new tutorial teaches the real fight in six short lessons: move, fly close, dance, strike back, fool the machine, the drop. Each one waits until it was done.
+- A new tutorial teaches the real fight in five short lessons: move, fly close, strike back, fool the machine, the drop. Each one waits until it was done.
 - Three modes, Relaxed, Normal and Hell, with their own records. Hold Shift to move slowly.
 - Each song gets its own colours, a figure drawn by its melody and a result screen with the map of the run.
 - All 14 bundled songs come with full maps. Nobody needs Python to play them.

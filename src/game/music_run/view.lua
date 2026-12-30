@@ -12,37 +12,9 @@ local colors = { pink, violet, mint, gold }
 local layers = { "drums", "bass", "vocals", "other" }
 local Stage = require("music_run.stage")
 local Orchestra = require("music_run.orchestra")
-local BarrageView = require("music_run.barrage_view")
 local MachineView = require("music_run.machine_view")
 local Glow = require("front.glow")
 local Sparks = require("front.sparks")
-local tips = {
-    spiral = "Follow the turning gaps",
-    rings = "Find the break",
-    helix = "Weave between strands",
-    needle = "Sidestep the amber line",
-    crystal = "Slip between columns",
-    nova = "Find the widest gap",
-    butterfly = "Follow the curling wings",
-    mine = "Leave the star before it bursts",
-    side = "Watch both flanks",
-    hunter = "Sidestep the charge",
-    echo = "Leave your trail",
-    intercept = "Break your heading",
-    orbit = "Escape the spiral",
-    swarm = "Slip past the flock",
-    sentinel = "Read the fan",
-    fan = "Slip between rays",
-    pulse = "Find a lane",
-    cross = "Watch both edges",
-    predict = "Change direction",
-    gate = "Find the opening",
-    ring = "Exit through the break",
-    tiles = "Leave the marked tiles",
-    flow = "Follow the melody",
-    beam = "Step clear of the sweep",
-}
-
 local function card(x, y, w, h)
     g.setColor(0.075, 0.085, 0.16)
     g.rectangle("fill", x, y, w, h, 10)
@@ -87,142 +59,9 @@ local function selection(_, r)
     label(16, "Starting shortly with available analysis        Esc   Menu", 0, 420, dim, 1280)
 end
 
-local function hazard(a, e)
-    local pre = a.time < e.time
-    local h = sim.shape(a.chart, e, e.held or math.max(e.time, a.time))
-    local c = e.held and dim or pre and gold or pink
-    local function tint(alpha)
-        g.setColor(c[1], c[2], c[3], alpha)
-    end
-    local function bar(x, y, w, height)
-        tint(pre and 0.13 or 0.46)
-        g.rectangle("fill", x, y, w, height)
-        tint(1)
-        g.rectangle("line", x, y, w, height)
-    end
-    g.setLineWidth(2)
-    if e.barrage then
-        return BarrageView.draw(a, e, h, pre, c)
-    end
-    if pre and e.emitter then
-        local u = e.emitter
-        local radius = 10 + 12 * math.min(1, (e.time - a.time) / balance.warning)
-        tint(0.6)
-        g.circle("line", u.x, u.y, radius)
-        Stage.enemy("sentinel", u.x, u.y, 1, 0, c)
-    end
-    if e.shots then
-        if pre and e.actor then
-            local prev = h
-            for i = 1, 30 do
-                local nextFrame = sim.shape(a.chart, e, e.time + e.life * i / 30)
-                tint(0.48)
-                for k, pt in ipairs(nextFrame.shots) do
-                    local last = prev.shots[k]
-                    if i % 2 == 1 then
-                        g.line(last.x, last.y, pt.x, pt.y)
-                    end
-                end
-                prev = nextFrame
-            end
-        end
-        for _, b in ipairs(e.shots) do
-            local x, y = b.x + b.dx * h.distance, b.y + b.dy * h.distance
-            if e.actor then
-                Stage.enemy(e.kind, x, y, b.dx, b.dy, c)
-            elseif pre then
-                tint(0.24)
-                g.line(x, y, x + b.dx * 1350, y + b.dy * 1350)
-                tint(0.95)
-                g.line(x, y, x + b.dx * 58, y + b.dy * 58)
-            else
-                tint(0.55)
-                g.line(x, y, x - b.dx * 24, y - b.dy * 24)
-            end
-            tint(0.2)
-            g.circle("fill", x, y, 12)
-            tint(1)
-            g.circle("fill", x, y, 7)
-            g.setColor(1, 0.95, 0.9)
-            g.circle("fill", x, y, 3)
-        end
-    elseif e.kind == "gate" or e.kind == "flow" then
-        local x, w = h.x and h.x - 14 or 64, h.x and 28 or 1152
-        if e.kind == "flow" and pre then
-            h = sim.shape(a.chart, e, e.time + 0.92)
-        end
-        if h.y - h.gap > 72 then
-            bar(x, 72, w, h.y - h.gap - 72)
-        end
-        if h.y + h.gap < 648 then
-            bar(x, h.y + h.gap, w, 648 - h.y - h.gap)
-        end
-        g.setColor(mint)
-        for _, side in ipairs({ -1, 1 }) do
-            local y = h.y + side * h.gap
-            g.line(x - 6, y, x + w + 6, y)
-        end
-        local cx = h.x or a.player.x
-        local cy = h.y
-        if math.abs(cy - a.player.y) > h.gap - 12 then
-            local d = cy > a.player.y and 1 or -1
-            g.polygon("fill", cx - 9, cy - 7 * d, cx + 9, cy - 7 * d, cx, cy + 6 * d)
-        end
-        if h.x then
-            local dir = e.flip and 1 or -1
-            label(24, e.flip and ">>" or "<<", h.x + dir * 56 - 30, h.y - 14, mint, 60)
-        end
-    elseif e.kind == "ring" then
-        local radius = pre and 276 or h.r
-        if pre then
-            -- Mark where the moving exit will be when it reaches the player.
-            local p = a.player
-            local distance = math.sqrt((p.x - 640) ^ 2 + (p.y - 360) ^ 2)
-            local target = e.angle + e.spin * (1 - math.min(1, distance / 740))
-            g.setColor(mint)
-            for i = 1, 5 do
-                local r = 100 + 18 * i
-                g.circle("fill", 640 + math.cos(target) * r, 360 + math.sin(target) * r, 2 + i * 0.45)
-            end
-        end
-        tint(pre and 0.6 or 1)
-        g.setLineWidth(pre and 3 or 24)
-        g.arc("line", "open", 640, 360, radius, h.angle + h.arc, h.angle + 2 * math.pi - h.arc, 128)
-        g.setColor(mint)
-        for _, angle in ipairs({ h.angle + h.arc, h.angle - h.arc }) do
-            g.circle("fill", 640 + radius * math.cos(angle), 360 + radius * math.sin(angle), 7)
-        end
-    elseif e.kind == "beam" then
-        local function line(angle, w)
-            g.setLineWidth(w)
-            local x, y = 700 * math.cos(angle), 700 * math.sin(angle)
-            g.line(640 - x, 360 - y, 640 + x, 360 + y)
-        end
-        tint(0.14)
-        for i = 1, 7 do
-            line(h.angle + e.spin * i / 20, 2)
-        end
-        tint(1)
-        line(h.angle, pre and 3 or 18)
-    else
-        for x = 64, 1072, 144 do
-            for y = 72, 504, 144 do
-                if sim.danger("tiles", h, x + 72, y + 72, 0) then
-                    bar(x + 1, y + 1, 142, 142)
-                    if pre then
-                        local extent = 65 * math.min(1, (e.time - a.time) / balance.warning)
-                        g.rectangle("line", x + 72 - extent, y + 72 - extent, 2 * extent, 2 * extent)
-                    end
-                end
-            end
-        end
-    end
-    g.setLineWidth(1)
-end
-
 --- The camera answers strong moments. It follows song time, so pausing holds it.
 local function jolt(s, a)
-    if not (s.effects and s.shake and a.chart.plan and a.chart.plan.scenes) then
+    if not (s.effects and s.shake) then
         return 0, 0, 0
     end
     local t, x, y, punch = a.time, 0, 0, 0
@@ -237,7 +76,7 @@ local function jolt(s, a)
     kick(s.run.hit, 0.35, 13, 0.012)
     kick(a.rescued and a.rescued.time, 0.3, 6, 0.02)
     kick(a.broken, 0.8, 18, 0.05)
-    local scene = require("music_run.orchestra").scene(a.chart.plan, t)
+    local scene = Orchestra.scene(a.chart.plan, t)
     if scene and scene.special == "rush" then
         kick(scene.time, 0.6, 5, 0.04)
     end
@@ -250,7 +89,7 @@ local function field(s, a)
     -- Expand the playfield without scaling HUD typography or collision units.
     g.push("all")
     -- Every kick punches the camera a little. Hits and controls stay unscaled.
-    local kick = s.effects and a.chart.features.heat and sim.value(a.chart, "kick", t) or 0
+    local kick = s.effects and sim.value(a.chart, "kick", t) or 0
     kick = kick * (1 - 0.6 * (a.crowd and a.crowd.level or 0))
     local zoom = 1.052
     local jx, jy, punch = jolt(s, a)
@@ -265,77 +104,22 @@ local function field(s, a)
         1152 * zoom * sc,
         576 * zoom * sc
     )
-    local scenes = a.chart.plan and a.chart.plan.scenes
-    if scenes then
-        MachineView.scene(a)
-    elseif a.chart.barrage then
-        BarrageView.boss(a)
-    end
-    if a.scout and a.scout.item == a.memory.events[a.index] then
-        local u = a.scout
-        Stage.enemy("hunter", u.x, u.y, p.x - u.x, p.y - u.y, violet)
-    end
-    for _, e in ipairs(a.active) do
-        if not e.machine then
-            hazard(a, e)
-        end
-    end
+    MachineView.scene(a)
     if r.hit and t - r.hit < 0.38 then
         local u = (t - r.hit) / 0.38
-        if scenes then
-            g.setColor(1, 0.1, 0.25, 0.3 * (1 - u))
-            g.rectangle("fill", 64, 72, 1152, 576)
-        end
+        g.setColor(1, 0.1, 0.25, 0.3 * (1 - u))
+        g.rectangle("fill", 64, 72, 1152, 576)
         g.setColor(1, 0.35, 0.4, 1 - u)
         g.setLineWidth(4)
         g.rectangle("line", 67, 75, 1146, 570, 8)
         g.circle("line", p.x, p.y, 16 + 58 * u)
         g.setLineWidth(1)
-        label(16, "-1", p.x - 24, p.y - 36 - u * 32, pink, 48)
     end
-    if scenes then
-        MachineView.power(a)
-        if s.effects then
-            Sparks.draw(a, r.hit)
-        end
-    end
-    if r.guide and r.mode == "play" then
-        -- Only the tutorial points at the way to dance.
-        local dx, dy = require("music_run.guide").arrow(r)
-        for i = 0, dx and 2 or -1 do
-            local x, y = p.x + dx * (62 + 22 * i), p.y + dy * (62 + 22 * i)
-            g.setColor(mint[1], mint[2], mint[3], 0.9 - 0.25 * i)
-            g.setLineWidth(5)
-            g.line(
-                x - 9 * dx - 13 * dy,
-                y - 9 * dy + 13 * dx,
-                x + 5 * dx,
-                y + 5 * dy,
-                x - 9 * dx + 13 * dy,
-                y - 9 * dy - 13 * dx
-            )
-        end
-        g.setLineWidth(1)
+    MachineView.power(a)
+    if s.effects then
+        Sparks.draw(a, r.hit)
     end
     Stage.ship(a, s.effects, r.hit)
-    if a.spark and t - a.spark < 0.38 then
-        if s.effects then
-            local u = (t - a.spark) / 0.38
-            g.setColor(0.32, 1, 0.85, 1 - u)
-            for j = 1, 6 do
-                local angle = j * math.pi / 3 + u
-                g.circle(
-                    "fill",
-                    p.x + (12 + 24 * u) * math.cos(angle),
-                    p.y + (12 + 24 * u) * math.sin(angle),
-                    2
-                )
-            end
-        end
-        if not scenes then
-            label(14, a.perfect == a.spark and "ON BEAT" or "GRAZE", p.x - 45, p.y - 38, mint, 90)
-        end
-    end
     g.pop()
 end
 
@@ -411,7 +195,7 @@ local function result(_, r, a)
         local t = plan.start + (a.finish - plan.start) * i / 142
         local h = 8 + (high - 8) * sim.value(a.chart, "heat", t)
         local seen = t <= a.time
-        local scene = require("music_run.orchestra").scene(plan, t)
+        local scene = Orchestra.scene(plan, t)
         local note = scene and m.scenes and m.scenes[scene.index]
         -- A pattern survived without a hit stays green.
         local tone = note and note.clean and mint or { 0.62, 0.53, 1 }
@@ -438,15 +222,14 @@ local function result(_, r, a)
     local list = {
         { "Clean patterns", clean .. " / " .. all, mint },
         { "Your best", math.max(r.cleanBest or 0, clean) .. " / " .. all, gold },
-        { "In step", math.floor(100 * require("music_run.dance").share(a) + 0.5) .. "%", { 0.62, 0.7, 1 } },
         { "Machine damage", math.floor(100 * math.min(1, n / need)) .. "%", { 1, 1, 1 } },
         { "Close shots", score.grazes, mint },
         { "Hits", m.hits, pink },
     }
     for i, x in ipairs(list) do
-        local px = 190 + (i - 1) * 150
-        label(24, tostring(x[2]), px, 446, x[3], 150)
-        label(14, x[1], px, 478, dim, 150)
+        local px = 190 + (i - 1) * 180
+        label(24, tostring(x[2]), px, 446, x[3], 180)
+        label(14, x[1], px, 478, dim, 180)
     end
     label(19, require("music_run.report").comment(a), 190, 506, { 0.78, 0.7, 1 }, 900)
     local told = { require("music_run.mind").story(a) }
@@ -479,32 +262,22 @@ return function(s)
     Glow.draw(s.effects, (0.55 + 0.25 * sim.value(a.chart, "pulse", t)) * (1 - 0.45 * crowd), function()
         field(s, a)
     end)
-    local scenes = a.chart.plan and a.chart.plan.scenes
-    if not scenes then
-        g.setColor(0.024, 0.024, 0.079, 0.94)
-        g.rectangle("fill", 0, 0, 1280, 56)
-        g.rectangle("fill", 0, 664, 1280, 56)
-    end
-    local m, score = a.memory, a.score
-    local part = m.parts[m.index]
-    -- Lives. A lost one flashes, and the last one beats with the song.
+    local score = a.score
+    -- Lives. A lost one flashes. Below them the gauge of the ring, for a look from the side.
     local pulse = sim.value(a.chart, "pulse", t)
-    if scenes then
-        -- The gauge of the ring once more, for a look from the side.
-        local full = score.flow >= 100
-        g.setColor(0.3, 0.34, 0.5, 0.5)
-        g.rectangle("fill", 34, 43, 186, 4, 2)
-        g.setColor(mint[1], mint[2], mint[3], full and 0.7 + 0.3 * pulse or 0.75)
-        g.rectangle("fill", 34, 43, 1.86 * score.flow, 4, 2)
-        if full or score.guard then
-            label(14, full and "FULL POWER" or "SHIELD", 230, 34, mint)
-        end
+    local full = score.flow >= 100
+    g.setColor(0.3, 0.34, 0.5, 0.5)
+    g.rectangle("fill", 34, 43, 186, 4, 2)
+    g.setColor(mint[1], mint[2], mint[3], full and 0.7 + 0.3 * pulse or 0.75)
+    g.rectangle("fill", 34, 43, 1.86 * score.flow, 4, 2)
+    if full or score.guard then
+        label(14, full and "FULL POWER" or "SHIELD", 230, 34, mint)
     end
-    for i = 1, a.chart.plan and balance.lives or 5 do
-        local x, full = 34 + (i - 1) * 32, i <= a.hp
+    for i = 1, balance.lives do
+        local x = 34 + (i - 1) * 32
         local shape = { x + 8, 18, x + 28, 18, x + 20, 38, x, 38 }
         local lost = i == a.hp + 1 and r.hit and math.max(0, 1 - (t - r.hit) / 0.6) or 0
-        if full then
+        if i <= a.hp then
             g.setColor(a.hp == 1 and pink or mint)
             g.polygon("fill", shape)
         else
@@ -513,97 +286,31 @@ return function(s)
             g.polygon(lost > 0 and "fill" or "line", shape)
         end
     end
-    if a.hp == 1 and not scenes then
-        g.setColor(pink[1], pink[2], pink[3], 0.7 * pulse)
-        g.setLineWidth(2 + 3 * pulse)
-        g.polygon("line", 45, 14, 73, 14, 63, 42, 35, 42)
+    local healed = a.healed and t - a.healed or 9
+    if healed < 1.6 then
+        label(14, "NO HIT   +1", 320, 24, { mint[1], mint[2], mint[3], math.min(1, 3.2 - 2 * healed) }, 220, "left")
     end
-    -- The song. Each block is one scene, lit up as it is survived.
-    local function progress(at)
-        return 390 + 500 * (at - r.start) / (a.finish - r.start)
-    end
-    if scenes and not r.guide then
+    if not r.guide then
         thread(a, r.start)
     end
-    local blocks = scenes and {} or m.parts
-    for i, x in ipairs(blocks) do
-        local from, to = progress(x.time) + 2, progress(math.min(a.finish, x.stop or a.finish)) - 2
-        if i == 1 then
-            from = 390
-        end
-        g.setColor(0.2, 0.22, 0.38)
-        -- Taller blocks are hotter scenes, so the arc of the level is visible.
-        local tall = x.heat and 4 + 16 * x.heat or 8
-        g.rectangle("fill", from, 34 - tall, math.max(1, to - from), tall, 2)
-        local reached = math.min(to, progress(t))
-        if reached > from then
-            g.setColor(t < (x.stop or a.finish) and gold or mint)
-            g.rectangle("fill", from, 34 - tall, reached - from, tall, 2)
-        end
+    label(24, string.format("%d", math.floor(score.points)), 990, 20, { 0.95, 0.97, 1, 0.85 }, 226, "right")
+    if score.mult > 1 then
+        label(19, string.format("x%.1f", score.mult), 1224, 23, mint, 80, "left")
     end
-    local boosted = score.bonus > t
-    if scenes then
-        label(
-            24,
-            string.format("%d", math.floor(score.points)),
-            990,
-            20,
-            { 0.95, 0.97, 1, 0.85 },
-            226,
-            "right"
-        )
-    else
-        label(
-            36,
-            string.format("%d", math.floor(score.points)),
-            930,
-            10,
-            boosted and gold or { 0.95, 0.97, 1 },
-            310,
-            "right"
-        )
-    end
-    local mult = score.mult * (boosted and 2 or 1)
-    if mult > 1 then
-        label(
-            19,
-            string.format("x%.1f", mult),
-            scenes and 1224 or 906,
-            scenes and 23 or 19,
-            boosted and gold or mint,
-            80,
-            "left"
-        )
-    end
-    local e = not scenes and a.active[#a.active]
-    if scenes and r.mode == "play" then
+    if r.mode == "play" then
         if r.f2 then
             MachineView.rhythm(a)
+        elseif not r.guide then
+            local title, text, color, alpha = MachineView.message(a)
+            if title then
+                label(24, title, 240, 674, { color[1], color[2], color[3], alpha }, 800)
+                label(14, text, 240, 702, { 1, 1, 1, 0.85 * alpha }, 800)
+            end
         end
-        if not r.guide then
-            MachineView.banner(a)
-        end
+    elseif r.mode == "count" and not r.note then
+        label(14, "Esc   Pause      /      R   Again      /      4   Music", 240, 686, dim, 800)
     end
-    label(
-        16,
-        a.silent and not scenes and "REST"
-            or e and (e.kind:upper() .. "    /    " .. tips[e.kind])
-            or scenes and ""
-            or "Move with WASD or arrows",
-        64,
-        671,
-        gold
-    )
-    label(
-        14,
-        scenes and (r.guide or t - r.start > 6) and "" or "Esc   Pause    /    R   Retry    /    4   Music",
-        740,
-        674,
-        dim,
-        475,
-        "right"
-    )
-    local scene = scenes and Orchestra.scene(a.chart.plan, t)
+    local scene = Orchestra.scene(a.chart.plan, t)
     local pick = scene and a.coach and a.coach.picks[scene.index]
     if r.f1 and scene and a.coach then
         pick = pick or { choice = "", reason = "watching you" }
@@ -631,8 +338,6 @@ return function(s)
         local move, sure = Mind.read(a.coach.mind, spot, Mind.lead(a.chart.plan))
         label(14, string.format("expects %s   %.0f%%", move, 100 * sure), x + 14, y + 96, gold, 336, "left")
         label(14, pick.reason or "as the song wrote it", x + 14, y + 118, dim, 336, "left")
-    elseif r.f1 and not scenes then
-        label(14, a.decision .. "   ·   " .. a.director.style, 70, 5, dim)
     end
     if r.f2 then
         label(
@@ -662,15 +367,9 @@ return function(s)
             g.rectangle("fill", 174 + shift, 86 + i * 28, 130 * sim.value(r.chart, k, t), 6)
         end
     end
-    -- Converging amber markers count down to the next impact, not the spawn.
-    local nextImpact, nextEvent
+    local nextEvent
     for _, event in ipairs(a.active) do
-        if
-            event.impactTime
-            and event.impactTime > t
-            and (not nextImpact or event.impactTime < nextImpact)
-        then
-            nextImpact = event.impactTime
+        if event.impactTime > t and (not nextEvent or event.impactTime < nextEvent.impactTime) then
             nextEvent = event
         end
     end
@@ -678,7 +377,7 @@ return function(s)
         local x = p.x < 450 and 856 or 80
         local y = r.f3 and 242 or 96
         local c = a.chart
-        local count, shots = 0, 0
+        local count, shots, part = 0, 0, a.memory.parts[a.memory.index] or a.memory.parts[1]
         for _, group in ipairs(a.active) do
             if group.time <= t then
                 count = count + 1
@@ -699,8 +398,8 @@ return function(s)
             string.format("Beat %d    %.1f BPM    Pitch %.2f", beat, c.bpm or 0, sim.value(c, "pitch", t)),
             string.format(
                 "%s    x%.2f    Groups %d   Shots %d",
-                part and part.name or "Practice",
-                part and part.speed or 1,
+                part.name,
+                part.speed,
                 count,
                 shots
             ),
@@ -708,7 +407,7 @@ return function(s)
                 "%s   /   %s   /   +%.2fs",
                 nextEvent.kind,
                 nextEvent.musicSource or "cue",
-                nextImpact - t
+                nextEvent.impactTime - t
             ) or "No pending impact",
             string.format(
                 "Kick %.2f    Bass %.2f    Voice %.2f",
@@ -722,16 +421,10 @@ return function(s)
             label(14, line, x + 14, y + 11 + (i - 1) * 26, i == 4 and gold or mint)
         end
     end
-    if nextImpact and not scenes then
-        local span = math.min(1, (nextImpact - t) / (balance.warning + 0.9)) * 84
-        g.setColor(gold)
-        g.circle("fill", 640 - span, 680, 4)
-        g.circle("fill", 640 + span, 680, 4)
-        g.line(640, 672, 640, 688)
-    elseif e and t < e.time then
-        local remaining = math.min(1, (e.time - t) / balance.warning)
-        g.setColor(gold)
-        g.rectangle("fill", 640 - 140 * remaining, 679, 280 * remaining, 3)
+    if r.mode == "ending" then
+        local u = math.min(1, r.ending.age / r.ending.long)
+        g.setColor(0.02, 0.02, 0.06, 0.62 * u)
+        g.rectangle("fill", 0, 0, 1280, 720)
     end
     if r.guide and r.mode == "play" then
         lesson(r, pulse)
@@ -755,69 +448,16 @@ return function(s)
         label(36, "YOU ARE READY", 356, 284, mint, 568)
         label(19, "Every song fights its own way. Start on Relaxed", 356, 346, nil, 568)
         label(16, "Enter   Play your song      R   Again      Esc   Menu", 356, 404, dim, 568)
-    elseif scenes and (r.mode == "won" or r.mode == "lost") then
+    elseif r.mode == "won" or r.mode == "lost" then
         result(s, r, a)
-    elseif r.mode ~= "play" then
-        card(330, 244, 620, 232)
-        local title = ({ won = "RUN COMPLETE", lost = "TRY AGAIN", interrupted = "Audio interrupted" })[r.mode]
-        label(36, title or "PAUSED", 356, 270, mint, 568)
-        if title then
-            label(
-                19,
-                string.format(
-                    "Score  %d     Best  %d     Streak  %d     Grazes  %d",
-                    math.floor(score.points),
-                    math.floor(r.best),
-                    score.maximum,
-                    score.grazes
-                ),
-                330,
-                327,
-                gold,
-                620
-            )
-            local rank, stars = require("music_run.score").rank(a)
-            label(
-                16,
-                (
-                    r.mode == "won" and ("Rank " .. rank .. " " .. string.rep("*", stars))
-                    or ("Hits from " .. (a.worst or "none"))
-                )
-                    .. "   /   Perfect "
-                    .. m.clean
-                    .. "   /   Rhythm "
-                    .. score.rhythm
-                    .. "   /   Retries "
-                    .. m.retries,
-                356,
-                386,
-                pink,
-                568
-            )
-            if r.unsaved then
-                label(14, "Score not saved", 330, 450, pink, 620)
-            end
-            label(
-                16,
-                string.format(
-                    "Time   %s       Dodged   %d       Hits   %d",
-                    menu.clock(a.time - r.start),
-                    a.dodged or 0,
-                    m.hits
-                ),
-                356,
-                358,
-                dim,
-                568
-            )
-        end
+    elseif r.mode ~= "play" and r.mode ~= "ending" then
+        card(330, 270, 620, 180)
+        label(36, r.mode == "interrupted" and "Audio interrupted" or "PAUSED", 356, 302, mint, 568)
         label(
             16,
-            r.mode == "lost" and #m.checkpoints > 1 and "Enter   Checkpoint      R   Restart      Esc   Menu"
-                or title and "R   Retry      Esc   Menu"
-                or "Enter   Resume      Esc   Menu",
+            r.mode == "interrupted" and "R   Again      Esc   Menu" or "Enter   Resume      R   Again      Esc   Menu",
             356,
-            409,
+            384,
             nil,
             568
         )

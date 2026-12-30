@@ -1,8 +1,6 @@
 package.path = "./src/game/?.lua;" .. package.path
 local M = require("music_run.runtime")
-local I = require("music_run.impact")
 local J = require("vendor.json")
-local B = require("music_run.barrage")
 local f = assert(
     io.open(
         "src/game/assets/mr-db010cec1c497f3a65218a597f66daabc3a1bf28f19999993d74c4d67da584d5-htdemucs-1.json"
@@ -21,22 +19,6 @@ for i, q in ipairs(plan.events) do
 end
 local a = M.new(c, plan.start, c.duration)
 assert(a.hp == 6)
-local q = {
-    phase = plan.parts[1],
-    motion = "Hunter",
-    pattern = "needle",
-    time = 2,
-    launchTime = 2,
-    impactTime = 2.9,
-    warningTime = 1,
-}
-local rain = B.make(a, q, "crystal", 5, 1, M.value, 170)
-assert(#rain.shots == 18)
-local e = B.make(a, q, "needle", 2, 0.5, M.value, 10)
-assert(I.lock(a, e, q))
-a.player.x = 90
-local point = M.shape(c, e, q.impactTime).shots[1]
-assert(math.abs(point.x - 640) < 0.001 and math.abs(point.y - 360) < 0.001)
 local expected
 for _, fps in ipairs({ 30, 60, 144 }) do
     local g = M.new(c, plan.start, c.duration)
@@ -263,8 +245,6 @@ do
     local e = {
         machine = "turntable",
         kind = "groove",
-        barrage = true,
-        motion = "Pulse",
         grazed = {},
         scene = plan.scenes[1],
     }
@@ -289,8 +269,6 @@ do
     local e = {
         machine = "turntable",
         kind = "groove",
-        barrage = true,
-        motion = "Pulse",
         grazed = {},
         scene = plan.scenes[1],
     }
@@ -305,26 +283,6 @@ do
     c.features.hush, c.features.flowClock = hush, clock
 end
 print("PASS: scenes, calls, rests, rescues and planned route")
--- Forecast rays and rendered bodies must agree, including after a turn.
-for _, motion in ipairs({ "Hunter", "Pulse", "Drift", "Split", "Curve", "Boomerang", "Freeze" }) do
-    q.motion = motion
-    local attack = B.make(a, q, "helix", 3, 0.8, M.value, 12)
-    assert(I.lock(a, attack, q))
-    for _, dt in ipairs({ 0.1, 0.9, 1.3, 1.8 }) do
-        local h = M.shape(c, attack, q.launchTime + dt)
-        local fast = M.shape(c, attack, q.launchTime + dt, true)
-        for j, pt in ipairs(h.shots) do
-            local ray = fast.shots[j]
-            assert(pt.speed <= (motion == "Hunter" and 350 or 250))
-            if motion == "Freeze" and dt < 0.9 then
-                assert(h.waiting and not M.danger(attack.kind, h, pt.x, pt.y, 4))
-                assert(not M.danger(attack.kind, fast, pt.x, pt.y, 4))
-            end
-            assert(math.abs(pt.x - ray.x - ray.dx * fast.distance) < 1e-5)
-            assert(math.abs(pt.y - ray.y - ray.dy * fast.distance) < 1e-5)
-        end
-    end
-end
 local score = require("music_run.score")
 a.time = plan.beats[2]
 score.graze(a)
@@ -362,4 +320,4 @@ end
 assert(vsync == 0)
 pacing.frame(false)
 assert(vsync == 1)
-print("PASS: seven trajectories, rhythm bonus and macOS frame pacing")
+print("PASS: rhythm bonus and macOS frame pacing")

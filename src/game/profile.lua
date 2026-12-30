@@ -1,7 +1,7 @@
 local json=require("vendor.json")
 local Profile={}
 local defaults={level="Normal",mode="easy",effects=true,shake=true,adaptive=true,director=true,habits=true,aiVersion=18,
-    rhythmVolume=40,volume=70,sfx=50,fullscreen=false,taught=false,tutorialVersion=0}
+    rhythmVolume=40,volume=70,sfx=50,delay=0,fullscreen=false,taught=false,tutorialVersion=0}
 local function read(path)
     local ok,value=pcall(json.decode,love.filesystem.read(path) or "{}")
     return ok and type(value)=="table" and value or {}
@@ -21,6 +21,8 @@ function Profile.load(s)
     if not ({Easy=true,Normal=true,Hard=true,Expert=true})[s.level] then s.level="Normal" end
     if not require("music_run.balance").modes[s.mode] then s.mode=defaults.mode end
     for _,k in ipairs({"volume","sfx","rhythmVolume"}) do s[k]=math.min(100,math.max(0,s[k])) end
+    -- How late the sound of these speakers or headphones is, in milliseconds.
+    s.delay=math.min(350,math.max(0,s.delay))
     s.badges=type(prefs.badges)=="table" and prefs.badges or {}
     if s.level=='Expert' and not (s.badges.Normal or s.badges.Hard) then s.level='Hard' end
     s.records={}

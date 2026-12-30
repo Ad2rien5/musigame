@@ -15,9 +15,6 @@ return function(chart, bot, options)
     -- Forecasts of the same event at the same moment repeat from step to step.
     local known, rescues = setmetatable({}, { __mode = "k" }), 0
     local function forecast(e, t)
-        if not e.machine then
-            return M.shape(chart, e, t, true)
-        end
         local list, k = known[e], math.floor((t - chart.selectedStart) * 1000 + 0.5)
         if not list then
             list = {}
@@ -79,20 +76,17 @@ return function(chart, bot, options)
         elseif bot and bot ~= "still" then
             local p = game.player
             local best = -math.huge
-            local horizon = delay and (bot == "aggressive" and 11 or 22) or bot == "aggressive" and 13 or 36
+            local horizon = delay and 22 or 36
             if bot == "human" then
                 -- Machines call one bar ahead, so a person plans further than 0.35 s.
-                horizon = chart.plan and chart.plan.scenes and 28 or 14
+                horizon = 28
             end
             if (game.cleared or 0) ~= rescues then
                 -- A rescue or a blow removes shots from the world.
                 known, rescues, maps = setmetatable({}, { __mode = "k" }), game.cleared, {}
             end
             local wantX, wantY, pull = homeX, homeY, 0.0001
-            local scene = bot == "human"
-                and chart.plan
-                and chart.plan.scenes
-                and Orchestra.scene(chart.plan, game.time)
+            local scene = bot == "human" and Orchestra.scene(chart.plan, game.time)
             if scene and scene.special == "spot" then
                 -- The light is always visible, so a person walks with it.
                 wantX, wantY = Route.at(chart.plan.route, game.time)
@@ -128,7 +122,7 @@ return function(chart, bot, options)
                                 >= (e.ring or e.warningTime or e.time - 0.95) + delay + (bot == "human" and 0.18 or 0)
                         )
                     then
-                        if bot == "human" and e.machine and e.shots then
+                        if bot == "human" and e.shots then
                             frame.cells = map(e, t)
                         else
                             frame[#frame + 1] = { kind = e.kind, h = forecast(e, t) }
@@ -158,19 +152,6 @@ return function(chart, bot, options)
                     u = math.max(72, math.min(1208, u))
                     v = math.max(80, math.min(640, v))
                     score = score - (math.abs(u - wantX) + math.abs(v - wantY)) * pull
-                    for _, e in ipairs(game.active) do
-                        local t = game.time + dt
-                        if
-                            bot == "guided"
-                            and (not delay or game.time >= (e.ring or e.warningTime or e.time - 0.95) + delay + (bot == "human" and 0.18 or 0))
-                            and (e.kind == "gate" or e.kind == "flow")
-                            and t <= e.stop
-                        then
-                            local cue = M.shape(chart, e, math.max(e.time, t))
-                            -- Follow the visible opening instead of waiting for an imminent hit.
-                            score = score - math.abs(v - cue.y) * 0.002 / j
-                        end
-                    end
                     local cell = frames[j].cells and frames[j].cells[floor(v / 48) * 64 + floor(u / 48)]
                     for n = 1, cell and #cell or 0, 3 do
                         local far, down = u - cell[n], v - cell[n + 1]
@@ -182,16 +163,14 @@ return function(chart, bot, options)
                     for _, event in ipairs(frames[j]) do
                         local pad = bot == "grazer" and 5
                             or bot == "human" and 13
-                            or bot == "aggressive" and 9
-                            or bot == "cautious" and 32
                             or 24
                         if M.danger(event.kind, event.h, u, v, pad) then
                             score = score - 100 / j
                         elseif
-                            (bot == "aggressive" or bot == "grazer")
+                            bot == "grazer"
                             and M.danger(event.kind, event.h, u, v, 28)
                         then
-                            score = score + (bot == "grazer" and 3 or 1) / j
+                            score = score + 3 / j
                         end
                     end
                 end
@@ -218,7 +197,7 @@ return function(chart, bot, options)
             -- Training wants the end of the song too.
             game.hp = require("music_run.balance").lives
         end
-        hits = (chart.plan and require("music_run.balance").lives or 5) - game.hp
+        hits = require("music_run.balance").lives - game.hp
     end
     return hits, game
 end

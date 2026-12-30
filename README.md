@@ -26,10 +26,11 @@ Pink hurts, amber warns, mint is on your side. You have six lives.
 
 - Fly through the gaps. The patterns move on the beat, and the melody pushes them left and right.
 - Watch the eye. The machine learns which way you flee and reaches there with an amber claw. Go another way, and a wrong guess gives you power.
-- Fly with the faint arrows. They show where the melody pushes, and every beat in step fills your ring.
 - Fly close to shots. It fills the same ring, more so on the beat.
 - A full ring strikes the machine by itself, clears the shots nearby and leaves a shield for one hit. When the song opens up, all your power clears the room.
 - Break the machine before the song ends.
+
+Do you hear the beat later than you see it, as with many Bluetooth headphones? Open the settings with **S**, press **B** and move the light until it blinks with the click.
 
 | Key | Action |
 | --- | --- |

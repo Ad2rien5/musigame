@@ -1,7 +1,6 @@
 local balance = require("music_run.balance")
 local json = require("vendor.json")
 local Coach = require("music_run.coach")
-local Dance = require("music_run.dance")
 local Level = require("music_run.level")
 local Runtime = require("music_run.runtime")
 local Tracks = require("audio.tracks")
@@ -42,18 +41,6 @@ Guide.lessons = {
         goal = 5,
         count = function(a)
             return a.score.grazes
-        end,
-    },
-    {
-        title = "DANCE",
-        text = "The melody pushes the arrows. Fly their way on every beat to fill the ring faster",
-        from = 34,
-        to = 46,
-        shots = { shape = true },
-        goal = 5,
-        arrow = true,
-        count = function(a)
-            return a.dance and a.dance.steps or 0
         end,
     },
     {
@@ -118,7 +105,7 @@ local function begin(s, again)
     local mind = r.coach.mind
     require("music_run.mind").rewind(mind)
     mind.total, mind.right = 0, 0
-    local a = Runtime.new(r.chart, l.from, r.chart.duration, false, memory)
+    local a = Runtime.new(r.chart, l.from, r.chart.duration, memory)
     a.coach, a.noAssist = r.coach, true
     if old then
         a.player = old.player
@@ -127,7 +114,7 @@ local function begin(s, again)
     a.immune = l.from + 0.5
     r.arena, r.start = a, l.from
     -- Sounds and pictures of the round before belong to it.
-    r.hit, r.rescues, r.blasts, r.broken, r.told, r.stun, r.blow = nil, nil, nil, nil, nil, nil, nil
+    r.hit, r.rescues, r.blasts, r.broken, r.told, r.stun, r.blow, r.misread = nil, nil, nil, nil, nil, nil, nil, nil
     s.track.source:seek(l.from)
 end
 
@@ -187,7 +174,7 @@ function Guide.follow(s)
     if a.hp <= 1 then
         a.hp = balance.lives
     end
-    if r.lesson < 4 then
+    if r.lesson < 3 then
         -- The strike has a lesson of its own.
         a.score.flow = math.min(90, a.score.flow)
     end
@@ -238,20 +225,6 @@ function Guide.text(r)
         return "That is it!"
     end
     return l.live and l.live(r.arena) or l.text
-end
-
---- The way of the melody right now, for the arrow of the dancing lesson.
-function Guide.arrow(r)
-    local a = r.arena
-    if not Guide.lessons[r.lesson].arrow or r.passed then
-        return
-    end
-    local scene = require("music_run.orchestra").scene(r.chart.plan, a.time)
-    local turn = Runtime.value(r.chart, "turn", a.time)
-    local x, y, force = Dance.current(r.chart, scene, a.player.x, a.player.y, turn)
-    if force >= 0.6 then
-        return x, y
-    end
 end
 
 return Guide

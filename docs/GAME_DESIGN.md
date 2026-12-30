@@ -39,9 +39,17 @@ How the song shows in the play:
 - **The Drop** grows: first gates, then a few notes between them, then whole columns. Like a gate, every column reaches the player on its note. A tunnel in the colours of the song gets brighter to the end.
 - **Drop:** the power that is left of the player hits the machine, every shot in the air turns into points, and the song signs with a figure drawn by its own melody. The stage stays brighter for a few bars.
 
-## Dancing
+## What is seen
 
-Faint arrows drift through the room the way the melody pushes the pattern, and turn around with the tune. Whoever flies the same way from one beat to the next is in step. Every step leaves an arrow behind the ship and fills its ring, and a long dance fills it faster. A wrong beat shortens the dance a little, flying against the song a lot. The arrows never show a way out, only the way of the song, so dancing is a risk that pays.
+- **One line of text.** It stands below the arena, never in it, and carries one message at a time: first a decision of the AI, then the great moment, then the name of a new attack, then a hint. The ship and the shots are never covered.
+- **The machine speaks with its body.** Its eye shows where it looks, it lunges when it was right and stumbles with a sound when it was fooled. It never leaves the picture.
+- **The song builds the stage.** Drums light the floor, the bass the horizon, the voice the sky and the melody the lamps. An instrument that rests leaves its part dark, so a quiet verse is a dark room and a chorus a full one. The more shots fly, the darker all of it gets.
+
+## What is heard
+
+- Over the last two beats before a drop the song closes like the filter of a DJ, and the drop opens it.
+- A lost song slows down like a record that is switched off, while the picture stands still for a second. A survived one fades out. R never waits for that.
+- Bluetooth sound is late by 100 to 300 milliseconds. A setting moves the whole game behind the sound by up to 350, so the picture, the hits and the beat stay together.
 
 ## Fairness
 
@@ -83,14 +91,14 @@ The machine learns which way the player flees. It looks at the place it expects,
 | Bets on one way out | Takes another one, the claw shows which way it bets on |
 | Learns from every move | Flees left a few times and then goes right |
 | Bends to the place it bets on | Sees with one look at the body where not to go |
-| Was right | It lunges. `READ YOU`, and it says which way it knew |
-| Was wrong | It stumbles. `MISREAD`, and power for the player |
+| Was right | It lunges |
+| Was wrong | It stumbles with a bright sound, and the player gets power |
 | Was wrong three times in a row | It hangs down without light for one bar, time to breathe |
 
 The result screen tells how many guesses were right and which way the player fled most.
 
 ## Power and score
 
-There is one gauge, the ring around the ship. A shot that passes within 44 pixels fills it, more on the beat. So do steps in time, a fooled machine and, slowly, time without a hit. When it is full the ship strikes back by itself on the next beat: the figure of the song flies to the machine, takes the shots nearby along and tears armour off on the beat after. A shield stays, seen as a second ring, and takes one hit. Before a drop the gauge waits, because there all of it hits at once and clears the room. About 1.3 full gauges per minute break the machine, on the last beat of its last hot scene, for a bonus. A hit costs half of the gauge. Rank and stars come from clean parts, hits, rhythm and retries. The result screen shows the heat of the song, every hit and every clean pattern. Each mode has its own records.
+There is one gauge, the ring around the ship. A shot that passes within 44 pixels fills it, more on the beat. So do a fooled machine and, slowly, time without a hit. When it is full the ship strikes back by itself on the next beat: the figure of the song flies to the machine, takes the shots nearby along and tears armour off on the beat after. A shield stays, seen as a second ring, and takes one hit. Before a drop the gauge waits, because there all of it hits at once and clears the room. About 1.3 full gauges per minute break the machine, on the last beat of its last hot scene, for a bonus. A hit costs half of the gauge. Rank and stars come from clean parts, hits, rhythm and retries. The result screen shows the heat of the song, every hit and every clean pattern. Each mode has its own records.
 
 Long songs have checkpoints. Enter continues from the last one, R starts over.

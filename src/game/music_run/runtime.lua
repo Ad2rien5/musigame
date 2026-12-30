@@ -4,6 +4,7 @@ local M = {}
 local Level = require("music_run.level")
 local Impact = require("music_run.impact")
 local Machines = require("music_run.machines")
+local Orchestra = require("music_run.orchestra")
 local Attacks = require("music_run.attacks")
 local Power = require("music_run.power")
 local Steps = require("music_run.steps")
@@ -15,11 +16,8 @@ function M.compile(c, boss, path)
     Level.install(c, M.value, boss)
     return c
 end
-local B = require("music_run.barrage")
-local Hunters = require("music_run.hunters")
 local Director = require("music_run.director")
 local Coach = require("music_run.coach")
-local Dance = require("music_run.dance")
 local Mind = require("music_run.mind")
 local Shots = require("music_run.shots")
 local Score = require("music_run.score")
@@ -88,9 +86,29 @@ function M.basic(track)
     }
 end
 
---- Move only as fast as an unassisted player can follow.
+-- How the beat glows and how fast it goes. A map without a reliable beat follows its attacks.
+local function pulse(c)
+    local f, beats = c.features, c.beats or {}
+    local reliable = (c.regularity or c.confidence or 0) > 0.18 and #beats >= 4
+    local j, interval = 0, 0.5
+    f.pulse, f.tempo = {}, {}
+    for i = 1, #f.energy do
+        local t = (i - 1) / c.fps
+        while beats[j + 1] and beats[j + 1] <= t do
+            j = j + 1
+            if j >= 4 then
+                interval = limit((beats[j] - beats[j - 3]) / 3, 0.28, 0.84)
+            end
+        end
+        local beat = reliable and j > 0 and math.exp(-12 * (t - beats[j])) or 0
+        f.pulse[i] = math.max(beat, M.value(c, "kick", t), M.value(c, "snare", t), M.value(c, "onset", t))
+        f.tempo[i] = reliable and limit(0.5 / interval, 0.78, 1.35) or 0.8 + 0.35 * M.value(c, "energy", t)
+    end
+end
+
+--- The curves every level needs, whatever map it comes from.
 function M.prepare(c)
-    Hunters.prepare(c, M.value)
+    pulse(c)
     c.rest = {}
     local clock, beat, flow = { 0 }, 1, { 0.44 }
     for i = 2, #c.features.energy do
@@ -124,441 +142,73 @@ function M.prepare(c)
             first = nil
         end
     end
-    c.motion = { 0 }
-    c.route = { 360 }
-    for i = 2, #c.features.energy do
-        local t = (i - 1) / c.fps
-        local target = 360 + (0.5 - M.value(c, "pitch", t)) * (300 + 172 * M.value(c, "vocals", t))
-        local prev = c.route[i - 1]
-        c.route[i] = prev + limit(target - prev, -175 / c.fps, 175 / c.fps)
-        -- Smooth motion between accents and a brief, audible drum impulse.
-        local kick = math.max(M.value(c, "kick", t), 0.65 * M.value(c, "kick", t - 0.04))
-        c.motion[i] = c.motion[i - 1]
-            + (
-                    0.28
-                    + 0.5 * M.value(c, "bass", t)
-                    + 1.55 * kick
-                    + 0.6 * M.value(c, "snare", t)
-                    + 0.64 * c.features.pulse[i]
-                )
-                * c.features.tempo[i]
-                / c.fps
-    end
-    c.features.motion, c.features.route = c.motion, c.route
     return c
 end
 
 -- One geometry definition for previews, the route filter and contact tests.
 function M.shape(c, e, t, forecast)
-    if e.machine and not e.shots then
-        return Machines.shape(e, t, e.gate and M.value(c, "flowClock", t))
-    end
-    if e.motion and e.shots then
+    if e.shots then
         return Impact.shape(c, e, t, M.value, forecast)
     end
-    if e.barrage then
-        return B.shape(c, e, t, M.value)
-    end
-    if e.actor then
-        return Hunters.shape(c, e, t, M.value)
-    end
-    if e.shots then
-        return Shots.shape(e, t, M.value(c, "motion", t))
-    end
-    local v = M.value
-    local u = limit((t - e.time) / e.life, 0, 1)
-    local d = e.span
-    local phase = d > 0.001 and limit((v(c, "motion", t) - e.origin) / d, 0, 1) or u
-    if e.phase and (e.kind == "gate" or e.kind == "ring") then
-        local dt = t - e.time
-        phase = dt <= 0.9 and 0.5 * dt / 0.9 or 0.5 + 0.5 * (dt - 0.9) / (e.life - 0.9)
-    end
-    local gap = e.gap
-    local y = limit(
-        v(c, "route", (e.reference or e.time) + (e.kind == "gate" and e.life * 0.5 or t - e.time)) + e.offset,
-        100 + gap,
-        620 - gap
-    )
-    if e.kind == "gate" then
-        return { x = e.flip and 64 + 1152 * phase or 1216 - 1152 * phase, y = y, gap = gap }
-    elseif e.kind == "flow" then
-        return { y = y, gap = gap + 40 * (1 - v(c, "bass", t)) + 260 * math.max(0, 1 - u * 4) }
-    elseif e.kind == "ring" then
-        return { r = math.max(1, 740 * (1 - phase)), angle = e.angle + e.spin * phase, arc = 0.91 + gap / 360 }
-    elseif e.kind == "beam" then
-        return { angle = e.angle + e.spin * phase }
-    end
-    return { col = e.col, row = e.row, shift = e.shift }
+    return Machines.shape(e, t, e.gate and M.value(c, "flowClock", t))
 end
 
-local function danger(kind, h, x, y, pad)
+--- Whether something touches a circle of `pad` pixels at a place.
+function M.danger(_, h, x, y, pad)
     if h.waiting then
         return false
-    end
-    if h.disc or h.claw or h.rects or h.wedges or h.lines or h.beams or h.spot or h.blocks or h.arcs then
-        return Machines.danger(h, x, y, pad)
     end
     if h.shots then
         return Shots.danger(h, x, y, pad)
     end
-    if kind == "gate" then
-        return math.abs(x - h.x) < 14 + pad and math.abs(y - h.y) > h.gap - pad
-    end
-    if kind == "flow" then
-        return math.abs(y - h.y) > h.gap - pad
-    end
-    if kind == "ring" then
-        local dx, dy = x - 640, y - 360
-        local r = math.sqrt(dx * dx + dy * dy)
-        return math.abs(r - h.r) < 12 + pad
-            and dx * math.cos(h.angle) + dy * math.sin(h.angle) < r * math.cos(h.arc) + pad
-    end
-    if kind == "beam" then
-        return math.abs((x - 640) * math.sin(h.angle) - (y - 360) * math.cos(h.angle)) < 9 + pad
-    end
-    local col, row = math.floor((x - 64) / 144), math.floor((y - 72) / 144)
-    return (col + 2 * row + h.shift) % 4 == 0 or (row == h.row and col == h.col)
-end
-M.danger = danger
-
---- A diagonal grid step is 48.2 px. The player can walk 53.75 px per slice.
-local directions =
-    { { 0, 0 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
-local function safe(a, candidate)
-    local p = a.player
-    local list = { candidate }
-    for _, e in ipairs(a.active) do
-        list[#list + 1] = e
-    end
-    local frames, dead = {}, {}
-    local slices = (candidate.barrage or candidate.phase) and math.ceil((candidate.stop - a.time) * 8) or 24
-    for k = 1, slices * 4 do
-        local t = a.time + k / 32
-        local frame = {}
-        for _, e in ipairs(list) do
-            if t >= e.time and t <= e.stop then
-                frame[#frame + 1] = { kind = e.kind, h = M.shape(a.chart, e, t, true) }
-            end
-        end
-        frames[k] = frame
-    end
-
-    -- Test intermediate points on each edge. A complete route ends the search.
-    local function clear(k, x, y, dx, dy)
-        for sub = 1, 4 do
-            for _, g in ipairs(frames[4 * k + sub]) do
-                if danger(g.kind, g.h, x + dx * sub / 4, y + dy * sub / 4, 15) then
-                    return false
-                end
-            end
-        end
-        return true
-    end
-    local budget = 4000
-    local function visit(k, col, row, x, y)
-        if k == slices then
-            return true
-        end
-        local key = k * 576 + row * 32 + col
-        if dead[key] or budget <= 0 then
-            return false
-        end
-        budget = budget - 1
-        dead[key] = true
-        for _, d in ipairs(directions) do
-            local i, j = col + d[1], row + d[2]
-            if i >= 0 and i < 32 and j >= 0 and j < 18 then
-                local u, v = 82 + i * 36, 88 + j * 32
-                local dx, dy = u - x, v - y
-                if
-                    dx * dx + dy * dy <= (430 / 8) ^ 2
-                    and clear(k, x, y, dx, dy)
-                    and visit(k + 1, i, j, u, v)
-                then
-                    return true
-                end
-            end
-        end
-        return false
-    end
-    return visit(0, math.floor((p.x - 64) / 36), math.floor((p.y - 72) / 32), p.x, p.y)
-end
-M.safe = safe
-
-local lifetime = { gate = 2.65, flow = 3.65, ring = 2.15, beam = 1.85, tiles = 0.31 }
-local function obstacle(a, item, kind, intensity, level)
-    local c, p, t = a.chart, a.player, item.time
-    local phase = item.phrase or 0
-    local sign = phase % 2 == 0 and 1 or -1
-    local e = {
-        kind = kind,
-        time = t,
-        life = lifetime[kind],
-        origin = M.value(c, "motion", t),
-        gap = 145 - 36 * intensity - 4 * (level - 1) + (a.director.recovery and 24 or 0),
-        offset = limit((360 - p.y) * 0.45, -90, 90),
-        angle = math.atan2 and math.atan2(p.y - 360, p.x - 640) or math.atan(p.y - 360, p.x - 640),
-        spin = sign * (0.7 + M.value(c, "timbre", t) * 1.3),
-        flip = p.x < 640,
-        row = math.floor((p.y - 72) / 144),
-        col = math.floor((p.x - 64) / 144),
-        shift = phase % 4,
-    }
-    if item.phase and (kind == "gate" or kind == "flow") then
-        e.gap = e.gap * balance.gapScale
-    end
-    if e.kind == "ring" then
-        e.angle = e.angle + sign * 1.12
-    end
-    if e.kind == "beam" then
-        e.angle = e.angle - 0.45 * e.spin
-    end
-    if e.kind == "gate" then
-        e.offset = p.y < 360 and 128 or -128
-    elseif e.kind == "flow" then
-        e.offset = p.y < 360 and 58 or -58
-    end
-    Memory.apply(item, e)
-    e.stop = e.time + e.life
-    e.span = M.value(c, "motion", math.min(c.duration - 0.04, e.stop)) - e.origin
-    if e.stop > c.duration then
-        e.span = 0
-    end
-    return e
-end
-
-local function accept(a, item, e)
-    local stats = a.stats
-    for _ = 1, 3 do
-        if safe(a, e) then
-            if item.slot then
-                if e.actor then
-                    item.slot.actor = e.kind
-                elseif e.shots then
-                    item.slot.paths = item.slot.paths or e.shots
-                else
-                    item.slot.geometry = item.slot.geometry or e
-                end
-            end
-            a.active[#a.active + 1] = e
-            stats.kinds[e.kind] = (stats.kinds[e.kind] or 0) + 1
-            a.lastFamily = e.shots and "bullet" or "obstacle"
-            if e.shots then
-                a.director.last = e.kind
-                a.usage = a.usage or {}
-                a.usage[e.kind] = (a.usage[e.kind] or 0) + 1
-            end
-            local cue = ({
-                hunter = "kick",
-                orbit = "bass",
-                intercept = "snare",
-                echo = "vocals",
-                sentinel = "accent",
-                fan = "snare",
-                pulse = "kick",
-                predict = "velocity",
-                cross = "hat",
-                flow = "pitch",
-                tiles = "hat",
-                gate = "snare",
-                ring = "bass",
-                beam = "timbre",
-            })[e.kind]
-            a.decision = e.kind
-                .. " / "
-                .. (item.visit and item.visit > 1 and "reprise" or cue or e.accent or "pulse")
-            return true
-        end
-        stats.rejected = stats.rejected + 1
-        if e.shots then
-            if #e.shots <= 1 then
-                break
-            end
-            local reduced = {}
-            for i = 1, math.ceil(#e.shots / 2) do
-                reduced[i] = e.shots[e.barrage and 2 * i - 1 or i]
-            end
-            e.shots = reduced
-        else
-            e.gap = e.gap + 32
-            e.spin = e.spin * 0.65
-            e.angle = e.angle + 1
-        end
-    end
-    stats.skipped = stats.skipped + 1
-    a.decision = "No route / skipped"
-    return false
+    return Machines.danger(h, x, y, pad)
 end
 
 local function schedule(a, item)
     local t = item.time
-    local intensity = M.value(a.chart, "energy", t)
-    if t >= a.finish or t - a.time < (item.machine and 0.3 or 0.75) or intensity < 0.025 then
+    if t >= a.finish or t - a.time < 0.3 or M.value(a.chart, "energy", t) < 0.025 then
         return
     end
-    local level = Director.level(a.memory, t)
-    if item.machine then
-        if
-            a.broken
-            and item.step
-            and item.step % 2 == 0
-            and item.scene.index <= a.chart.plan.last.index + 1
-        then
-            -- The song breathes out for one scene after the machine fell apart.
-            return
-        end
-        if item.show and t < (a.mercy or 0) + (a.chart.mode == "easy" and 1 or 0) then
-            return
-        end
-        if Mind.stunned(a, t) and (item.shot == "shape" or item.shot == "guess") then
-            return
-        end
-        if a.coach then
-            item = Coach.apply(a, item)
-            if not item then
-                return
-            end
-        end
-        for _, e in ipairs(Attacks.make(a, item, M.value)) do
-            a.active[#a.active + 1] = e
-        end
-        a.stats.kinds[item.pattern] = (a.stats.kinds[item.pattern] or 0) + 1
-        a.decision = item.machine .. " / route " .. (item.drum or "beat")
+    if a.broken and item.step and item.step % 2 == 0 and item.scene.index <= a.chart.plan.last.index + 1 then
+        -- The song breathes out for one scene after the machine fell apart.
         return
     end
-    if a.chart.barrage then
-        local pick = item.pattern or B.choose(a, item, level, intensity)
-        if item.phase then
-            local d = a.director
-            if
-                (d.style == "camping" or d.style == "edge")
-                and (not a.lastAim or t - a.lastAim > balance.aimCooldown)
-                and item.impactTime - t > 0.85
-            then
-                pick = "needle"
-            end
-            intensity = item.phase.norm
-        end
-        if not pick then
-            return
-        end
-        local capacity = B.caps[level]
-        if item.phase then
-            capacity = math.min(balance.caps[level], balance.caps[a.chart.plan.profile.difficulty])
-            if item.phase.speed > 1.2 then
-                capacity = math.floor(capacity * 0.82)
-            end
-        end
-        local groups = 0
-        for _, other in ipairs(a.active) do
-            if other.stop >= t then
-                groups = groups + 1
-                capacity = capacity - #(other.shots or {})
-                if (pick == "gate" or pick == "beam") and not other.shots then
-                    return
-                end
-            end
-        end
-        if
-            groups
-            >= (
-                item.phase and ((a.director.recovery or not item.phase.peak) and 1 or 2)
-                or a.director.recovery and 2
-                or 3 + level
-            )
-        then
-            return
-        end
-        local e
-        if pick == "beam" or pick == "gate" or pick == "tiles" or pick == "flow" or pick == "ring" then
-            e = obstacle(a, item, pick, intensity, level)
-        else
-            e = B.make(a, item, pick, level, intensity, M.value, capacity)
-        end
-        if e then
-            if item.phase then
-                local cue = item
-                if pick ~= item.pattern then
-                    cue = setmetatable({ motion = "Hunter", pattern = pick }, { __index = item })
-                end
-                if not Impact.lock(a, e, cue) then
-                    return
-                end
-            end
-            if accept(a, item, e) and pick == "needle" then
-                a.lastAim = t
-            end
-        end
+    if item.show and t < (a.mercy or 0) + (a.chart.mode == "easy" and 1 or 0) then
         return
     end
-    local kind, best, bullets, strong = Director.choose(a, item, level, intensity, M.value)
-    local ongoing
-    for _, e in ipairs(a.active) do
-        if e.stop >= t then
-            if ongoing or not strong then
-                return
-            end
-            ongoing = e
+    if Mind.stunned(a, t) and (item.shot == "shape" or item.shot == "guess") then
+        return
+    end
+    if a.coach then
+        item = Coach.apply(a, item)
+        if not item then
+            return
         end
     end
-    if ongoing then
-        bullets = not ongoing.shots
+    for _, e in ipairs(Attacks.make(a, item, M.value)) do
+        a.active[#a.active + 1] = e
     end
-    local function spawn(shoot)
-        local actor = shoot and Hunters.types[best]
-        local e = actor and Hunters.launch(a, item, best, level, M.value)
-            or shoot and Shots.new(a, item, best, level, intensity, M.value)
-            or obstacle(a, item, kind, intensity, level)
-        if not actor and a.scout then
-            e.emitter = { x = a.scout.x, y = a.scout.y }
-        end
-        return accept(a, item, e)
-    end
-    if strong and not ongoing then
-        -- Keep the learned opening if combined fire would seal it.
-        local first = spawn(false)
-        if spawn(true) and first then
-            a.nextPair = t + 4 / M.value(a.chart, "tempo", t)
-        end
-    else
-        if spawn(bullets) and ongoing then
-            a.nextPair = t + 4 / M.value(a.chart, "tempo", t)
-        end
-    end
+    a.stats.kinds[item.pattern] = (a.stats.kinds[item.pattern] or 0) + 1
 end
 
-function M.new(c, start, duration, full, memory)
-    local finish = c.plan and math.min(c.plan.finish, duration)
-        or full and duration
-        or math.min(duration, start + 60)
-    memory = memory or c.plan and Level.memory(c.plan) or Memory.new(c, start, finish, full)
-    if not memory.arranged then
-        if c.barrage then
-            B.arrange(c, memory, start, finish, M.value)
-        else
-            Hunters.arrange(c, memory, M.value)
-        end
-        memory.arranged = true
-    end
-    memory.levels = memory.levels or Director.levels(c, start, finish)
+function M.new(c, start, duration, memory)
+    local finish = math.min(c.plan.finish, duration)
+    memory = memory or Level.memory(c.plan)
     memory.snapshots = memory.snapshots or {}
     local a = {
-        level = Director.level(memory, start),
         score = Score.copy(memory.snapshots[start] or Score.reset()),
         director = { samples = {}, vx = 0, vy = 0, style = "listening" },
-        stats = { kinds = {}, rejected = 0, skipped = 0 },
+        stats = { kinds = {}, skipped = 0 },
         chart = c,
         time = start,
         from = start,
         finish = finish,
         memory = memory,
         player = { x = 640, y = 360, fx = 0, fy = -1 },
-        trail = {},
-        hp = c.plan and balance.lives or 5,
+        hp = balance.lives,
         immune = 0,
         index = 1,
         active = {},
-        decision = "Listening",
     }
     a.checkpoint = 0
     while memory.checkpoints[a.checkpoint + 1] and memory.checkpoints[a.checkpoint + 1] <= start do
@@ -569,7 +219,7 @@ function M.new(c, start, duration, full, memory)
         a.memory.events[a.index]
         and (
             a.memory.events[a.index].time < start + 0.8
-            or a.memory.events[a.index].machine and a.memory.events[a.index].warningTime < start
+            or a.memory.events[a.index].warningTime < start
         )
     do
         a.index = a.index + 1
@@ -598,7 +248,6 @@ function M.update(a, at, dx, dy)
             a.moves[a.side] = a.moves[a.side] + dt
         end
         local hp = a.hp
-        a.level = Director.level(a.memory, t)
         local m = a.memory
         local checkpoint = m.checkpoints[a.checkpoint + 1]
         if checkpoint and t >= checkpoint then
@@ -609,24 +258,18 @@ function M.update(a, at, dx, dy)
         end
         a.silent = c.rest[1 + math.floor(t * c.fps)]
         -- In a scene a gap in the music freezes everything instead of ending it.
-        a.frozen = c.plan and c.plan.scenes and (a.silent or M.value(c, "hush", t) > 0.5)
+        a.frozen = a.silent or M.value(c, "hush", t) > 0.5
         Director.observe(a)
         local item = a.memory.events[a.index]
-        if not c.barrage then
-            Hunters.track(a, item, dt, M.value)
-        end
-        while item and (item.warningTime or item.time - 0.95) <= t do
+        while item and item.warningTime <= t do
             schedule(a, item)
             a.index = a.index + 1
             item = a.memory.events[a.index]
         end
-        if a.coach and c.plan and c.plan.scenes then
-            local scene = require("music_run.orchestra").scene(c.plan, t)
+        local scene = Orchestra.scene(c.plan, t)
+        if a.coach then
             Coach.watch(a, scene)
             Mind.observe(a, scene)
-        end
-        if c.plan and c.plan.scenes and c.features.turn then
-            Dance.observe(a, require("music_run.orchestra").scene(c.plan, t), M.value)
         end
         for i = #a.active, 1, -1 do
             local e = a.active[i]
@@ -634,38 +277,26 @@ function M.update(a, at, dx, dy)
                 Voices.guard(a, e, M.value(c, "flowClock", t))
             end
             if t > e.stop then
-                if not e.held then
-                    if not e.damaged then
-                        a.dodged = (a.dodged or 0) + 1
-                    end
-                    if not e.machine or e.scored then
-                        Score.complete(a.score, e)
-                    end
+                if not e.damaged then
+                    a.dodged = (a.dodged or 0) + 1
                 end
-                if e.machine and e.shots then
+                if e.scored then
+                    Score.complete(a.score, e)
+                end
+                if e.shots then
                     -- Leftovers fade out on screen and can no longer hurt.
                     a.faded = a.faded and t - a.faded.time < 0.1 and a.faded or { time = t }
                     a.faded[#a.faded + 1] = e
                 end
                 table.remove(a.active, i)
-            elseif a.silent and t >= e.time and not a.frozen then
-                e.held = e.held or t
-            elseif e.held then
-                table.remove(a.active, i)
             elseif not a.frozen and t >= e.time and t >= a.immune then
-                local h = M.shape(c, e, t, e.machine ~= nil)
-                local quick = e.machine and e.shots and not h.waiting
+                local h = M.shape(c, e, t, true)
+                local quick = e.shots and not h.waiting
                 local touched
                 if quick then
                     touched = Shots.graze(a, e, h)
                 else
-                    touched = danger(
-                        e.kind,
-                        h,
-                        p.x,
-                        p.y,
-                        c.plan and c.plan.scenes and Steps.pad or c.barrage and 4 or 7
-                    )
+                    touched = M.danger(e.kind, h, p.x, p.y, Steps.pad)
                 end
                 if touched then
                     a.damage = a.damage or {}
@@ -682,30 +313,21 @@ function M.update(a, at, dx, dy)
                         a.struck.x, a.struck.y = touch.x, touch.y
                     end
                     if not Power.absorb(a, M.shape) then
-                        a.hp, a.immune = a.hp - 1, t + (c.plan and balance.immunity or 1.5)
+                        a.hp, a.immune = a.hp - 1, t + balance.immunity
                         -- The next strikes stay away for a moment.
                         a.mercy = t + 1.2
                     end
                 end
-                if not quick and e.shots and not h.waiting then
-                    Shots.graze(a, e, h)
-                end
             end
-        end
-        if c.plan and not c.plan.scenes and a.score.flow >= 100 then
-            a.score.flow = 0
-            a.score.bonus = t + 5
         end
         local clean = m.clean
         Memory.advance(a.memory, t, a.hp < hp)
-        if c.plan and c.plan.scenes then
-            Power.note(a, a.hp < hp)
-            Power.bar(a, a.hp < hp)
-            Power.blast(a, M.shape)
-            Power.counter(a, M.shape, require("music_run.orchestra").scene(c.plan, t))
-            Power.finale(a, M.shape)
-        end
-        if c.plan and m.clean > clean then
+        Power.note(a, a.hp < hp)
+        Power.bar(a, a.hp < hp)
+        Power.blast(a, M.shape)
+        Power.counter(a, M.shape, scene)
+        Power.finale(a, M.shape)
+        if m.clean > clean then
             a.score.points = a.score.points + 250
         end
     end

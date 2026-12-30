@@ -5,10 +5,9 @@ local bot = require("music_run.pilot")
 local f = assert(io.open(arg[1], "r"))
 local c = sim.compile(json.decode(f:read("*a")), nil, arg[1])
 f:close()
-c.barrage = true
 -- A non-dying traversal counts the generated level. Bot results below
 -- use the live health budget and automatically selected window.
-local a = sim.new(c, c.selectedStart, c.duration, true)
+local a = sim.new(c, c.selectedStart, c.duration)
 a.immune = c.duration + 1
 sim.update(a, c.duration, 0, 0)
 local sum, variation = 0, 0
@@ -25,16 +24,14 @@ local report = {
     meanEnergy = sum / n,
     meanEnergyChange = variation / n,
     attacks = a.stats.kinds,
-    rejectedRoutes = a.stats.rejected,
     skipped = a.stats.skipped,
     bots = {},
 }
-for _, name in ipairs({ "still", "corner", "right", "guided" }) do
-    local hits, g = bot(c, name ~= "still" and name)
+for _, name in ipairs({ "still", "corner", "right", "human" }) do
+    local hits, g = bot(c, name ~= "still" and name, { x = 640, y = 360, delay = 0.14 })
     report.bots[name] = {
         hits = hits,
         seconds = g.time - g.from,
-        level = g.level,
         grazes = g.score.grazes,
         score = g.score.points,
     }

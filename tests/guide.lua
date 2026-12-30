@@ -72,7 +72,7 @@ for i, l in ipairs(Guide.lessons) do
 end
 
 -- Somebody who does nothing never gets past the lessons that ask for a deed.
-for _, i in ipairs({ 2, 3, 5 }) do
+for _, i in ipairs({ 2, 4 }) do
     s = open()
     for _ = 2, i do
         Guide.key(s, "return")
@@ -121,7 +121,7 @@ while s.run.mode == "play" do
         play(s, 0.1, function(r)
             local text = Guide.text(r)
             assert(#text > 0 and #text < 90)
-            local x, y = Guide.arrow(r)
+            local x, y
             local move = text:match("you go (%u+)")
             if move then
                 local up = move == "LEFT" or move == "RIGHT"

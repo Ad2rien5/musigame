@@ -73,7 +73,7 @@ It never touches the song: the moments of the shots, the order of the scenes and
 2. **Bet.** The most likely way wins. There are no dice, so the same moves always lead to the same guess.
 3. **Show.** One bar ahead the eye looks at the place it expects. Then an amber claw covers the place where the ship was and the way it should take. It never moves again.
 4. **Close.** It closes on the snare. The claw is dropped if it would close the last way out.
-5. **Be wrong.** Whoever took another way sees `MISREAD` and gains power, but only if the machine was sure of itself. Three in a row stun it for one bar.
+5. **Be wrong.** Whoever took another way sees the machine stumble and gains power, but only if the machine was sure of itself. Three in a row stun it for one bar.
 
 It replaces the aimed shots and the trap for a waiting player. The first version only closed the expected place. That was no game: most players barely moved, so nearly every guess missed and paid out power. Now staying is always wrong, one way is bet against, and all others are open.
 

@@ -7,6 +7,7 @@ local Lab=require("front.lab")
 local Arena=require("arena")
 local Library=require("library")
 local Lesson=require("tutorial")
+local Sync=require("front.sync")
 local Profile=require("profile")
 local Run=require("music_run.controller")
 local System=require("system")
@@ -221,6 +222,7 @@ local function action(name)
         s.mode=({easy="normal",normal="hell",hell="easy"})[s.mode]
         Profile.save(s)
     elseif name=="settings" then s.state="settings"
+    elseif name=="delay" then attempt(function() Sync.open(s) end)
     elseif name=="adaptive" or name=="effects" or name=="shake" or name=="director" then
         s[name]=not s[name]
         Profile.save(s)
@@ -315,12 +317,14 @@ function love.keypressed(key,_,repeated)
         elseif key=="space" and s.state=="music" then
             FX.play(s,s.arena:dash(s.track.source:tell("seconds")))
         end
+    elseif s.state=="sync" then
+        if Sync.key(s,key) then Profile.save(s) end
     elseif s.state=="paused" then
         action(({escape="resume",["return"]="resume",m="back",r="retry"})[key])
     elseif key=="escape" then back()
     elseif s.state=="lab" then s.lab:key(key)
     elseif s.state=="settings" then
-        action(({a="adaptive",v="volume",e="effects",s="shake",d="director",l="habits",x="sfx",h="rhythmVolume"})[key])
+        action(({a="adaptive",v="volume",e="effects",s="shake",d="director",l="habits",x="sfx",h="rhythmVolume",b="delay"})[key])
     elseif (s.state=="won" or s.state=="lost") and (key=="return" or key=="r") then action("retry") end
 end
 
@@ -405,7 +409,8 @@ end
 
 local function render()
     if s.state=='run' then require('music_run.view')(s);return end
-    if s.state=="menu" or s.state=="settings" then Menu.draw(s)
+    if s.state=="sync" then Sync.draw(s)
+    elseif s.state=="menu" or s.state=="settings" then Menu.draw(s)
     elseif s.state=="practice" then Menu.practice(s)
     elseif s.state=="library" then Menu.library(s)
     elseif s.state=="credits" then Menu.credits()

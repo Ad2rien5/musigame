@@ -18,7 +18,7 @@ function P.clear(a, shape, x, y, reach, before)
     local t, list = a.time, {}
     a.cleared = (a.cleared or 0) + 1
     for _, e in ipairs(a.active) do
-        if e.shots and t >= e.time and not e.held and (not before or e.time < before) then
+        if e.shots and t >= e.time and (not before or e.time < before) then
             local h = shape(a.chart, e, t, true)
             for i, b in ipairs(e.shots) do
                 if Shots.live(h, h.shots[i]) and Shots.distance(h, h.shots[i], x, y) < reach * reach then

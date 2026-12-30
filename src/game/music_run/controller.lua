@@ -26,6 +26,14 @@ end
 local function respond(s, r, a)
     local t = a.time
     local dull = r.hit and math.max(0, 1 - (t - r.hit) / 1.1) or 0
+    -- Before a drop the song closes like the filter of a DJ, and the drop opens it. This
+    -- follows the sound itself, not the picture, which may wait for slow headphones.
+    local heard, sweep = t + (s.delay or 0) / 1000, 2 * r.chart.plan.beat
+    for _, at in ipairs(r.chart.plan.blasts or {}) do
+        if heard < at and at - heard < sweep then
+            dull = math.max(dull, 0.85 * (1 - (at - heard) / sweep) ^ 1.3)
+        end
+    end
     if dull > 0 or r.dull then
         muffle(s.track.source, 0.97 * dull)
         r.dull = dull > 0 or nil
@@ -51,6 +59,10 @@ local function respond(s, r, a)
         FX.play(s, "arrival")
     end
     r.stun = a.stun
+    if a.misread and a.misread ~= r.misread then
+        FX.play(s, "chime")
+    end
+    r.misread = a.misread
     -- A blow leaves the ship on one beat and hits on the next.
     local blow = a.blow
     if blow and blow ~= r.blow then
@@ -62,8 +74,15 @@ local function respond(s, r, a)
     r.blow = blow
 end
 
+local function pitch(source, x)
+    if source.setPitch then
+        source:setPitch(x)
+    end
+end
+
 local function stop(s)
     muffle(s.track.source, 0)
+    pitch(s.track.source, 1)
     s.track.source:stop()
 end
 --- Design the attacks of a new song in a thread. It writes them into the save folder,
@@ -283,7 +302,7 @@ begin = function(s, retry)
                 })
             or nil
     end
-    r.arena = Runtime.new(r.chart, start, s.track.duration, false, memory)
+    r.arena = Runtime.new(r.chart, start, s.track.duration, memory)
     r.arena.coach = r.coach
     r.arena.noAI = s.director == false
     r.arena.noAssist = s.adaptive == false
@@ -292,8 +311,9 @@ begin = function(s, retry)
     r.cleanBest = s.records[r.key .. "|clean"] or 0
     r.unsaved = nil
     r.mode, r.count, r.hit = "count", 3, nil
-    r.tick, r.rescues, r.dull, r.blasts = nil, nil, nil, nil
+    r.tick, r.rescues, r.dull, r.blasts, r.ending, r.misread = nil, nil, nil, nil, nil, nil
     muffle(s.track.source, 0)
+    pitch(s.track.source, 1)
     s.track.source:setVolume(s.volume / 100)
     s.track.source:seek(start)
 end
@@ -341,8 +361,28 @@ function Run.key(s, key)
         r.mode = "count"
     end
 end
+--- A lost song slows down like a record that is switched off, a survived one fades out.
+local function finish(s, dt)
+    local r, source = s.run, s.track.source
+    local e = r.ending
+    e.age = e.age + dt
+    local u = math.min(1, e.age / e.long)
+    source:setVolume(s.volume / 100 * (1 - u) ^ (e.mode == "won" and 1 or 0.5))
+    if e.mode == "lost" then
+        pitch(source, 1 - 0.75 * u)
+    end
+    if u >= 1 then
+        stop(s)
+        r.mode, r.ending = e.mode, nil
+        FX.play(s, r.mode)
+    end
+end
+
 function Run.update(s, dt)
     local r, source = s.run, s.track.source
+    if r.mode == "ending" then
+        return finish(s, dt)
+    end
     -- Keep separation in the worker. Never change charts under a live run.
     if r.mode == "loading" or r.mode == "busy" then
         r.wait = (r.wait or 0) + dt
@@ -405,9 +445,11 @@ function Run.update(s, dt)
             local k = 0.5 / math.max(1, math.sqrt(x * x + y * y))
             x, y = x * k, y * k
         end
-        local t = source:tell("seconds")
+        -- The world waits for the sound: what is heard now is what happens now.
+        local late = (s.delay or 0) / 1000
+        local t = source:tell("seconds") - late
         if not source:isPlaying() then
-            if a.time + dt + 0.2 < s.track.duration then
+            if a.time + late + dt + 0.2 < s.track.duration then
                 r.mode = "interrupted"
                 return
             end
@@ -425,13 +467,12 @@ function Run.update(s, dt)
             return
         end
         if a.hp <= 0 or a.time >= a.finish then
-            stop(s)
-            r.mode = a.hp <= 0 and "lost" or "won"
-            FX.play(s, r.mode)
+            local won = a.hp > 0
+            r.mode, r.ending = "ending", { mode = won and "won" or "lost", age = 0, long = won and 1.4 or 1 }
             if s.habits then
                 Habits.save(Habits.observe(Habits.load(), a))
             end
-            if r.mode == "won" then
+            if won then
                 local rank, stars = Score.rank(a)
                 local id = Score.clear(r.chart.mode, s.track.audioId)
                 local old = s.ranks[id]
@@ -446,7 +487,7 @@ function Run.update(s, dt)
             if better then
                 s.records[r.key .. "|clean"] = clean
             end
-            if r.mode == "won" and a.score.points > r.best then
+            if won and a.score.points > r.best then
                 r.best = a.score.points
                 s.records[r.key] = r.best
                 better = true

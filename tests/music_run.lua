@@ -1,124 +1,145 @@
+-- The rules of a run: where shots hurt, what silence does, how a run is remembered.
 package.path = "./src/game/?.lua;" .. package.path
 local M = require("music_run.runtime")
+local Shots = require("music_run.shots")
+local Score = require("music_run.score")
+local Memory = require("music_run.memory")
 local json = require("vendor.json")
-local function synthetic()
-    local f = { energy = {}, pitch = {}, bass = {}, kick = {}, timbre = {} }
-    for i = 1, 1501 do
-        f.energy[i] = 0.6
-        f.pitch[i] = 0.5 + 0.35 * math.sin(i / 41)
-        f.bass[i] = 0.5
-        f.kick[i] = i % 12 == 1 and 1 or 0
-        f.timbre[i] = 0.7
+local pilot = require("music_run.pilot")
+local function chart(id, change)
+    local f = assert(io.open("src/game/assets/mr-" .. id .. "-htdemucs-1.json"))
+    local c = json.decode(f:read("*a"))
+    f:close()
+    c.mode = "normal"
+    if change then
+        change(c)
     end
-    local events = {}
-    for i, k in ipairs({ "gate", "ring", "tiles", "flow", "beam" }) do
-        events[i] = { kind = k, time = i * 5, phrase = i }
-    end
-    return M.prepare({ features = f, fps = 25, duration = 60, gameplayEvents = events })
+    return M.compile(c)
 end
-for _, fps in ipairs({ 30, 60, 144 }) do
-    local c = synthetic()
-    local a = M.new(c, 0, 60)
-    local seen = {}
-    for i = 1, 30 * fps do
-        M.update(a, i / fps, 0, 0)
-        for _, e in ipairs(a.active) do
-            if not seen[e.kind] then
-                assert(e.time - a.time >= 0.75)
-                seen[e.kind] = true
+local songs = {
+    "db010cec1c497f3a65218a597f66daabc3a1bf28f19999993d74c4d67da584d5",
+    "a158b245353a356e53a50096680d8fa0bbae503a36859ab0cc05699fa5a114e0",
+}
+
+-- The indexed and the plain collision test agree on the same field.
+local h = { distance = 0, clock = 0, shots = {} }
+for i = 1, 200 do
+    h.shots[i] = { x = i * 773 % 1152 + 64, y = i * 173 % 576 + 72, dx = 0, dy = 0 }
+end
+for x = 72, 1208, 17 do
+    for y = 80, 640, 19 do
+        local pad = (x + y) % 33
+        local expected = false
+        for _, b in ipairs(h.shots) do
+            if Shots.distance(h, b, x, y) < (pad + 7) ^ 2 then
+                expected = true
+                break
             end
         end
+        assert(Shots.danger(h, x, y, pad) == expected)
     end
-    assert(seen.gate and seen.tiles and seen.beam)
-    assert(seen.pulse or seen.fan)
-    -- Exercise the complementary obstacles without relying on fixed attack order.
-    local alt = synthetic()
-    alt.gameplayEvents = { alt.gameplayEvents[2], alt.gameplayEvents[3], alt.gameplayEvents[4] }
-    local other = M.new(alt, 0, 60)
-    M.update(other, 21, 0, 0)
-    assert(other.stats.kinds.ring and other.stats.kinds.flow)
-    assert(a.hp < 5)
 end
-local c = synthetic()
-for i = 126, 160 do
-    c.features.energy[i] = 0
-end
-M.prepare(c)
-local a = M.new(c, 0, 60)
-M.update(a, 5.5, 1, 1)
-assert(a.silent and a.hp == 5 and a.player.x == 1208 and a.player.y == 640)
-assert(M.danger("gate", { x = 640, y = 360, gap = 100 }, 640, 120, 7))
-assert(not M.danger("gate", { x = 640, y = 360, gap = 100 }, 640, 360, 7))
-assert(M.danger("beam", { angle = 0 }, 640, 360, 7))
-assert(not M.danger("ring", { r = 200, angle = 0, arc = 0.7 }, 840, 360, 7))
+assert(h.grid)
 
-local run = require("music_run.pilot")
-local path =
-    "src/game/assets/mr-a158b245353a356e53a50096680d8fa0bbae503a36859ab0cc05699fa5a114e0-htdemucs-1.json"
-local function check(file)
-    local f = assert(io.open(file))
-    local chart = M.prepare(json.decode(f:read("*a")))
-    f:close()
-    local still, reactive, moving = run(chart, false), run(chart, true), run(chart, "guided")
-    print(file, chart.selectedStart, still, reactive, moving)
-    assert(still > 0 and moving < 5)
+-- A shot pays once when it leaves the ring, and one that touched the ship never pays.
+do
+    local a = { time = 5, immune = 0, player = { x = 100, y = 25 }, score = Score.reset() }
+    a.chart = { mode = "normal", plan = { beats = {} } }
+    local e = { shots = { { x = 0, y = 0, dx = 1, dy = 0 } }, grazed = {} }
+    for _, d in ipairs({ 100, 110, 140, 100, 150 }) do
+        assert(not Shots.graze(a, e, { distance = d, clock = 0, shots = e.shots }))
+    end
+    assert(a.score.points == 25 and a.score.grazes == 1)
+    a.player.y, e.grazed = 0, {}
+    local touched = 0
+    for _, d in ipairs({ 80, 100, 140 }) do
+        touched = touched + (Shots.graze(a, e, { distance = d, clock = 0, shots = e.shots }) and 1 or 0)
+    end
+    assert(a.score.points == 25 and touched == 1)
 end
-check(path)
-check("src/game/assets/mr-db010cec1c497f3a65218a597f66daabc3a1bf28f19999993d74c4d67da584d5-htdemucs-1.json")
-for _, argPath in ipairs(arg) do
-    check(argPath)
-end
-print("PASS: Music Run geometry, clocks, warnings, silence and movement")
 
--- The same musical identity can return with new timestamps and different
--- proposed attacks. Geometry stays local to the attempt, even across retries.
-local Memory = require("music_run.memory")
-for _, fps in ipairs({ 30, 60, 144 }) do
-    local c = synthetic()
-    c.sections = {
-        { time = 0, phrase = 2 },
-        { time = 8, phrase = 3 },
-        { time = 16, phrase = 2 },
-        {
-            time = 34,
-            phrase = 2,
-        },
-    }
-    c.gameplayEvents = {
-        { time = 2, kind = "gate", phrase = 2 },
-        { time = 18.4, kind = "tiles", phrase = 2 },
-        { time = 36, kind = "beam", phrase = 2 },
-    }
-    local a = M.new(c, 0, 60, true)
-    local m = a.memory
-    assert(#m.checkpoints == 3 and m.checkpoints[2] == 16)
-    local gates = {}
-    for frame = 1, 37 * fps do
-        M.update(a, frame / fps, 0, 0)
-        for _, e in ipairs(a.active) do
-            gates[e.time] = e
+-- Series raise the multiplier, one hit ends them.
+do
+    local s = Score.reset()
+    for _ = 1, 45 do
+        Score.complete(s, {})
+    end
+    assert(s.mult == 5 and s.maximum == 45)
+    Score.hit(s)
+    assert(s.streak == 0 and s.mult == 1)
+    local r = { chart = { mode = "normal" }, start = 0 }
+    local key = Score.key({ audioId = "song" }, r)
+    r.start = 1
+    assert(key ~= Score.key({ audioId = "song" }, r))
+    r.start, r.chart.mode = 0, "hell"
+    assert(key ~= Score.key({ audioId = "song" }, r))
+end
+
+-- A faster beat makes a faster song.
+do
+    local f = { energy = {}, bass = {} }
+    for i = 1, 301 do
+        f.energy[i], f.bass[i] = 0.6, 0.5
+    end
+    local beats = { 0, 0.6, 1.2, 1.8, 2.4, 2.8, 3.2, 3.6, 4, 4.4, 4.8, 5.2, 5.6, 6 }
+    local c = M.prepare({ fps = 25, confidence = 0.8, beats = beats, features = f })
+    assert(M.value(c, "tempo", 4) > M.value(c, "tempo", 1.9))
+end
+
+-- Who does nothing is hit, who reacts is hit less, on songs of different kinds.
+for _, id in ipairs(songs) do
+    local c = chart(id)
+    local _, idle = pilot(c, false, { x = 640, y = 360, delay = 0.1, endless = true })
+    local _, awake = pilot(c, "human", { x = 640, y = 360, delay = 0.14, endless = true })
+    assert(idle.memory.hits > 3 and awake.memory.hits < 0.5 * idle.memory.hits, "moving does not help")
+    print(id:sub(1, 6), "hits still " .. idle.memory.hits, "moving " .. awake.memory.hits)
+end
+
+-- A silent stretch stops the world and hurts nobody.
+do
+    local from, to = 60, 63
+    local c = chart(songs[1], function(c)
+        for i = from * 25 + 1, to * 25 do
+            c.features.energy[i] = 0
+        end
+    end)
+    local a = M.new(c, c.plan.start, c.duration)
+    a.immune = from + 0.1
+    M.update(a, from + 0.1, 0, 0)
+    local hits, clock = a.memory.hits, M.value(c, "flowClock", from + 0.5)
+    M.update(a, to - 0.2, 1, 1)
+    assert(a.silent and a.frozen and a.memory.hits == hits and a.player.x == 1208 and a.player.y == 640)
+    assert(clock)
+end
+
+-- A lost run goes on from its last checkpoint, with the points it had there.
+do
+    local c = chart(songs[1])
+    local a = M.new(c, c.plan.start, c.duration)
+    local m, points = a.memory, nil
+    assert(#m.checkpoints >= 2)
+    local second = m.checkpoints[2]
+    while a.time < second + 6 do
+        a.immune = 1e9
+        M.update(a, a.time + 0.05, math.cos(a.time), 0)
+        if not points and a.time >= second then
+            points = m.snapshots[second].points
         end
     end
-    local one, two, three = gates[2], gates[18.4], gates[36]
-    assert(two.kind == "gate" and three.kind == "gate" and one.flip == two.flip)
-    assert(M.shape(c, one, 2).y == M.shape(c, two, 18.4).y)
-    assert(math.abs(three.offset / one.offset - 0.92) < 0.001)
-    assert(c.gameplayEvents[2].kind == "tiles")
-    local hits = m.hits
-    local resume = Memory.retry(m, a.time)
-    a = M.new(c, resume, 60, true, m)
-    assert(resume == 34 and a.hp == 5 and #a.active == 0 and m.retries == 1 and m.hits == hits)
-    M.update(a, 60, 0, 0)
-    assert(a.time == 60 and m.clean <= 4)
+    local start = Memory.retry(m, a.time)
+    assert(start == second and m.retries == 1)
+    local b = M.new(c, start, c.duration, m)
+    assert(b.hp == 6 and #b.active == 0 and b.time == start and b.score.points == points)
 end
-local plain = synthetic()
-local full = M.new(plain, 0, 85, true)
-assert(full.finish == 85 and full.memory.checkpoints[5] == 80)
-assert(M.new(plain, 0, 85).finish == 60)
-local stats = full.memory
-Memory.advance(stats, 20, false)
-Memory.advance(stats, 23, true)
-assert(Memory.retry(stats, 24) == 20)
-Memory.advance(stats, 85, false)
-assert(stats.hits == 1 and stats.clean == 4)
-print("PASS: Musical Memory, section stats and checkpoints")
+do
+    local m = { parts = {}, checkpoints = { 0, 20 }, index = 1, clean = 0, hits = 0, retries = 0 }
+    for i = 1, 5 do
+        m.parts[i] = { time = (i - 1) * 17, stop = i * 17 }
+    end
+    Memory.advance(m, 20, false)
+    Memory.advance(m, 23, true)
+    assert(Memory.retry(m, 24) == 20)
+    Memory.advance(m, 85, false)
+    assert(m.hits == 1 and m.clean == 4)
+end
+print("PASS: collision, close passes, score, silence, movement and checkpoints")

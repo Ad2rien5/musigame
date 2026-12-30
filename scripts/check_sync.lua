@@ -43,7 +43,7 @@ for index = 1, #arg do
         M.update(a, a.from + i / 60, math.cos(i * 0.026), math.sin(i * 0.027))
         local active, owner = 0, nil
         for _, e in ipairs(a.active) do
-            if a.time >= e.time and not e.held then
+            if a.time >= e.time then
                 active = active + 1
                 -- Shots of the last scene may still fly, but blocks never overlap.
                 if not e.shots then

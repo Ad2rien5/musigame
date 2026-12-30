@@ -224,16 +224,13 @@ function L.install(c, v, boss)
     grid(c, plan)
     plan.events = require("music_run.orchestra").compose(c, plan, v)
     c.plan = plan
-    c.barrage = true
     c.selectedStart = start
     return plan
 end
 function L.memory(plan)
     local m = {
         events = plan.events,
-        arranged = true,
         parts = {},
-        levels = {},
         checkpoints = { plan.start },
         retries = 0,
         hits = 0,
@@ -247,7 +244,6 @@ function L.memory(plan)
             copy[k] = x
         end
         m.parts[i] = copy
-        m.levels[i] = p.time
         if
             plan.finish - plan.start > 60
             and p.time - m.checkpoints[#m.checkpoints] >= 18

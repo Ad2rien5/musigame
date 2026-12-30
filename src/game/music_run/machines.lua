@@ -54,7 +54,6 @@ function M.event(q, kind)
     return {
         machine = q.machine,
         kind = kind,
-        barrage = true,
         time = q.time,
         callTime = q.warningTime,
         impactTime = q.time,

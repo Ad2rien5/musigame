@@ -8,8 +8,9 @@ local Themes = require("music_run.themes")
 local P = {}
 local pi, floor, max, min, abs = math.pi, math.floor, math.max, math.min, math.abs
 -- Seconds a phrase takes at least, the longest rest between two of its waves, and how
--- few waves still make one.
-P.least, P.rest, P.few = 3.3, 2.1, 2
+-- few waves still make one. A place without a sound still sends a wave if the pattern
+-- would pause for `hole` seconds.
+P.least, P.rest, P.few, P.hole = 3.3, 2.1, 2, 4.2
 -- How far a walking machine leaves the middle of its way.
 P.reach = 0.34
 
@@ -29,9 +30,9 @@ local function steps(plan)
     return plan.stride
 end
 
---- The steps of one bar, by their place in it.
-local function slots(plan, bar)
-    local row, all = {}, steps(plan)
+--- The steps of one bar, by their place in it. `size` is how many a usual bar has.
+local function slots(plan, bar, size)
+    local row, order, all = {}, {}, steps(plan)
     local low, high = 1, #all + 1
     while low < high do
         local mid = floor((low + high) / 2)
@@ -43,7 +44,15 @@ local function slots(plan, bar)
     end
     while all[low] and all[low] < bar.stop - 0.02 do
         row[floor((all[low] - bar.time) / plan.unit + 0.5)] = all[low]
+        order[#order + 1] = all[low]
         low = low + 1
+    end
+    -- A bar played slower or faster than the song still has all of its steps.
+    if size and #order >= size and #order < 1.5 * size then
+        row = {}
+        for i, t in ipairs(order) do
+            row[i - 1] = t
+        end
     end
     return row
 end
@@ -187,30 +196,43 @@ function P.read(c, plan, scenes, key, lead, wait, v)
 end
 
 --- All waves of a scene between two moments. Places without a sound stay silent, but
--- the phrase goes on underneath.
+-- the phrase goes on underneath, and it never falls silent for long while the song plays.
 function P.write(c, plan, scene, x, wait, full, from, to, v)
-    local list, last = {}, -9
+    local all, list = {}, {}
     local picks = choose(x, max(1, floor(wait / plan.unit + 0.5)), plan.unit, full)
+    local place = {}
+    for i, p in ipairs(picks) do
+        place[p.at] = i
+    end
     for b, bar in ipairs(scene.bars) do
-        local row, now = slots(plan, bar), (b - 1) % x.bars
-        for i, p in ipairs(picks) do
-            local t = floor(p.at / x.size) == now and row[p.at % x.size]
+        local row = slots(plan, bar, x.size)
+        -- Where the bar lines of a song were lost, one bar holds several.
+        local count = max(1, floor((bar.stop - bar.time) / plan.unit / x.size + 0.25))
+        for slot = 0, count * x.size - 1 do
+            local at = (b - 1 + floor(slot / x.size)) % x.bars * x.size + slot % x.size
+            local i, t = place[at], row[slot]
             if
-                t
+                i
+                and t
                 and t >= from
                 and t < to
                 and v(c, "hush", t + 0.05) < 0.1
                 and v(c, "energy", t) > 0.03
-                and (Steps.heard(c, t, v) or t - last > max(1.9 * wait, P.rest))
             then
-                last = t
-                list[#list + 1] = {
+                all[#all + 1] = {
                     time = t,
-                    thin = p.thin,
+                    thin = picks[i].thin,
                     step = i,
-                    sway = P.sway(x.path, p.at / (x.bars * x.size)),
+                    sway = P.sway(x.path, at / (x.bars * x.size)),
                 }
             end
+        end
+    end
+    local last = from
+    for i, h in ipairs(all) do
+        local after = all[i + 1] and all[i + 1].time or to
+        if Steps.heard(c, h.time, v) or after - last > P.hole then
+            list[#list + 1], last = h, h.time
         end
     end
     scene.lead = x.source

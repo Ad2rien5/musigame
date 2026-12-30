@@ -4,7 +4,7 @@ return {
     immunity = 2,
     -- `room` widens gates and shelters.
     modes = {
-        easy = { name = "Relaxed", room = 1.35 },
+        easy = { name = "Relaxed", room = 1.5 },
         normal = { name = "Normal", room = 1 },
         hell = { name = "Hell", room = 1 },
     },
@@ -18,8 +18,8 @@ return {
         fill = 23,
         graze = 1,
         beat = 2,
-        toughness = { easy = 3.2, normal = 3.8, hell = 3 },
-        stretch = 12,
+        toughness = { easy = 3.4, normal = 4.2, hell = 3.6 },
+        stretch = { easy = 9, normal = 10, hell = 12 },
         travel = 0.28,
         clear = 175,
         window = { easy = 0.16, normal = 0.12, hell = 0.09 },
@@ -35,12 +35,13 @@ return {
     -- the share of the ship's speed that two gates may ask for.
     -- The melody pushes every pattern `slide` pixels per beat at most. A chorus and a verse fly at their own share
     -- of the speed and the gap. The figure of the song leaves at `sign` of the speed.
-    -- Every song is fitted to its mode: `hits` per minute for simulated players on a song with three stars. The
-    -- search starts at `first` and stays between `least` and `most`. One is the table below as it stands.
+    -- Every song is fitted to its mode: `hits` per minute for simulated players on a song with three stars. On
+    -- Relaxed and Normal they are newcomers, because practised ones say little about people. The search starts at
+    -- `first` and stays between `least` and `most`. One is the table below as it stands.
     fit = {
-        hits = { easy = 0.9, normal = 2.4, hell = 3.9 },
-        first = { easy = 0.75, normal = 0.9, hell = 1.1 },
-        least = 0.5,
+        hits = { easy = 1.6, normal = 3.3, hell = 3.9 },
+        first = { easy = 0.5, normal = 0.55, hell = 1.1 },
+        least = 0.4,
         most = 1.9,
         tries = 4,
     },
@@ -52,13 +53,13 @@ return {
     story = { slide = 40, chorus = { 1.07, 1 }, verse = { 0.95, 1.08 }, sign = 0.8 },
     show = {
         easy = {
-            speed = { 105, 138 },
+            speed = { 100, 130 },
             gap = 152,
             rows = 0.34,
             guess = 16,
             pause = 1.3,
             ease = { 1.25, 1.15, 1.05, 1, 1 },
-            warn = 1.4,
+            warn = 1.5,
             hold = 0.2,
             flight = 1.9,
             drift = 0.6,
@@ -70,13 +71,13 @@ return {
             least = 104,
         },
         normal = {
-            speed = { 128, 170 },
-            gap = 126,
+            speed = { 118, 156 },
+            gap = 132,
             rows = 0.34,
-            guess = 10,
+            guess = 12,
             pause = 0.9,
             ease = { 1.35, 1.2, 1.1, 1.05, 1 },
-            warn = 1.15,
+            warn = 1.3,
             hold = 0.22,
             flight = 1.6,
             drift = 0.72,
@@ -84,7 +85,7 @@ return {
             sticks = 290,
             light = 25,
             rings = 2,
-            heal = "peak",
+            heal = "all",
             least = 86,
         },
         hell = {
@@ -129,7 +130,7 @@ return {
     -- A wrong guess only gives `power` if the machine was `sure`. After `row` of them it skips a bar.
     mind = {
         lead = { 1.3, 1.9 },
-        ring = { easy = 1.2, normal = 1, hell = 0.85 },
+        ring = { easy = 1.3, normal = 1.15, hell = 0.85 },
         size = 62,
         hold = 0.22,
         still = 60,

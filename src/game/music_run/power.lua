@@ -72,7 +72,7 @@ function P.deal(a, amount)
     end
 end
 
---- A clean scene gives one life back, on the harder modes only at a peak of the song.
+--- A clean scene gives one life back, on Hell only at a peak of the song.
 function P.heal(a, scene)
     local heal = balance.show[a.chart.mode or "normal"].heal
     if (heal == "all" or heal == "peak" and scene.act == "peak") and a.hp > 0 and a.hp < balance.lives then
@@ -122,7 +122,10 @@ function P.bar(a, hit)
                 mine.clean = whole or mine.clean
                 -- A long scene pays for every stretch without a hit, a short one at its end.
                 local since = math.max(scene.time, a.from, mine.spoiled or 0, mine.healed or 0)
-                if bar.stop - since >= balance.duel.stretch or whole and not mine.healed then
+                if
+                    bar.stop - since >= balance.duel.stretch[a.chart.mode or "normal"]
+                    or whole and not mine.healed
+                then
                     mine.healed = bar.stop
                     P.heal(a, scene)
                 end

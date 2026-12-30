@@ -446,6 +446,14 @@ local players = {
     { delay = 0.17, x = 500, y = 440 },
 }
 
+-- People who play for the first time, for the modes made for them.
+local newcomers = {
+    { delay = 0.42, x = 640, y = 460, clumsy = true },
+    { delay = 0.38, x = 520, y = 400, clumsy = true },
+    { delay = 0.45, x = 760, y = 520, clumsy = true },
+    { delay = 0.4, x = 640, y = 560, clumsy = true },
+}
+
 --- Play it. Returns what simulated players and the search for ways found. The search
 -- is quick, so the players only come if `worth` it.
 local function try(c, scenes, themes, change, worth)
@@ -752,8 +760,9 @@ function C.balance(fresh, out, tell)
             local chart = whole(fresh, mode, out, force)
             local n, seconds = 0, 0
             for k = 1, C.crew do
-                local p = players[k]
+                local p = (mode == "hell" and players or newcomers)[k]
                 local _, game = pilot(chart, "human", {
+                    clumsy = p.clumsy,
                     delay = p.delay,
                     x = p.x,
                     y = p.y,

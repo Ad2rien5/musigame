@@ -23,13 +23,13 @@ A level is most of the song: 85 percent of it, but at least two and a half minut
 
 How the song shows in the play:
 
-- **Notes:** the waves leave on the notes of the instrument that plays the scene. A strong note sends a full wave, a weak one a thin wave. When the instrument rests, only soft beats go on, closer together in a chorus than in a verse. If a song has hardly any voice, its melody takes over.
+- **Phrases:** a pattern speaks in phrases of one to four bars. The loud drums decide on which places of the bar its waves leave, or the leading instrument in a song without drums. Then the phrase repeats exactly: the same places, the same side, the same openings. All scenes with the same attack share it, so a chorus that comes back is known. Places that make no sound in a bar stay silent. On Hell thin waves fly on the soft places in between, on the other modes those rest.
 - **Beat:** all shots take one step per beat, most of it at once. So a note is seen first and jumps on the beat.
 - **The machine plays:** drums dent, strings swing, columns jump and the record lights up with every wave they send.
-- **Melody:** up pushes the pattern one way and down the other, at most 40 pixels per beat. The machine leans along.
+- **Melody:** the way through swings out and back once per phrase, high with a high melody and low with a low one. It never asks for more than the easy speed of its mode, and the end of a phrase meets its beginning, so a good path flows like a dance. It is wide enough that nobody can stand still.
 - **Acts:** the song introduces its main theme alone, lets it grow and adds accents, opens up at the drop and the chorus, takes a breath after every peak, and plays both themes at once at its climax. One known machine visits, once.
-- **Form:** a scene has up to four parts at bar lines: plain, one thing turned around, both together, in full. A big strike ends the first half, and another one ends the scene. A pattern that comes back starts one part further. Where its instrument is silent for more than about two seconds, soft waves on the beat carry the pattern on. A chorus flies about 18 percent faster than a verse and stands a little closer.
-- **Own attacks:** every song has three attacks: two take turns in the verses, one owns the chorus. They never come from the same side and never fly the same way. Their machine is drawn by the melody. In one of them the way out moves right or up with high notes and back with low ones. It is never marked.
+- **Form:** a scene has up to four parts at bar lines, and most phrases are heard at least twice before the next part. Every part adds exactly one thing: first plain, then turned around, then a second thing. A big strike ends the first half, and another one ends the scene. A verse that comes back starts one part further, a chorus starts with the phrase everybody knows. A chorus flies about 18 percent faster than a verse and stands a little closer.
+- **Own attacks:** every song has three attacks: two take turns in the verses, one owns the chorus. They never come from the same side and never fly the same way. Their machine is drawn by the melody. The way out is never marked.
 - **Flights:** a wave flies straight, turns on a beat, comes back, stands still in the air for a moment, winds, or curls. A whole line does the same thing, so it stays a line.
 - **The great moment:** once per song, in its hottest long scene, the machine falls silent. The melody opens as a seal in the middle of the room and sends up to four figures drawn by it, one per bar. The seal itself is hot.
 - **Chorus room:** a chorus trades the two colours of the song, shows its second skyline and turns the floor around. The change spreads from the machine.
@@ -37,7 +37,7 @@ How the song shows in the play:
 - **Calm picture:** at most two kinds of danger at once, the pattern and one accent. The more shots fly, the darker the scenery and the glow get.
 - **Silence:** everything freezes and nothing hurts.
 - **The Drop** grows: first gates, then a few notes between them, then whole columns. Like a gate, every column reaches the player on its note. A tunnel in the colours of the song gets brighter to the end.
-- **Drop:** passing close to the rim of a gate gives power. The power that is left of the player hits the machine, every shot in the air turns into points, and the song signs with a figure drawn by its own melody. The stage stays brighter for a few bars.
+- **Drop:** passing close to the rim of a gate gives a little power. The power that is left of the player hits the machine, every shot in the air turns into points, and the song signs with a figure drawn by its own melody. The stage stays brighter for a few bars.
 
 ## What is seen
 
@@ -57,7 +57,7 @@ How the song shows in the play:
 - What is drawn is what hits. One mistake costs one life: a hit clears the shots nearby and gives two seconds of protection.
 - The claw covers the place where the player was and the way the machine expects. It shows itself about a second before it closes, never moves, and never closes the last way out.
 - The ways through a pattern are as wide as the mode promises. A big strike leaves about half of the room.
-- Standing still and hiding in a corner always lose.
+- Standing still or hiding in a corner loses. In tests on 46 songs a player in a corner survived three or four of them, one without moving survived one at most.
 
 ## Modes
 
@@ -65,15 +65,19 @@ The song sets the rhythm and one to five stars. The mode sets how much flies.
 
 | | Relaxed | Normal | Hell |
 | --- | ---: | ---: | ---: |
-| Shot speed, pixels per second | 105 to 138 | 128 to 170 | 160 to 220 |
-| Space between two shots, pixels | 152 | 126 | 92 |
-| Beats between two guesses, at least | 16 | 10 | 9 |
-| Seconds the claw is visible before it closes | 1.2 | 1 | 0.85 |
-| Warning before a big strike, seconds | 1.4 | 1.15 | 0.95 |
-| 12 seconds without a hit give a life back | always | at a peak | at a peak |
-| Hits per minute the song is fitted to, three stars | 0.9 | 2.4 | 3.9 |
+| Shot speed, pixels per second | 100 to 130 | 118 to 156 | 160 to 220 |
+| Space between two shots, pixels | 152 | 132 | 92 |
+| Beats between two guesses, at least | 16 | 12 | 9 |
+| Seconds the claw is visible before it closes | 1.3 | 1.15 | 0.85 |
+| Warning before a big strike, seconds | 1.5 | 1.3 | 0.95 |
+| Seconds without a hit that give a life back | 9 | 10 | 12, only at a peak |
+| Hits per minute the song is fitted to, three stars | 1.6, newcomers | 3.3, newcomers | 3.9, practised players |
 
 The table is where every song starts. Then the song is fitted to each mode: simulated players play all of it, and its shots get closer and faster, or wider and slower, until they are hit as often as the mode wants. Before that, Hell ranged from 0.9 to 8.1 hits per minute, and on some songs it was easier than Normal.
+
+Relaxed and Normal are fitted with newcomers, who look less far ahead and hold a direction too long. The practised simulated players were hit about four times less often than a real person, so a mode that was right for them was too hard.
+
+On these two modes the next song also fits itself to the player: up to a fifth calmer after many hits, up to a fifth fuller after few. The count-in says so. It never changes during a song, and the same song started again is the same level. "AI learns your play" and "Adaptive difficulty" in the settings switch it off. Hell is the same for everybody.
 
 The player flies at 430 pixels per second, 215 with Shift. Relaxed is the default.
 

@@ -33,7 +33,8 @@ local players = {
     { "quick", "human", 0.17, 640, 500 },
     { "good", "human", 0.25, 560, 520 },
     { "usual", "human", 0.33, 720, 420 },
-    { "slow", "human", 0.42, 640, 520 },
+    -- A newcomer, whose hits are close to those of real first runs.
+    { "new", "human", 0.42, 640, 460, true },
     { "still", "still", nil, 640, 520 },
 }
 local rows, results, card = {}, {}, nil
@@ -56,6 +57,7 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
                 or nil
             local hits, a = run(c, p[2], {
                 delay = p[3],
+                clumsy = p[6],
                 x = p[4],
                 y = p[5],
                 homeX = p[4],

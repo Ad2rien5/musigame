@@ -295,6 +295,19 @@ Until now the player only dodged. The counter-blow fired by itself, so there was
 - The machine could only break at one moment. In some songs that came early, and all later damage was lost. Now a strike can break it until the end.
 - The tutorial teaches the strike and waits for one on the beat.
 
+### 32. Hear it, learn it, fit it
+
+After playing: gathering power meant taking hits, the drums could not be heard in the play, no pattern stayed long enough to be learned, and dodging did not flow.
+
+- Power came from flying close, and time without a hit filled a ring in about two minutes. Now every beat fills it, in 23 seconds. A hit takes nothing away.
+- Waves followed the notes of an instrument, with soft waves in every gap. Only 20 to 60 percent left on a loud drum, and no bar was like the one before. Now a phrase of a few bars repeats exactly and leaves on the loud drums, and the soft waves are gone except on Hell.
+- The way through ran after the melody at a speed limit and could turn with every wave. Now it swings out and back once per phrase.
+- A part changed one to two things at once. Now it is always one, and most phrases are heard twice before.
+- In the saved runs of the author the attacks of the songs hit 39 times where 10 were expected. The simulated players were far too good, so Relaxed and Normal were too hard for people. A newcomer who makes the same mistakes now sets both modes.
+- The first newcomer ran into the marked claws all the time, 40 to 60 percent of its hits against 8 in the real runs. Balancing with it would have made the wrong thing easier.
+- The first phrases left pauses of up to 17 seconds where bar lines of a song were lost. Such a bar now counts as several.
+- The songs were fitted and the Director was trained again. A newcomer now finishes 86 percent of the songs on Relaxed and 43 on Normal, instead of half and none.
+
 ## Version 17
 
 ### Version 17 timing checks

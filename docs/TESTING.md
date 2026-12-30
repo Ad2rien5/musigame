@@ -12,7 +12,24 @@
 
 Lua 5.4 or newer is needed for the first and the fourth line. `lua scripts/coach_runs.lua <map> <model>` prints what every simulated player reaches on one song, without and with the AI.
 
-## Version 18, the strike
+## Version 18, phrases and newcomers
+
+Simulated players with real lives and with the Director, without going back to a checkpoint. The newcomer plays 23 songs per mode, the three practised players 16 songs each:
+
+| Mode | Player | Runs finished | Machine broken | Hits per minute |
+| --- | --- | ---: | ---: | ---: |
+| Relaxed | Newcomer | 86% | 78% | 2.1 |
+| Relaxed | Practised | 100% | 100% | 1.1 |
+| Normal | Newcomer | 43% | 13% | 3.7 |
+| Normal | Practised | 100% | 68% | 1.5 |
+| Hell | Practised | 23% | 27% | 3.0 |
+
+- With the old balance the newcomer finished half of the songs on Relaxed and none on Normal.
+- Somebody who only dodges fills the ring in 20 to 25 seconds, it was about two minutes.
+- Waves on a loud drum, eight songs on Normal before the last fit: 72 to 89 percent on five songs with a steady kit, where it was 45 to 58. On two others it rose from about 21 to 42 and 56 percent. The eighth has no drums.
+- Pauses of more than five seconds in a pattern, outside the great moment, are left in 16 places of 138 levels.
+
+## Version 18, the strike, before the phrases
 
 Three simulated players with real lives, each on 16 songs, without going back to a checkpoint. They strike near the beat, up to 0.17 seconds off:
 

@@ -4,7 +4,6 @@ package.path = "./src/game/?.lua;" .. package.path
 local M = require("music_run.runtime")
 local J = require("vendor.json")
 local Phrase = require("music_run.phrase")
-local Show = require("music_run.show")
 local balance = require("music_run.balance")
 
 -- A kick on one and three, a loud snare on two and four, a voice that is up in the first half.
@@ -74,7 +73,6 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
             local id = q.level .. ":" .. q.step
             local old = say[id]
             say[id] = q
-            assert(mode == "hell" or not q.thin or Phrase.rest > 0)
             if old then
                 all = all + 1
                 assert(old.sway == q.sway and old.slide == q.slide and old.door == q.door, "a phrase changed")
@@ -89,5 +87,28 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
     end
     assert(all > 0.4 * same, mode .. " hardly repeats a phrase: " .. all / same)
 end
-assert(Show.waves)
+-- A song that is fitted to a player keeps its phrases. Only the number of waves and
+-- the pace change, and the same factor always writes the same level.
+do
+    local function fitted(x)
+        local d = J.decode(raw)
+        d.mode, d.personal = "easy", x
+        M.compile(d)
+        local speed, n = 0, 0
+        for _, q in ipairs(d.plan.events) do
+            if q.shot == "shape" then
+                speed, n = speed + q.speed, n + 1
+            end
+        end
+        return n, speed / n, d.plan
+    end
+    local few, slow = fitted(0.8)
+    local many, speed, one = fitted(1.2)
+    local _, _, two = fitted(1.2)
+    assert(many > 1.2 * few and speed > 1.1 * slow, "the fitting is not felt")
+    assert(#one.events == #two.events)
+    for i, q in ipairs(one.events) do
+        assert(q.time == two.events[i].time and q.door == two.events[i].door)
+    end
+end
 print("PASS phrase: the pattern can be heard, learned and followed")

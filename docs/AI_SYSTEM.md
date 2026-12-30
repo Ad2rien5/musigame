@@ -30,7 +30,7 @@ We did not train the two audio networks. We use their published weights.
 3. **Try.** A search through space and time rejects attacks without a way out. Then two simulated players play them on real scenes of the song.
 4. **Judge.** The score counts how well the parts suit the song, how unlike all other attacks it looks, how easy its lines are to read, whether standing still is punished and whether it is as hard as the known machines.
 5. **Improve.** The best are crossed and changed for four rounds, about 170 attacks per song. The winner must keep a way out in all modes and with every answer of the Director.
-6. **Fit.** Simulated players play the whole song in every mode. A search over one number, which moves the space between shots and their speed, stops when they are hit as often as the mode wants. A result that would close every way out is taken back step by step.
+6. **Fit.** Simulated players play the whole song in every mode, newcomers on Relaxed and Normal, practised ones on Hell. A search over one number, which moves the space between shots and their speed, stops when they are hit as often as the mode wants. A result that would close every way out is taken back step by step.
 
 The dice start from the audio, so a recording always gets the same attacks. No rule knows a title or an artist. A new song is compared with the bundled ones and with all songs designed on this computer before, so two of them do not feel alike. If no place is left at full distance, the distance shrinks step by step.
 
@@ -42,7 +42,7 @@ Before a big strike appears, `steps.lua` floods a grid of 48 × 24 cells through
 
 ## Simulated players
 
-`src/game/music_run/pilot.lua` plays with a reaction delay, a limited view into the future, one plan at a time and repeatable slips. It strikes near a beat, up to 0.17 seconds off, and keeps a full ring for a drop that is close. It is how a change is measured before a person plays it. Others stand still, hide in a corner, sway or circle, and must lose. These players see the exact shapes of attacks, so they are no proof that a person has fun.
+`src/game/music_run/pilot.lua` plays with a reaction delay, a limited view into the future, one plan at a time and repeatable slips. It strikes near a beat, up to 0.17 seconds off, and keeps a full ring for a drop that is close. It is how a change is measured before a person plays it. Others stand still, hide in a corner, sway or circle, and should lose. A newcomer looks less far ahead and keeps a direction for almost half a second. It leaves a marked place at once, as people do. It is hit roughly as often as the author in 21 real runs, and by the same kinds of attack. These players see the exact shapes of attacks, so they are no proof that a person has fun.
 
 ## The Director answers the player
 
@@ -65,6 +65,12 @@ It never touches the song: the moments of the shots, the order of the scenes and
 
 "AI Director" in the settings switches all of it off, "Adaptive difficulty" only calm and grow, and "AI learns your play" the memory, which is deleted then.
 
+## The next song fits the player
+
+`habits.lua` keeps one number between 0.8 and 1.2 across runs. After every run it compares the hits with what feels right on that mode, 1.6 per minute on Relaxed and 2.4 on Normal, and moves a small step. The number multiplies the fitted force of the next song, so its shots stand wider and fly slower, or the other way around. Gates and rests follow with its root. It is read once, before the level is written, and the count-in tells the player. Hell ignores it.
+
+This is a slow controller, not a trained model. It answers what the Director cannot: whether the whole game is too hard for this person.
+
 ## The mind game
 
 `mind.lua` learns which way a player flees and bets on it. The player can see the bet and use it.
@@ -83,22 +89,26 @@ How well it predicts, for simulated players on 16 songs: 32 to 36 percent of all
 
 `scripts/coach_runs.lua` lets players with four different reaction times play every song in every mode. Their choices are **drawn by lot**. If the Director had chosen, calm scenes would follow hits, and the data would say that calm is dangerous. With a lot the difference between two choices is what the choice did.
 
-`analysis/train.py` learns two things from it: a tree on 25 inputs that judges the situation, and one number per choice that says how it changes the odds of a hit after the decision. Songs never appear on both sides of a split. There are 6,912 scenes from 32 private recordings and the 14 bundled songs, all with the attacks designed for them. On nine songs that chose neither the tree nor its depth, both together have a Brier score of 0.203, against 0.226 for always guessing the average. The tree from before the strike reaches 0.204 there, although it had seen those songs. That is a modest advantage, and a hit in ten seconds is mostly chance. The effect of the choices points the same way on songs that were not used for training:
+`analysis/train.py` learns two things from it: a tree on 25 inputs that judges the situation, and one number per choice that says how it changes the odds of a hit after the decision. Songs never appear on both sides of a split. There are 6,280 scenes from 32 private recordings and the 14 bundled songs, all with the attacks designed for them. On nine songs that chose neither the tree nor its depth, both together have a Brier score of 0.211, against 0.236 for always guessing the average. The tree from before the phrases reaches 0.225 there, although it had seen those songs. That is a modest advantage, and a hit in ten seconds is mostly chance. The effect of the choices points the same way on songs that were not used for training:
 
-| Odds of a hit, compared with the plain scene | Training songs | Unseen songs |
+| Odds of a hit, compared with the mix of all choices | Training songs | Unseen songs |
 | --- | ---: | ---: |
-| Calm | 0.65 | 0.60 |
-| Grow | 1.36 | 1.56 |
+| Calm | 0.65 | 0.70 |
+| Plain | 1.08 | 1.24 |
+| Grow | 1.34 | 1.30 |
 
-What the Director changes on 18 songs the tree had not seen, for four simulated players:
+What the Director changes on 18 songs the tree had not seen, runs finished:
 
-| Mode | Runs finished without | With | Hits per minute without | With |
-| --- | ---: | ---: | ---: | ---: |
-| Relaxed | 72 of 72 | 70 | 0.20 | 0.40 |
-| Normal | 45 of 72 | 44 | 1.92 | 2.01 |
-| Hell | 21 of 72 | 22 | 3.75 | 3.68 |
+| Mode | Player | Without | With |
+| --- | --- | ---: | ---: |
+| Relaxed | Newcomer | 17 of 18 | 17 |
+| Relaxed | Three practised players | 54 of 54 | 53 |
+| Normal | Newcomer | 9 of 18 | 13 |
+| Normal | Three practised players | 52 of 54 | 54 |
+| Hell | Newcomer | 1 of 18 | 0 |
+| Hell | Three practised players | 20 of 54 | 19 |
 
-So a run with the Director is about as hard as one without it. It costs careful players on Relaxed a little, because it lets clean scenes grow. What it changes is the course of a run, and whether that is more fun only people can say.
+So the Director helps those who struggle on Normal and leaves the others about where they were. On Hell it never makes a scene calmer. The samples are small, and whether its answers are more fun only people can say.
 
 The tree sees all three choices mixed. So the plain scene has a number of its own, and the game multiplies the odds of the tree with the number of the choice. An earlier version took the mix for the plain scene. It believed every player was in trouble and almost never let a scene grow.
 

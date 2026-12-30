@@ -124,6 +124,15 @@ local function ready(s, c)
         compose(c)
         return
     end
+    -- The song is fitted to the player before it starts. Somebody who tries the same song
+    -- again gets the same level, or nobody could learn it.
+    local key = c.audioId .. (c.mode or "")
+    if not s.fitted or s.fitted.key ~= key or s.fitted.on ~= (s.habits and s.adaptive ~= false) then
+        local on = s.habits and s.adaptive ~= false
+        s.fitted = { key = key, on = on, factor = on and Habits.tuned(Habits.load(), c.mode) or 1 }
+    end
+    c.personal = s.fitted.factor
+    r.fitted = Habits.told(c.personal)
     r.chart = Runtime.compile(c, s.track.bossStage)
     r.start = c.plan.start
     local z = c.plan.profile

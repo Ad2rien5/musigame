@@ -354,7 +354,7 @@ end
 function S.steer(c, gates, mode, v)
     local last
     for _, q in ipairs(gates) do
-        local room = S.opening[q.star] * balance.modes[c.mode or "normal"].room
+        local room = S.opening[q.star] * balance.modes[c.mode or "normal"].room / (c.personal or 1) ^ 0.5
         local lo, hi = 72 + room, 648 - room
         if not last then
             -- The first one is near the middle if the next still fits beside it.
@@ -489,6 +489,7 @@ function S.compose(c, plan, v, only)
     local mode, events = balance.show[c.mode or "normal"], {}
     local unit, signs = plan.unit, 0
     local force = plan.themes and plan.themes.tune and plan.themes.tune[c.mode or "normal"] or 1
+    force = force * (c.personal or 1)
     if plan.signature.family == "wheel" then
         Signature.thin(plan.signature, (1.12 * balance.story.verse[2] * mode.gap + 2 * S.core) / 250)
     end
@@ -517,7 +518,7 @@ function S.compose(c, plan, v, only)
         local after = plan.scenes[scene.index + 1]
         local to = min(scene.stop - 0.4, plan.finish - 0.6)
         if scene.special then
-            local space = mode.pause * calm * slow[idea]
+            local space = mode.pause * calm * slow[idea] / (c.personal or 1) ^ 0.5
             local from = scene.time + mode.warn
             if idea == "rush" then
                 local gates = {}
@@ -581,7 +582,7 @@ function S.compose(c, plan, v, only)
                 -- Lines need air between them, or they melt into single dots.
                 wait = unit * max(wait / unit, ceil(S.pace / speed / unit - 0.3))
             end
-            wait = unit * floor(act.wait * wait / unit + 0.5)
+            wait = unit * max(1, floor(act.wait * wait / unit / (c.personal or 1) + 0.5))
             local key = scene.theme or idea
             local lead = scene.theme and theme(plan, scene, 1).lead or S.leads[idea]
             local phrase = Phrase.read(c, plan, kin[key], key, lead, wait, v)

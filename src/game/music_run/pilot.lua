@@ -88,6 +88,9 @@ return function(chart, bot, options)
     if delay then
         game.player.x, game.player.y = options.x, options.y
     end
+    -- A newcomer looks less far ahead and often stays on a way too long.
+    local clumsy = options and options.clumsy
+    local heldX, heldY = 0, 0
     while game.time < game.finish and game.hp > 0 do
         local dx, dy = 0, 0
         if bot == "corner" then
@@ -106,7 +109,7 @@ return function(chart, bot, options)
             local horizon = delay and 22 or 36
             if bot == "human" then
                 -- Machines call one bar ahead, so a person plans further than 0.35 s.
-                horizon = 28
+                horizon = clumsy and 17 or 28
             end
             if (game.cleared or 0) ~= rescues then
                 -- A rescue or a blow removes shots from the world.
@@ -141,7 +144,7 @@ return function(chart, bot, options)
                 local t = game.time + j * 0.025
                 for _, e in ipairs(game.active) do
                     if
-                        t >= e.time
+                        (t >= e.time or clumsy and e.kind == "trap")
                         and t < e.stop
                         and (
                             not delay
@@ -151,6 +154,9 @@ return function(chart, bot, options)
                     then
                         if bot == "human" and e.shots then
                             frame.cells = map(e, t)
+                        elseif e.kind == "trap" and clumsy then
+                            -- Everybody leaves a marked place, however late they are.
+                            frame[#frame + 1] = { kind = e.kind, h = forecast(e, math.max(t, e.time)) }
                         else
                             frame[#frame + 1] = { kind = e.kind, h = forecast(e, t) }
                         end
@@ -208,6 +214,10 @@ return function(chart, bot, options)
         if delay and bot ~= "corner" and bot ~= "still" and bot ~= "circle" and step % 19 < slip then
             dx, dy = -dy, dx
         end
+        if clumsy and step % 4 ~= 1 then
+            dx, dy = heldX, heldY
+        end
+        heldX, heldY = dx, dy
         -- Reaction is late, but the hand still corrects itself several times a second.
         local to = game.time + (bot == "human" and math.min(0.1, delay) or delay or 0.1)
         strike(to, dx, dy)

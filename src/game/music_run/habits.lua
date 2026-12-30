@@ -5,22 +5,25 @@ local Report = require("music_run.report")
 -- the average player, many runs move the estimate toward this one. It stores no
 -- audio, path or song name.
 local H = { version = 1, file = "player18.json" }
--- Average hits per minute of simulated players on 32 songs, by machine and star.
+-- Hits per minute of a simulated newcomer on 46 songs on Normal, by machine. The rare
+-- machines are smoothed.
 local usual = {
-    turntable = 1.4,
-    drumkit = 0.8,
-    equalizer = 0.65,
-    strings = 0.3,
-    lasers = 1.2,
-    cover = 2.4,
-    spot = 1.9,
-    rush = 1.2,
-    own = 1.1,
-    enemies = 0.15,
+    turntable = 2.5,
+    drumkit = 2,
+    equalizer = 1,
+    strings = 1.6,
+    lasers = 0.8,
+    cover = 7,
+    spot = 1.5,
+    rush = 6.5,
+    own = 2.5,
+    enemies = 0.45,
 }
--- Hits of the same players on the other modes, compared with Normal.
-local strain = { easy = 0.7, normal = 1, hell = 1.5 }
-local star = { 0.3, 0.65, 1, 1.1, 2.2 }
+-- Hits of the same player on the other modes, compared with Normal. Songs are fitted to
+-- their mode, so the stars make hardly a difference.
+local strain = { easy = 0.6, normal = 1, hell = 2.5 }
+-- Hits per minute that feel right: some, but not many. More or fewer change the next song.
+local right = { easy = 1.6, normal = 2.4 }
 -- The prior weighs as much as this many expected hits.
 local prior, memory = 2.5, 0.93
 local log, abs = math.log, math.abs
@@ -34,11 +37,39 @@ function H.new()
     return {
         version = H.version,
         runs = 0,
+        tuned = 1,
         machines = {},
         moving = { left = 0, right = 0, still = 0 },
         hits = { left = 0, right = 0, still = 0 },
         fled = { left = 0, right = 0, up = 0, down = 0 },
     }
+end
+
+--- Files from before the levels fitted themselves know hits from a harder game, so they
+-- only give a first hint.
+local function hint(p)
+    local hits, expected = 0, 0
+    for _, m in pairs(p.machines) do
+        hits, expected = hits + m.hits, expected + m.expected
+    end
+    return H.bound(((hits + 8) / (expected + 8)) ^ -0.15)
+end
+
+--- How much closer or calmer the next song may be for this player, within a fifth.
+function H.bound(x)
+    return math.max(0.8, math.min(1.2, x))
+end
+
+--- The factor for a mode, in steps that can be felt. Hell is the same for everybody.
+function H.tuned(p, mode)
+    return right[mode] and math.floor(20 * p.tuned + 0.5) / 20 or 1
+end
+
+--- What the player reads about it, or nothing when the song is as written.
+function H.told(factor)
+    return factor <= 0.9 and "Tuned to you: a little calmer"
+        or factor >= 1.1 and "Tuned to you: a little fuller"
+        or nil
 end
 
 --- Broken or old files start over instead of breaking a run.
@@ -74,6 +105,10 @@ function H.check(x)
             x.fled = H.new().fled
         end
     end
+    if type(x.tuned) ~= "number" or x.tuned ~= x.tuned then
+        x.tuned = hint(x)
+    end
+    x.tuned = H.bound(x.tuned)
     return x
 end
 
@@ -95,7 +130,7 @@ function H.observe(p, a)
     if not plan or not plan.scenes or a.time - a.from < 8 then
         return p
     end
-    local scale = star[plan.profile.difficulty] * strain[a.chart.mode or "normal"]
+    local scale = strain[a.chart.mode or "normal"]
     p.runs = p.runs + 1
     for _, m in pairs(p.machines) do
         m.hits, m.expected = memory * m.hits, memory * m.expected
@@ -114,13 +149,20 @@ function H.observe(p, a)
             add(name, 0, long * scale * usual[name])
         end
     end
+    local count = 0
     for _, x in ipairs(a.memory.marks or {}) do
         if x.time >= a.from and (x.kind == "hit" or x.kind == "rescue") then
+            count = count + 1
             add(H.source(x.source), 1, 0)
             if x.side then
                 p.hits[x.side] = p.hits[x.side] + 1
             end
         end
+    end
+    local wanted = right[a.chart.mode or "normal"]
+    if wanted then
+        local minutes = (a.time - a.from) / 60
+        p.tuned = H.bound(p.tuned * ((count + 2) / (wanted * minutes + 2)) ^ -0.15)
     end
     for side, t in pairs(a.moves or {}) do
         p.moving[side] = p.moving[side] + t / 60

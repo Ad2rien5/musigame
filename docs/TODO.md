@@ -4,6 +4,9 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 
 ## Next
 
+- [ ] Playtest the phrases: is the drum heard in the big waves, is a pattern known when it repeats, does dodging flow?
+- [ ] Playtest the ring that fills by itself: can the player only dodge now, and does pressing Space still feel earned?
+- [ ] Playtest the fitted modes with other people: are Relaxed and Normal right, is "Tuned to you" noticed and fair?
 - [ ] Playtest the strike: is pressing on the beat fun, is it clear when to press, is a full ring saved or used at once?
 - [ ] Playtest the stars: does anybody play a song again for them, is "at most two hits" within reach on Normal?
 - [ ] Playtest the great moment, the chorus room and the finale: are they the peak of the song, or do they come out of nowhere?

@@ -17,7 +17,7 @@ local function bytes(path)
     return b
 end
 local raw = bytes(
-    "src/game/assets/mr-db010cec1c497f3a65218a597f66daabc3a1bf28f19999993d74c4d67da584d5-htdemucs-1.json"
+    "src/game/assets/mr-0f01d1cb1082ed2013121852fd2f565f3fb2194cff7c741c829226b22d91aae2-htdemucs-1.json"
 )
 local file = io.open("src/game/assets/coach18.json", "rb")
 local model = file and assert(Coach.decode(file:read("*a")))

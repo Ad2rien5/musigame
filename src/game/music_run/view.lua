@@ -459,6 +459,9 @@ return function(s)
         if r.note then
             label(16, r.note, 0, 520, gold, 1280)
         end
+        if r.fitted then
+            label(16, r.fitted, 340, 494, dim, 600)
+        end
     elseif r.guide and r.mode == "won" then
         card(330, 254, 620, 206)
         label(36, "YOU ARE READY", 356, 284, mint, 568)

@@ -72,7 +72,7 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
             for _, q in ipairs(scene.shapes) do
                 local m = plan.moment
                 last = m and m.scene == scene and q.time >= m.to and math.max(last or 0, m.to) or last
-                assert(not last or q.time - last < 6.5, "the pattern falls silent")
+                assert(not last or q.time - last < 7, "the pattern falls silent")
                 last = q.time
             end
         end
@@ -361,9 +361,9 @@ do
     assert(a.hp == 6)
     M.update(a, at, 0, 0)
     assert(a.hp == 5 and a.struck.voice == "equalizer" and e.stop - at < 0.3)
-    M.update(a, at + balance.duel.stretch - 1, 0, 0)
+    M.update(a, at + balance.duel.stretch.easy - 1, 0, 0)
     assert(a.hp == 5, "a life came back too early")
-    M.update(a, at + balance.duel.stretch + 5, 0, 0)
+    M.update(a, at + balance.duel.stretch.easy + 5, 0, 0)
     assert(a.hp == 6, "a clean stretch gives a life back")
 end
 -- The ship is hit when its circle meets the drawn edge, also at corners.

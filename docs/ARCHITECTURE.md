@@ -34,7 +34,8 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | `tempo.lua` | Curves for the whole song: silence, heat, the clock that steps on beats, the way of the melody |
 | `orchestra.lua` | Cut the song into bars and scenes, mark the drops, hang everything before a chorus |
 | `groove.lua`, `signature.lua` | The repeating drum pattern and the figure of the melody |
-| `show.lua` | Give every scene an idea, put its waves on the notes of its instrument, and write the guesses of the machine, beams, strikes and the notes of the drop |
+| `phrase.lua` | Find the phrase of an attack: the places of the bar that send waves and the way through that swings with the melody |
+| `show.lua` | Give every scene an idea, let it speak its phrase, and write the guesses of the machine, beams, strikes and the notes of the drop |
 | `themes.lua`, `composer.lua`, `designer.lua` | The language of a song's own attacks, the search that writes them and its thread |
 | `pilot.lua`, `fair.lua` | Simulated players and the proof of a way out, for the search, tests and training |
 | `attacks.lua`, `route.lua` | The three rests with a composed way out: gates, cover, spotlight |
@@ -42,7 +43,7 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | `runtime.lua`, `machines.lua`, `impact.lua`, `shots.lua` | Move, collide, count close shots |
 | `power.lua`, `score.lua`, `memory.lua`, `report.lua` | The gauge and the strike, points and stars, checkpoints, the sentence on the result screen |
 | `view.lua`, `machine_view.lua`, `machine_body.lua`, `machine_frame.lua`, `stage.lua` | Draw the run. None of them changes it |
-| `director.lua`, `habits.lua` | Watch the player, in a run and across runs |
+| `director.lua`, `habits.lua` | Watch the player, in a run and across runs, and fit the next song |
 | `mind.lua` | Learn which way the player flees, bet on it and judge the bet |
 | `coach.lua`, `risk.lua` | Choose how a scene answers the player and why, see [AI](AI_SYSTEM.md) |
 | `guide.lua` | The tutorial: five lessons that repeat a few bars of a bundled song until the player did what they are about |

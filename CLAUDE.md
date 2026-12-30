@@ -29,11 +29,12 @@ Read [Game design](docs/GAME_DESIGN.md), [Architecture](docs/ARCHITECTURE.md) an
 
 - **It stays a bullet hell.** Change one thing per playtest. Earlier rounds failed because each one turned the whole game around.
 - One main mode. Movement with WASD or arrows, Shift for slow flight. No dash, no parry, no old Survival mode.
-- Bullets move on the beat, the melody steers the patterns, scenes change every 8 to 18 seconds.
+- Bullets move on the beat, the melody steers the patterns, scenes stay for about 25 seconds. The loud drums send the waves, and a phrase repeats exactly before one thing changes.
+- Power comes from the music. Nobody has to take risks for it.
 - The way out is never shown. Nothing chases the player all song long.
 - What is drawn is what hits. White core, pink danger, amber warning, mint help. The screen stays quiet.
 - The stars belong to the song, the three modes to the player. The first start is Relaxed, and most songs can be finished there.
-- No special attack for a title, an artist, a path or a hash. The same song and mode always give the same level.
+- No special attack for a title, an artist, a path or a hash. The same song and mode always give the same level for the same personal factor (0.8 to 1.2, Relaxed and Normal only).
 - Avoid over-engineering. New models are welcome if they make the play better.
 
 ## Run
@@ -44,7 +45,7 @@ The self test is `love src/game --smoke`. It plays every bundled song with its o
 
 ## Where to start in the code
 
-`level.lua` (which part, how hard), `tempo.lua` (curves of the song), `orchestra.lua` (scenes), `show.lua` (patterns), `attacks.lua` (rests), `coach.lua` (what the AI changes and why), `runtime.lua` (simulation), `power.lua` (drops and damage), `machine_view.lua` and `machine_body.lua` (drawing), `balance.lua` (all numbers). They are in `src/game/music_run`. `system.lua` is the only place for differences between Windows, macOS and Linux.
+`level.lua` (which part, how hard), `tempo.lua` (curves of the song), `orchestra.lua` (scenes), `show.lua` and `phrase.lua` (patterns), `attacks.lua` (rests), `coach.lua` (what the AI changes and why), `runtime.lua` (simulation), `power.lua` (drops and damage), `machine_view.lua` and `machine_body.lua` (drawing), `balance.lua` (all numbers). They are in `src/game/music_run`. `system.lua` is the only place for differences between Windows, macOS and Linux.
 
 ## Local data
 

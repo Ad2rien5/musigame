@@ -229,13 +229,8 @@ function O.compose(c, plan, v)
     local events = Show.compose(c, plan, v)
     -- The machine can only fall apart on the last beat of the last hot scene, so
     -- an early climax never empties the rest of the song.
-    local last = climax
-    for i = climax.index + 1, #scenes do
-        if scenes[i].heat >= 0.85 * climax.heat and not scenes[i].special then
-            last = scenes[i]
-        end
-    end
-    plan.last, plan.finale = last, last.clear - 0.05
+    local last = plan.last
+    plan.finale = last.clear - 0.05
     for _, t in ipairs(plan.beats) do
         if t > last.time and t <= last.clear then
             plan.finale = t

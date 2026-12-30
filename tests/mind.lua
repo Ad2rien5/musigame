@@ -122,8 +122,11 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
             end
         end
     end
-    assert(fooled >= 3 and stuns >= 1 and waves == 0, mode .. " " .. fooled .. " " .. stuns .. " " .. waves)
-    assert(mind.total >= fooled and Mind.story(a):find("guessed %d+ of %d+ moves"))
+    -- On Relaxed this short song only leaves time for a few guesses.
+    local few = mode == "easy"
+    assert(fooled >= (few and 2 or 3) and (few or stuns >= 1) and waves == 0, mode .. " " .. fooled .. " " .. stuns .. " " .. waves)
+    local told = Mind.story(a)
+    assert(mind.total >= fooled and (few and not told or told:find("guessed %d+ of %d+ moves")))
 end
 -- A player with a habit is read more often and hit more often than one who watches
 -- the claw and goes another way.

@@ -52,4 +52,26 @@ function P.of(plan)
     }
     return plan.palette
 end
+--- The room of a scene. A chorus trades both colors, shows the second skyline and
+-- brings more light, so it is another place.
+function P.room(plan, scene)
+    local base = P.of(plan)
+    if not scene or scene.style.name ~= "chorus" then
+        return base
+    end
+    if not base.loud then
+        base.loud = {
+            hue = base.hue,
+            scenery = base.second,
+            second = base.scenery,
+            sky = { 0.36 * base.beam[1], 0.36 * base.beam[2], 0.36 * base.beam[3] },
+            sun = base.line,
+            line = base.beam,
+            beam = base.line,
+            beams = base.beams + 3,
+            back = true,
+        }
+    end
+    return base.loud
+end
 return P

@@ -139,6 +139,7 @@ local function fresh(mode)
         c.mode, c.themes = mode, false
         cache[mode] = sim.compile(c)
         assert(cache[mode].plan.scenes[1].theme == nil)
+        assert(cache[mode].plan.last and cache[mode].plan.finale, "a new song has no finale")
     end
     return cache[mode]
 end

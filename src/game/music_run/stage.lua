@@ -2,6 +2,7 @@ local g = love.graphics
 local S = {}
 local sim = require("music_run.runtime")
 local Palette = require("music_run.palette")
+local Themes = require("music_run.themes")
 local balance = require("music_run.balance")
 local mint = { 0.29, 1, 0.86 }
 local function line(x, y, r, angle)
@@ -64,7 +65,7 @@ function skyline.spires(k, bass)
 end
 local plain = { line = { 0.48, 0.38, 0.98 }, sun = { 0.6, 0.28, 0.8 } }
 
-function S.background(a, effects)
+local function room(a, effects, k)
     local t, c = a.time, a.chart
     local v = sim.value
     local bass = effects and v(c, "bass", t) or 0
@@ -77,7 +78,6 @@ function S.background(a, effects)
         and ({ Hunter = 0.88, Architect = 0.35, Phantom = 0.54, Storm = 0.75, Conductor = 0.16 })[profile.boss]
     local hue = tone or 0.26 + 0.5 * warmth
     local focus = c.features.heat and v(c, "heat", t) or part and part.norm or 0
-    local k = c.features.heat and c.plan and c.plan.scenes and Palette.of(c.plan)
     g.setColor(0.021, 0.022, 0.074)
     g.rectangle("fill", 0, 0, 1280, 720)
     -- A low contrast horizon, with all decorative light behind the hit layer.
@@ -148,7 +148,7 @@ function S.background(a, effects)
         g.line(640 + i * 40, 432, 640 + i * 152, 720)
     end
     for j = 0, 11 do
-        local y = 432 + 288 * ((j + motion * 0.7 % 1) / 12) ^ 2
+        local y = 432 + 288 * ((j + (k and k.back and -1 or 1) * motion * 0.7 % 1) / 12) ^ 2
         g.line(0, y, 1280, y)
     end
     g.setColor(floor[1], floor[2], floor[3], 0.35 + 0.22 * pulse)
@@ -173,6 +173,40 @@ function S.background(a, effects)
             g.line(x + (x < 640 and 23 or -23), y, x, y, x, y + (y < 360 and 23 or -23))
         end
     end
+end
+
+--- A new room spreads from the machine like a wave when the song opens up.
+function S.background(a, effects)
+    local plan = a.chart.features.heat and a.chart.plan
+    if not plan or not plan.scenes then
+        return room(a, effects, nil)
+    end
+    local now
+    for _, scene in ipairs(plan.scenes) do
+        now = now or a.time < scene.stop and scene or nil
+    end
+    local k = Palette.room(plan, now)
+    local before = now and plan.scenes[now.index - 1]
+    local u = now and (a.time - now.time) / 0.7 or 1
+    if not effects or not before or u >= 1 or u < 0 or Palette.room(plan, before) == k then
+        return room(a, effects, k)
+    end
+    local x, y = 640, 360
+    if now.theme and plan.themes then
+        local theme = plan.themes[now.theme == "duet" and "chorus" or now.theme]
+        x, y = Themes.at(theme, sim.value(a.chart, "tune", a.time))
+    end
+    room(a, effects, Palette.room(plan, before))
+    local r = 1400 * u * u
+    g.stencil(function()
+        g.circle("fill", x, y, r)
+    end, "replace", 1)
+    g.setStencilTest("equal", 1)
+    room(a, effects, k)
+    g.setStencilTest()
+    g.setColor(k.line[1], k.line[2], k.line[3], 1 - u)
+    g.setLineWidth(10 * (1 - u) + 2)
+    g.circle("line", x, y, math.max(1, r), 64)
 end
 
 --- Six lives circle the ship, so nobody looks away to count them. They are

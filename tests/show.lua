@@ -70,6 +70,8 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
             end
             local last
             for _, q in ipairs(scene.shapes) do
+                local m = plan.moment
+                last = m and m.scene == scene and q.time >= m.to and math.max(last or 0, m.to) or last
                 assert(not last or q.time - last < 6.5, "the pattern falls silent")
                 last = q.time
             end
@@ -132,7 +134,14 @@ do
     local c = level("normal")
     local signs, speed, blasts, last = 0, { chorus = { 0, 0 }, verse = { 0, 0 } }, 0, {}
     for _, q in ipairs(c.plan.events) do
-        if q.shot == "sign" then
+        if q.moment then
+            -- The great moment comes once, at the peak, and the pattern makes room.
+            local m = c.plan.moment
+            assert(q.scene == m.scene and q.shot == "sign" and q.time == m.times[q.moment])
+            for _, x in ipairs(q.scene.shapes) do
+                assert(x.time <= m.from - 1.2 or x.time >= m.to, "the pattern talks over the great moment")
+            end
+        elseif q.shot == "sign" then
             signs = signs + 1
             assert(q.scene.blast and q.time - q.scene.time < 2.5 and (q.debut == (signs == 1)))
         elseif q.shot == "shape" then

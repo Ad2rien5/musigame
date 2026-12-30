@@ -46,6 +46,8 @@ return {
     -- How long an attack stays: at least `least` seconds unless the music leaves no room, `most` when pieces
     -- are put together, `stretch` when a leftover joins them.
     scene = { least = 19, most = 34, stretch = 38 },
+    -- The great moment: how many figures, the seconds between two and what has to be left of the scene.
+    moment = { count = 4, space = 1.8, after = 2 },
     story = { slide = 40, chorus = { 1.07, 1 }, verse = { 0.95, 1.08 }, sign = 0.8 },
     show = {
         easy = {

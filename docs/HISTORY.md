@@ -249,6 +249,13 @@ Measured cause: a song changed its attack about 15 times in three minutes. Each 
 - Lives come back for 12 seconds without a hit, because a whole scene is too long to ask for.
 - All 46 songs were fitted to their modes again, and the Director was trained again. It now learns hits within ten seconds, which means the same in every scene.
 
+### 27. Every song gets a peak of its own
+
+- Once per song the machine falls silent, and a seal in the shape of the melody sends up to four figures from the middle of the room. Before, the figure only followed a blow for a second.
+- The room of a chorus has other colours, another skyline and a floor that runs the other way. The change spreads from the machine.
+- Both machines now come together only in the last hot scene. The peak before belongs to the great moment.
+- All songs were fitted again. The Director was not trained again, because its scenes and choices are the same.
+
 ## Version 17
 
 ### Version 17 timing checks

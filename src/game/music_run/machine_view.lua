@@ -9,6 +9,7 @@ local Orchestra = require("music_run.orchestra")
 local Coach = require("music_run.coach")
 local Dance = require("music_run.dance")
 local Palette = require("music_run.palette")
+local Signature = require("music_run.signature")
 local balance = require("music_run.balance")
 local leads = require("music_run.show").leads
 local label = require("front.menu").label
@@ -643,6 +644,61 @@ function V.power(a)
     end
 end
 
+--- The great moment: the room goes dark and the melody of the song opens as a seal in its
+-- middle. Every figure it sends leaves an echo of its outline.
+local function seal(a)
+    local m, t = a.chart.plan.moment, a.time
+    if not m or t < m.from - 1.1 or t > m.to + 0.4 then
+        return
+    end
+    local open = math.min(1, (t - m.from + 1.1) / 0.9) * math.min(1, (m.to + 0.4 - t) / 0.6)
+    local mark, k = a.chart.plan.signature, Palette.of(a.chart.plan)
+    local fired, count = 9, 0
+    for _, at in ipairs(m.times) do
+        if t >= at then
+            fired, count = t - at, count + 1
+        end
+    end
+    g.setColor(0, 0, 0.02, 0.5 * open)
+    g.rectangle("fill", 64, 72, 1152, 576)
+    local turn = 0.4 * (t - m.from)
+    local function curve(r)
+        local line = {}
+        for i = 0, 95 do
+            local u = i / 96
+            local far = r * (0.62 + 0.5 * Signature.outline(mark, u * mark.arms))
+            line[2 * i + 1] = 640 + far * math.cos(2 * pi * u + turn)
+            line[2 * i + 2] = 360 + far * math.sin(2 * pi * u + turn)
+        end
+        return line
+    end
+    for i = 1, 3 do
+        local u = fired / 1.6 - 0.12 * (i - 1)
+        if u > 0 and u < 1 then
+            local c = i % 2 == 1 and k.beam or k.line
+            g.setColor(c[1], c[2], c[3], 0.5 * (1 - u) * open)
+            g.setLineWidth(6 * (1 - u) + 1)
+            g.polygon("line", curve(80 + 420 * u))
+        end
+    end
+    local hit = math.max(0, 1 - fired / 0.35)
+    local r = (84 + 16 * hit) * open
+    g.setColor(0.03 + 0.5 * hit * k.beam[1], 0.02 + 0.5 * hit * k.beam[2], 0.09 + 0.5 * hit * k.beam[3], 0.95)
+    g.circle("fill", 640, 360, 0.72 * r)
+    g.setColor(k.beam[1], k.beam[2], k.beam[3], open)
+    g.setLineWidth(4 + 4 * hit)
+    g.polygon("line", curve(r))
+    g.setColor(k.line[1], k.line[2], k.line[3], 0.8 * open)
+    g.setLineWidth(2)
+    g.circle("line", 640, 360, math.max(1, 0.5 * r))
+    -- One light per figure tells how long it lasts.
+    for i = 1, #m.times do
+        local u = -pi / 2 + 2 * pi * (i - 1) / #m.times
+        g.setColor(1, 1, 1, (i <= count and 1 or 0.3) * open)
+        g.circle("fill", 640 + 0.3 * r * math.cos(u), 360 + 0.3 * r * math.sin(u), 5)
+    end
+end
+
 --- How full of shots the room is, from 0 to 1. The more there is to dodge, the darker
 -- everything else gets. It follows slowly, so nothing flickers.
 function V.crowd(a)
@@ -672,7 +728,7 @@ function V.scene(a)
     local heat = sim.value(a.chart, "heat", t)
     -- After a blow of the player it stays bright for a few bars.
     local glow = a.blast and 0.2 * math.max(0, 1 - (t - a.blast.time) / 6) or 0
-    local shade = math.max(0.12, (t < scene.clear and 0.7 or 0.5) - 0.28 * heat - glow)
+    local shade = math.max(0.12, (t < scene.clear and 0.7 or 0.5) - (scene.style.name == "chorus" and 0.42 or 0.28) * heat - glow)
     g.setColor(0.01, 0.01, 0.04, math.min(0.82, shade + 0.25 * (a.crowd and a.crowd.level or 0)))
     g.rectangle("fill", 64, 72, 1152, 576)
     current(a, scene)
@@ -723,6 +779,7 @@ function V.scene(a)
     if size > 0 then
         Body.draw(a, scene, size, pulse)
     end
+    seal(a)
     for _, e in ipairs(a.active) do
         if e.kind == "trap" then
             trap(a, e)
@@ -813,7 +870,15 @@ function V.banner(a)
         label(19, why, 0, 598, { 1, 1, 1, 0.9 * alpha }, 1280)
     end
     local mark, signing = a.chart.plan.signature, false
-    for _, q in ipairs(mark and not title and a.memory.events or {}) do
+    local moment = a.chart.plan.moment
+    local into = moment and a.time - moment.from + 1.1 or -1
+    if into >= 0 and into < 2.8 and not title then
+        local alpha = math.min(1, into * 4, (2.8 - into) * 2)
+        signing = true
+        label(14, "THE HEART OF THE SONG", 0, 556, { amber[1], amber[2], amber[3], alpha }, 1280)
+        label(36, mark.name, 0, 576, { 1, 1, 1, alpha }, 1280)
+    end
+    for _, q in ipairs(mark and not title and not signing and a.memory.events or {}) do
         local since = q.shot == "sign" and a.time - q.warningTime or -1
         if since >= 0 and since < 2.4 and q.debut then
             -- The song signs its name when the pattern first appears and at the peak.

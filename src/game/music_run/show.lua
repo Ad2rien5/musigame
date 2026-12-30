@@ -115,6 +115,13 @@ end
 -- verses, one owns the chorus, and two play together at the peak. One of the known
 -- machines is its guest. Rests stay where they are.
 function S.arrange(plan)
+    -- Both machines come together once, in the last hot scene.
+    local final = plan.climax
+    for _, scene in ipairs(plan.scenes) do
+        local hot = scene.index > plan.climax.index and scene.heat >= 0.85 * plan.climax.heat
+        final = hot and not scene.special and scene or final
+    end
+    plan.last = final
     local themes = plan.themes
     if not themes then
         return
@@ -124,11 +131,11 @@ function S.arrange(plan)
     for _, scene in ipairs(plan.scenes) do
         if not scene.special then
             local loud, pick = scene.style.name == "chorus", nil
-            if scene == plan.climax and scene.index > 2 and before ~= "duet" then
+            if scene == final and scene.index > 1 then
                 pick = "duet"
             elseif loud then
                 pick = before ~= "chorus" and "chorus" or "main"
-            elseif guest < 1 and all > 3 and before ~= "duet" then
+            elseif guest < 1 and all > 2 and before ~= "duet" then
                 -- One known machine visits, once per song.
                 guest = 1
             else
@@ -169,7 +176,7 @@ function S.acts(plan)
     return breath
 end
 -- What an act does to the pattern: the space between shots, the time between waves
--- whether the big strike rests and whether the machine makes no guess, too.
+-- whether the big strike rests and whether the machine makes no guess at first.
 local acts = {
     meet = { gap = 1.12, wait = 1, alone = true, silent = true },
     grow = { gap = 1, wait = 1 },
@@ -467,7 +474,39 @@ local function course(scene, count)
     return parts
 end
 
+--- The great moment of a song, once, at its peak: the machine falls silent and the song
+-- plays the figures of its own melody from the middle of the room, on its bars.
+function S.moment(scene, stop, rule, sounds)
+    local times, last = {}, -9
+    for _, bar in ipairs(scene.bars) do
+        -- Slow bars carry two of them.
+        local half = bar.stop - bar.time > 2 * rule.space - 0.4 and bar.beats[floor(#bar.beats / 2) + 1]
+        for _, t in ipairs({ bar.time, half or nil }) do
+            local fits = t >= scene.parts[3].time - 0.05 and t < stop - rule.after and #times < rule.count
+            if fits and t - last >= rule.space - 0.2 and sounds(t) then
+                times[#times + 1], last = t, t
+            end
+        end
+    end
+    return #times > 1 and { from = times[1], to = last + rule.space, times = times, scene = scene } or nil
+end
+
+--- The hottest scene that is long enough for the great moment.
+local function hottest(plan)
+    local best
+    for _, s in ipairs(plan.scenes) do
+        local free = not s.special and not acts[s.act or "grow"].alone and #s.bars > 5
+        if free and s.stop - s.time >= balance.scene.least and (not best or s.heat > best.heat) then
+            best = s
+        end
+    end
+    return best
+end
+
 function S.compose(c, plan, v, only)
+    -- A single scene on trial plays without it.
+    local heart = not only and hottest(plan) or nil
+    plan.moment = nil
     local mode, events = balance.show[c.mode or "normal"], {}
     local unit, signs = plan.unit, 0
     local force = plan.themes and plan.themes.tune and plan.themes.tune[c.mode or "normal"] or 1
@@ -628,6 +667,36 @@ function S.compose(c, plan, v, only)
             if scene.theme then
                 Themes.steer(c, scene, mode, v)
             end
+            local moment = scene == heart and S.moment(scene, stop, balance.moment, function(t)
+                return v(c, "hush", t + 0.05) < 0.1
+            end)
+            if moment then
+                plan.moment = moment
+                -- The pattern makes room for it and comes back when it is over.
+                for i = #events, 1, -1 do
+                    local q = events[i]
+                    local inside = q.scene == scene and q.time > moment.from - 1.2 and q.time < moment.to
+                    if q.shot == "shape" and inside then
+                        table.remove(events, i)
+                    end
+                end
+                for i = #scene.shapes, 1, -1 do
+                    local t = scene.shapes[i].time
+                    if t > moment.from - 1.2 and t < moment.to then
+                        table.remove(scene.shapes, i)
+                    end
+                end
+                for k, t in ipairs(moment.times) do
+                    emit({
+                        shot = "sign",
+                        moment = k,
+                        step = k,
+                        family = k % 2 == 0 and plan.signature.second ~= "wheel" and plan.signature.second or nil,
+                        speed = balance.story.sign * speed,
+                        gap = gap,
+                    }, t, 0.9)
+                end
+            end
             local function snares(space, later)
                 return moments(
                     c,
@@ -642,7 +711,9 @@ function S.compose(c, plan, v, only)
             -- Never more than two dangers at once: the pattern and one accent. So the machine
             -- guesses while no beams burn and long before the big strike is called.
             local ahead = Mind.lead(plan)
-            for _, h in ipairs(act.silent and {} or snares(mode.guess * plan.beat, ahead + 0.3)) do
+            -- The opening shows its pattern first. The machine guesses from its second half on.
+            local quiet = act.silent and (scene.parts[3] and scene.parts[3].time or scene.stop) - scene.time or 0
+            for _, h in ipairs(snares(mode.guess * plan.beat, quiet + ahead + 0.3)) do
                 local free = not strike or h.time < strike.time - mode.warn - 0.6
                 free = free
                     and not (
@@ -650,6 +721,8 @@ function S.compose(c, plan, v, only)
                         and h.time > middle.time - mode.warn - 0.6
                         and h.time < middle.time + ahead + 0.5
                     )
+                free = free
+                    and not (moment and h.time > moment.from - 1.2 and h.time < moment.to + ahead)
                 for i, bar in ipairs(idea == "lasers" and scene.bars or {}) do
                     -- Beams burn for two bars and rest for one.
                     local rests = (i - (scene.blast and 2 or 1)) % 3 == 2
@@ -827,9 +900,10 @@ end
 -- by its melody. It opens slowly from the middle and always leaves ways out that
 -- are as wide as the mode promises.
 local function sign(e, q, s, origin)
-    local open, list, cut = (q.gap + 2 * S.core) / 250, Signature.layer(s, s.family, q.star, q.step), {}
+    local family = q.family or s.family
+    local open, list, cut = (q.gap + 2 * S.core) / 250, Signature.layer(s, family, q.star, q.step), {}
     local half, turn = 0.5 * (q.step % 2), 2 * pi / s.arms
-    if s.family == "weave" then
+    if family == "weave" then
         -- Pairs of strands cross and part again, as wide as the ways allow.
         local wide = max(0.1, (turn - open) / 2)
         for i = 0, s.arms - 1 do
@@ -839,13 +913,13 @@ local function sign(e, q, s, origin)
                 end
             end
         end
-    elseif s.family == "flower" or s.family == "wave" then
+    elseif family == "flower" or family == "wave" then
         -- A double line, open where the drawing is lowest.
-        local low, arms = 1, s.family == "wave" and s.arms - 1 or s.arms
+        local low, arms = 1, family == "wave" and s.arms - 1 or s.arms
         for k = 2, 16 do
             low = s.contour[k] < s.contour[low] and k or low
         end
-        local at, ways = (low - 1) / 16 + (s.family == "wave" and -half or half), max(3, min(arms, 4))
+        local at, ways = (low - 1) / 16 + (family == "wave" and -half or half), max(3, min(arms, 4))
         for _, b in ipairs(list) do
             local free = true
             for k = 0, ways - 1 do

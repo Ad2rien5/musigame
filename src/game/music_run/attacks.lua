@@ -106,6 +106,12 @@ function A.make(a, q, v)
         a.hot = q.scene
         list[#list + 1] = body(a.chart, q)
     end
+    if q.moment == 1 then
+        -- The seal of the great moment is hot while it sings.
+        local e = Machines.event(q, "disc")
+        e.disc, e.stop = { 640, 360, 60 }, a.chart.plan.moment.times[#a.chart.plan.moment.times] + 0.6
+        list[#list + 1] = e
+    end
     for i, e in ipairs(list) do
         e.scored = i == 1
         e.life = e.stop - e.time

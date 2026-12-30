@@ -31,6 +31,9 @@ How the song shows in the play:
 - **Form:** a scene has up to four parts at bar lines: plain, one thing turned around, both together, in full. A big strike ends the first half, and another one ends the scene. A pattern that comes back starts one part further. Where its instrument is silent for more than about two seconds, soft waves on the beat carry the pattern on. A chorus flies about 18 percent faster than a verse and stands a little closer.
 - **Own attacks:** every song has three attacks: two take turns in the verses, one owns the chorus. They never come from the same side and never fly the same way. Their machine is drawn by the melody. In one of them the way out moves right or up with high notes and back with low ones. It is never marked.
 - **Flights:** a wave flies straight, turns on a beat, comes back, stands still in the air for a moment, winds, or curls. A whole line does the same thing, so it stays a line.
+- **The great moment:** once per song, in its hottest long scene, the machine falls silent. The melody opens as a seal in the middle of the room and sends up to four figures drawn by it, one per bar. The seal itself is hot.
+- **Chorus room:** a chorus trades the two colours of the song, shows its second skyline and turns the floor around. The change spreads from the machine.
+- **Finale:** both themes and both machines come together once, in the last hot scene.
 - **Calm picture:** at most two kinds of danger at once, the pattern and one accent. The more shots fly, the darker the scenery and the glow get.
 - **Silence:** everything freezes and nothing hurts.
 - **The Drop** grows: first gates, then a few notes between them, then whole columns. Like a gate, every column reaches the player on its note. A tunnel in the colours of the song gets brighter to the end.

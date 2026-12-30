@@ -6,7 +6,9 @@ local Power = require("music_run.power")
 local Frame = require("music_run.machine_frame")
 local Coach = require("music_run.coach")
 local Mind = require("music_run.mind")
+local Orchestra = require("music_run.orchestra")
 local Palette = require("music_run.palette")
+local Phrase = require("music_run.phrase")
 local Signature = require("music_run.signature")
 local Themes = require("music_run.themes")
 -- The bodies of the machines, their damage and the scenery of the three rests.
@@ -395,7 +397,8 @@ end
 
 -- In the middle of the room it stays where its shots start and only turns.
 local function place(a, theme)
-    local x, y = Themes.at(theme, sim.value(a.chart, "tune", a.time))
+    local x, y =
+        Themes.at(theme, Phrase.tune(a.chart, Orchestra.scene(a.chart.plan, a.time), a.time, sim.value))
     local turn, dx, dy, light = B.pose(a, x, y)
     if theme.from == "center" then
         dx, dy = 0, 0

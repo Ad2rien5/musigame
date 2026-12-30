@@ -106,6 +106,8 @@ return {
             rings = 2,
             heal = "peak",
             least = 72,
+            -- Soft places of a phrase send thin waves, on the other modes they rest.
+            soft = true,
         },
     },
     -- What the AI may change from the second part of a scene on: the gap between the shots and their speed, how many

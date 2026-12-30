@@ -2,6 +2,7 @@ local balance = require("music_run.balance")
 local Groove = require("music_run.groove")
 local Machines = require("music_run.machines")
 local Mind = require("music_run.mind")
+local Phrase = require("music_run.phrase")
 local Signature = require("music_run.signature")
 local Steps = require("music_run.steps")
 local Themes = require("music_run.themes")
@@ -336,32 +337,6 @@ local function play(c, plan, scene, v, beats, space, from, to)
     return list or beats
 end
 
---- When the instrument is silent for long, soft waves on the beat carry the pattern on.
--- `beats` only holds places where the song sounds, so real silence stays silent.
-local function bridge(list, beats, wait)
-    local out, i = {}, 1
-    local function fill(from, to)
-        if to - from <= max(2.4, 2 * wait) then
-            return
-        end
-        for _, h in ipairs(beats) do
-            if h.time - from >= max(1.2, wait) - 0.05 and to - h.time >= max(1.2, wait) - 0.05 then
-                out[#out + 1] = { time = h.time, at = h.at, thin = true }
-                from = h.time
-            end
-        end
-    end
-    local last = beats[1] and beats[1].time - max(1.2, wait)
-    while list[i] do
-        fill(last, list[i].time)
-        out[#out + 1], last, i = list[i], list[i].time, i + 1
-    end
-    if last then
-        fill(last, beats[#beats].time + max(1.2, wait))
-    end
-    return out
-end
-
 --- The moment when the clock that moves the shots reaches a value.
 local function when(c, clock, t)
     local list = c.features.flowClock
@@ -460,16 +435,17 @@ local function tune(scene, mode, force)
     return story[1] * speed * own[1] * force ^ 0.4, max(mode.least, min(240, story[2] * gap * own[2] / force))
 end
 
---- A scene tells its pattern in parts of whole bars: first plain, then with one
--- thing turned around, then both together, and at last in full. A pattern that comes back
--- starts with the turn, so it is known but never the same.
-local function course(scene, count)
-    local parts, back = {}, scene.visit > 1 and 1 or 0
-    local long = scene.stop - scene.time >= balance.scene.least
-    local n = count < 3 and 2 or long and back == 0 and count > 6 and 4 or 3
-    for i = 1, min(n, count) do
-        local bar = scene.bars[floor((i - 1) * count / n) + 1]
-        parts[i] = { time = bar.time, level = (n == 2 and i == 2 and 3 or i) + back }
+--- A scene tells its pattern in parts of whole phrases, and most of them are heard
+-- twice. First comes the plain one. At the border of a part exactly one thing is added.
+-- A verse that comes back starts with the first turn, a chorus with the plain phrase
+-- everybody knows by now.
+local function course(scene, count, bars)
+    local parts, back = {}, scene.visit > 1 and scene.style.name ~= "chorus" and 1 or 0
+    local whole = max(1, floor(count / bars))
+    local n = whole >= 8 and back == 0 and 4 or whole >= 5 and 3 or whole >= 3 and 2 or 1
+    for i = 1, n do
+        local bar = scene.bars[ceil((i - 1) * whole / n) * bars + 1]
+        parts[i] = { time = bar.time, level = i + back }
     end
     return parts
 end
@@ -478,11 +454,14 @@ end
 -- plays the figures of its own melody from the middle of the room, on its bars.
 function S.moment(scene, stop, rule, sounds)
     local times, last = {}, -9
+    -- The phrase has to be known before it makes room.
+    local parts = scene.parts
+    local since = #parts > 1 and parts[min(3, #parts)].time or scene.bars[ceil(#scene.bars / 2)].time
     for _, bar in ipairs(scene.bars) do
         -- Slow bars carry two of them.
         local half = bar.stop - bar.time > 2 * rule.space - 0.4 and bar.beats[floor(#bar.beats / 2) + 1]
         for _, t in ipairs({ bar.time, half or nil }) do
-            local fits = t >= scene.parts[3].time - 0.05 and t < stop - rule.after and #times < rule.count
+            local fits = t >= since - 0.05 and t < stop - rule.after and #times < rule.count
             if fits and t - last >= rule.space - 0.2 and sounds(t) then
                 times[#times + 1], last = t, t
             end
@@ -506,12 +485,19 @@ end
 function S.compose(c, plan, v, only)
     -- A single scene on trial plays without it.
     local heart = not only and hottest(plan) or nil
-    plan.moment = nil
+    plan.moment, plan.phrases = nil, {}
     local mode, events = balance.show[c.mode or "normal"], {}
     local unit, signs = plan.unit, 0
     local force = plan.themes and plan.themes.tune and plan.themes.tune[c.mode or "normal"] or 1
     if plan.signature.family == "wheel" then
         Signature.thin(plan.signature, (1.12 * balance.story.verse[2] * mode.gap + 2 * S.core) / 250)
+    end
+    -- Scenes with the same attack say the same phrase.
+    local kin = {}
+    for _, scene in ipairs(only or plan.scenes) do
+        local key = scene.theme or scene.machine
+        kin[key] = kin[key] or {}
+        table.insert(kin[key], scene)
     end
     for _, scene in ipairs(only or plan.scenes) do
         local idea, star = scene.machine, scene.star
@@ -575,18 +561,6 @@ function S.compose(c, plan, v, only)
             do
                 strike = strike or h
             end
-            scene.parts = course(scene, #scene.bars - (strike and 1 or 0))
-            -- A long scene has a big strike in its middle as well. It ends the first half.
-            local middle
-            local big = #scene.bars > 5 and not act.alone and idea ~= "lasers"
-            if big and scene.stop - scene.time >= balance.scene.least and #scene.parts > 2 then
-                local turn = scene.parts[3].time
-                for _, bar in ipairs(scene.bars) do
-                    if math.abs(bar.stop - turn) < 0.05 then
-                        middle = moments(c, scene, v, 0.3, bar.time + 0.2, bar.stop - 0.2)[1]
-                    end
-                end
-            end
             local stop = strike and strike.time - 0.55 * mode.warn
                 or after and after.special and to - 0.8
                 or after and after.blast and scene.stop
@@ -608,6 +582,22 @@ function S.compose(c, plan, v, only)
                 wait = unit * max(wait / unit, ceil(S.pace / speed / unit - 0.3))
             end
             wait = unit * floor(act.wait * wait / unit + 0.5)
+            local key = scene.theme or idea
+            local lead = scene.theme and theme(plan, scene, 1).lead or S.leads[idea]
+            local phrase = Phrase.read(c, plan, kin[key], key, lead, wait, v)
+            scene.phrase = phrase
+            scene.parts = course(scene, #scene.bars - (strike and 1 or 0), phrase.bars)
+            -- A long scene has a big strike in its middle as well. It ends the first half.
+            local middle
+            local big = #scene.bars > 5 and not act.alone and idea ~= "lasers"
+            if big and scene.stop - scene.time >= balance.scene.least and #scene.parts > 1 then
+                local turn = scene.parts[min(3, #scene.parts)].time
+                for _, bar in ipairs(scene.bars) do
+                    if math.abs(bar.stop - turn) < 0.05 then
+                        middle = moments(c, scene, v, 0.3, bar.time + 0.2, bar.stop - 0.2)[1]
+                    end
+                end
+            end
             if scene.blast then
                 -- After every blow the song signs with the figure of its own melody.
                 for _, t in ipairs(plan.steps or plan.beats) do
@@ -627,12 +617,7 @@ function S.compose(c, plan, v, only)
                     end
                 end
             end
-            local list = flow(c, plan, scene, v, wait, from, stop)
-            local notes = play(c, plan, scene, v, list, wait, from, stop)
-            if notes ~= list then
-                local half = unit * max(1, ceil(0.6 * wait / unit))
-                list = bridge(notes, flow(c, plan, scene, v, half, from, stop), 0.7 * wait)
-            end
+            local list = Phrase.write(c, plan, scene, phrase, wait, not mode.soft, from, stop, v)
             if middle then
                 -- The pattern holds its breath around the strike.
                 local kept = {}
@@ -643,7 +628,7 @@ function S.compose(c, plan, v, only)
                 list = kept
             end
             local part, reached = 1, 9
-            for i, h in ipairs(list) do
+            for _, h in ipairs(list) do
                 local turned = false
                 while scene.parts[part + 1] and scene.parts[part + 1].time <= h.time + 0.05 do
                     part, turned = part + 1, true
@@ -653,19 +638,21 @@ function S.compose(c, plan, v, only)
                 emit({
                     shot = "shape",
                     unit = unit,
-                    step = i,
+                    step = h.step,
+                    sway = h.sway,
+                    long = phrase.long,
                     thin = h.thin and level < 4,
                     speed = speed,
                     gap = gap,
                     level = level,
                     -- A calm act may hold the pattern back, then nothing turns.
                     turned = turned and level > reached,
-                    theme = scene.theme and theme(plan, scene, i),
+                    theme = scene.theme and theme(plan, scene, h.step),
                 }, h.time, 0.9)
                 reached = level
             end
-            if scene.theme then
-                Themes.steer(c, scene, mode, v)
+            for _, q in ipairs(scene.shapes) do
+                Themes.place(q, mode)
             end
             local moment = scene == heart
                 and S.moment(scene, stop, balance.moment, function(t)
@@ -714,8 +701,8 @@ function S.compose(c, plan, v, only)
             -- guesses while no beams burn and long before the big strike is called.
             local ahead = Mind.lead(plan)
             -- The opening shows its pattern first. The machine guesses from its second half on.
-            local quiet = act.silent and (scene.parts[3] and scene.parts[3].time or scene.stop) - scene.time
-                or 0
+            local second = scene.parts[min(3, #scene.parts)]
+            local quiet = act.silent and (#scene.parts > 1 and second.time or scene.stop) - scene.time or 0
             for _, h in ipairs(snares(mode.guess * plan.beat, quiet + ahead + 0.3)) do
                 local free = not strike or h.time < strike.time - mode.warn - 0.6
                 free = free
@@ -951,6 +938,11 @@ local function sign(e, q, s, origin)
     end
 end
 
+-- How high the tune is where the machine of a wave stands.
+local function height(c, q, v)
+    return q.sway and 0.5 + Phrase.reach * q.sway or v(c, "tune", q.time)
+end
+
 function S.shoot(a, q, v)
     local c, e = a.chart, Machines.event(q, "shots")
     e.show, e.voice, e.core, e.shots = true, q.shot, S.core, {}
@@ -958,14 +950,14 @@ function S.shoot(a, q, v)
     e.turned = q.turned
     if q.scene.theme then
         q.voice = theme(c.plan, q.scene, q.step)
-        q.x, q.y = Themes.at(q.voice, v(c, "tune", q.time))
+        q.x, q.y = Themes.at(q.voice, height(c, q, v))
     end
     if q.shot == "sign" then
         sign(e, q, c.plan.signature, e.origin)
     elseif q.theme then
-        Themes.wave(e, q, c.plan.signature, v(c, "lead", q.time), v(c, "tune", q.time), Voices.add)
+        Themes.wave(e, q, c.plan.signature, q.slide or v(c, "lead", q.time), height(c, q, v), Voices.add)
     else
-        waves[q.machine](e, q, v(c, "lead", q.time))
+        waves[q.machine](e, q, q.slide or v(c, "lead", q.time))
     end
     return Machines.finish(c, e, v)
 end

@@ -271,36 +271,16 @@ function T.open(theme, gap)
     return theme.ways == "doors" and min(1.3 * gap, 0.26 * long) or min(1.55 * gap, 0.52 * long)
 end
 
---- Place the doors of a scene. High notes lead one way and low notes the other,
--- never further from wave to wave than the ship can follow with ease. A quick estimate
--- does not hear the melody well enough for that, so there the way swings with the bars.
-function T.steer(c, scene, mode, v)
-    local list, bars, quick = scene.shapes, scene.bars, T.quick(c)
-    local last, at
-    local function swing(t)
-        local i = 1
-        while bars[i + 1] and bars[i + 1].time <= t do
-            i = i + 1
-        end
-        local stop = bars[i + 1] and bars[i + 1].time or scene.stop
-        return 0.5 + 0.5 * sin(pi / 2 * (i - 1 + (t - bars[i].time) / max(0.1, stop - bars[i].time)))
+--- Put the ways of one wave where its phrase wants them. They swing as far as the
+-- ship can follow with ease, so nobody stands still and nobody has to rush.
+function T.place(q, mode)
+    local far = mode.steer * 430 * q.long / (2 * pi)
+    local theme = q.theme
+    if theme and theme.ways ~= "comb" then
+        local wide = span(theme) - T.open(theme, q.gap)
+        q.door = 0.5 + min(0.5, far / wide) * q.sway
     end
-    for _, q in ipairs(list) do
-        if q.theme.ways ~= "comb" then
-            local wide = span(q.theme) - T.open(q.theme, q.gap)
-            local want = quick and swing(q.time) or v(c, "tune", q.time)
-            if last then
-                local far = 0.8 * mode.steer * 430 * (q.time - at) / wide
-                if q.theme.from == "center" then
-                    -- Around the middle the way is a circle.
-                    want = last + ((want - last + 0.5) % 1 - 0.5)
-                end
-                want = last + max(-far, min(far, want - last))
-            end
-            last, at = want, q.time
-            q.door = want % 1.0000001
-        end
-    end
+    q.slide = min(far, 0.55 * (q.gap + 2 * T.stroke)) * q.sway
 end
 
 --- The front of a wave: how far a shot stays behind, from 0 to 1.
@@ -481,7 +461,7 @@ function T.wave(e, q, mark, slide, tune, add)
         local size = p[4] / n
         local spin = comb and (turned and -1 or 1) * slide / reach or 0
         -- A slanted theme turns a little further with every wave.
-        spin = spin + (comb and tilt * q.step or 0)
+        spin = spin + (comb and tilt * (q.sway and 2 * q.sway or q.step) or 0)
         for i = 0, n - 1 do
             for j = comb and -1 or 0, comb and 1 or 0 do
                 local u = (i * size + spin) % p[4] + j * T.stroke / reach

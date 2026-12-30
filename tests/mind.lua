@@ -9,7 +9,7 @@ local Habits = require("music_run.habits")
 local balance = require("music_run.balance")
 local f = assert(
     io.open(
-        "src/game/assets/mr-db010cec1c497f3a65218a597f66daabc3a1bf28f19999993d74c4d67da584d5-htdemucs-1.json"
+        "src/game/assets/mr-0f01d1cb1082ed2013121852fd2f565f3fb2194cff7c741c829226b22d91aae2-htdemucs-1.json"
     )
 )
 local raw = f:read("*a")
@@ -122,7 +122,7 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
             end
         end
     end
-    -- On Relaxed this short song only leaves time for a few guesses.
+    -- Relaxed only leaves time for a few guesses.
     local few = mode == "easy"
     assert(
         fooled >= (few and 2 or 3) and (few or stuns >= 1) and waves == 0,

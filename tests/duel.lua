@@ -148,6 +148,7 @@ do
             voice = "shape",
             motion = "Pulse",
             grazed = {},
+            core = 8,
             show = true,
             time = a.time - 0.01,
             impactTime = a.time,

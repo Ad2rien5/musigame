@@ -64,20 +64,4 @@ track.ear = ear
 local c = sim.basic(track)
 assert(c.ear and c.features.vocals[50] > 0.5 and #c.features.vocals == #levels)
 
--- Its melody is not sure enough to lead the way, so the way out swings with the bars.
-local scene = { bars = {}, shapes = {}, stop = 16 }
-for i = 1, 8 do
-    scene.bars[i] = { time = 2 * i - 2 }
-end
-for i = 1, 16 do
-    scene.shapes[i] = { theme = { from = "top", ways = "door" }, gap = 120, time = i - 1 }
-end
-Themes.steer(c, scene, { steer = 1 }, function()
-    error("the melody was asked")
-end)
-local low, high = 1, 0
-for _, q in ipairs(scene.shapes) do
-    low, high = math.min(low, q.door), math.max(high, q.door)
-end
-assert(low < 0.2 and high > 0.8)
 print("PASS ear: the quick estimate tells the voice from the music")

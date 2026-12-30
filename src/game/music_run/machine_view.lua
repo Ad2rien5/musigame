@@ -136,9 +136,9 @@ local function player(e)
     local key = scene
         and (
             scene.theme == "duet" and voice and voice.lead
-            or scene.lead
             or voice and voice.lead
             or leads[scene.machine]
+            or scene.lead
         )
     return heads[key] and key or "orb"
 end

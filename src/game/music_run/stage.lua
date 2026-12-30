@@ -2,6 +2,7 @@ local g = love.graphics
 local S = {}
 local sim = require("music_run.runtime")
 local Palette = require("music_run.palette")
+local Phrase = require("music_run.phrase")
 local Themes = require("music_run.themes")
 local balance = require("music_run.balance")
 local Power = require("music_run.power")
@@ -191,7 +192,7 @@ function S.background(a, effects)
     local x, y = 640, 360
     if now.theme and plan.themes then
         local theme = plan.themes[now.theme == "duet" and "chorus" or now.theme]
-        x, y = Themes.at(theme, sim.value(a.chart, "tune", a.time))
+        x, y = Themes.at(theme, Phrase.tune(a.chart, now, a.time, sim.value))
     end
     room(a, effects, Palette.room(plan, before))
     local r = 1400 * u * u

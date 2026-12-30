@@ -67,8 +67,8 @@ Guide.lessons = {
     {
         title = "FOOL THE MACHINE",
         text = "It learns where you flee, leans that way and closes a claw there",
-        from = 48,
-        to = 56,
+        from = 40,
+        to = 48,
         shots = { shape = true, guess = true },
         goal = 1,
         live = function(a)

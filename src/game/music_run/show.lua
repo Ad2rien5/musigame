@@ -645,7 +645,11 @@ function S.compose(c, plan, v, only)
             for _, h in ipairs(act.silent and {} or snares(mode.guess * plan.beat, ahead + 0.3)) do
                 local free = not strike or h.time < strike.time - mode.warn - 0.6
                 free = free
-                    and not (middle and h.time > middle.time - mode.warn - 0.6 and h.time < middle.time + ahead + 0.5)
+                    and not (
+                        middle
+                        and h.time > middle.time - mode.warn - 0.6
+                        and h.time < middle.time + ahead + 0.5
+                    )
                 for i, bar in ipairs(idea == "lasers" and scene.bars or {}) do
                     -- Beams burn for two bars and rest for one.
                     local rests = (i - (scene.blast and 2 or 1)) % 3 == 2

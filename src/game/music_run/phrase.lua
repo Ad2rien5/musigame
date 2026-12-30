@@ -101,7 +101,7 @@ end
 
 --- The way through moves like a dance: out and back once per phrase, so its end meets its
 -- beginning. The melody decides when it is up and when it is down.
-local function dance(c, plan, scenes, bars, v)
+local function dance(c, scenes, bars, v)
     local a, b = 0, 0
     if not Themes.quick(c) then
         for _, scene in ipairs(scenes) do
@@ -189,7 +189,7 @@ function P.read(c, plan, scenes, key, lead, wait, v)
             x.bars = 2 * x.bars
         end
         x.long = x.bars * bar
-        x.path = dance(c, plan, scenes, x.bars, v)
+        x.path = dance(c, scenes, x.bars, v)
         plan.phrases[key] = x
     end
     return x

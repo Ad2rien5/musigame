@@ -23,7 +23,7 @@ local usual = {
 -- their mode, so the stars make hardly a difference.
 local strain = { easy = 0.6, normal = 1, hell = 2.5 }
 -- Hits per minute that feel right: some, but not many. More or fewer change the next song.
-local right = { easy = 1.6, normal = 2.4 }
+local comfort = { easy = 1.6, normal = 2.4 }
 -- The prior weighs as much as this many expected hits.
 local prior, memory = 2.5, 0.93
 local log, abs = math.log, math.abs
@@ -62,7 +62,7 @@ end
 
 --- The factor for a mode, in steps that can be felt. Hell is the same for everybody.
 function H.tuned(p, mode)
-    return right[mode] and math.floor(20 * p.tuned + 0.5) / 20 or 1
+    return comfort[mode] and math.floor(20 * p.tuned + 0.5) / 20 or 1
 end
 
 --- What the player reads about it, or nothing when the song is as written.
@@ -159,7 +159,7 @@ function H.observe(p, a)
             end
         end
     end
-    local wanted = right[a.chart.mode or "normal"]
+    local wanted = comfort[a.chart.mode or "normal"]
     if wanted then
         local minutes = (a.time - a.from) / 60
         p.tuned = H.bound(p.tuned * ((count + 2) / (wanted * minutes + 2)) ^ -0.15)

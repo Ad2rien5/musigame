@@ -90,6 +90,13 @@ local function presence(c, layer, t)
     return list[math.max(1, math.min(#list, i))] or 0
 end
 
+--- Prepare the lights of a song while it loads, so the first picture is not late.
+function S.warm(c)
+    for _, layer in ipairs({ "drums", "bass", "vocals", "other" }) do
+        presence(c, layer, 0)
+    end
+end
+
 --- The song builds the room. Drums light the floor, the bass lifts the horizon, the voice
 -- fills the sky and the melody moves the lamps. Who does not play leaves a dark place.
 local function room(a, effects, k)

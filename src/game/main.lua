@@ -43,7 +43,8 @@ function love.load(args)
     s.legacyTest=args and args[1]=="--legacy"
     -- The self test plays by itself and keeps its own save folder.
     local smoke=args and args[1]=="--smoke" and require("smoke")
-    love.filesystem.setIdentity(smoke and "musigame-smoke" or "musigame")
+    local bench=args and args[1]=="--bench" and require("bench")
+    love.filesystem.setIdentity(smoke and "musigame-smoke" or bench and "musigame-bench" or "musigame")
     Profile.load(s)
     Comfort.set(s)
     love.window.setMode(1280,720,{resizable=true,minwidth=640,minheight=360})
@@ -60,6 +61,7 @@ function love.load(args)
         Profile.refresh(s)
     end
     if smoke then smoke.start(s,args[2]=="full") end
+    if bench then bench.start(s,args) end
 end
 
 local function back()

@@ -7,12 +7,27 @@
 | Rules | `for test in tests/*.lua; do lua "$test" \|\| break; done` | Patterns, contact, fairness, modes, the choices of the AI, drops, checkpoints, bundled songs |
 | Analysis | `python -m unittest discover -s tests -p 'test_*.py'` in the analyzer's environment | Features and training on made-up sound |
 | Real game | `love src/game --smoke` | Opens every bundled song and an unknown file, looks at all scenes, plays one to the result, exits with 0 or 1. Uses its own save folder |
+| Smoothness | `love src/game --bench 10 orbit nova fullscreen` | Time per picture, how evenly the world moves and what the slowest pictures did. `free` switches off waiting for the screen, `plain` the effects. Uses its own save folder |
 | Timing | `lua scripts/check_sync.lua src/game/assets/mr-*.json` | Every strike is announced and lands on a sound |
 | Style | `luacheck src/game` and `stylua --check` with the list in the workflow | |
 
 `tests/tour.lua` covers the tour, the nine stars, practice, the gamepad and the map. The self test also walks through every menu with the arrows only.
 
 Lua 5.4 or newer is needed for the first and the fourth line. `lua scripts/coach_runs.lua <map> <model>` prints what every simulated player reaches on one song, without and with the AI.
+
+## Version 18, smooth motion
+
+MacBook with an M1, full screen at 60 Hz, three bundled songs on Normal, the same places before and after:
+
+| | Before | After |
+| --- | ---: | ---: |
+| Steps of the world, 95% within | 10.7 ms of the usual one | 0.7 ms |
+| Search for a way out, mean of 745 | 6.6 ms | 2.7 ms |
+| First picture of a run in plain Lua | 17 to 21 ms | below 1 ms |
+
+- The sound card tells the time in steps of about 10.7 ms. The world followed them, so it moved by 10.7 or by 21.3 ms and never by the 16.7 ms of a picture. That was the shaking. `clock.lua` runs on evenly and leans toward the sound.
+- The search gave the same answer 745 times out of 745.
+- A picture costs about 3 ms, 15 draw calls. Drawing was not the problem, so it stayed as it is.
 
 ## Version 18, the voice and harder modes
 

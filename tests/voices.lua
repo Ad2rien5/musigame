@@ -43,7 +43,8 @@ local f = assert(
 )
 local c = M.compile(J.decode(f:read("*a")))
 f:close()
--- Before a chorus the world holds its breath and starts again without a jump.
+-- Before a chorus the world nearly holds its breath and starts again without a jump. It
+-- never stands still, because that looks like a game that hangs.
 do
     local function clock(t)
         return M.value(c, "flowClock", t)
@@ -55,9 +56,9 @@ do
         local from = math.max(beats[#beats], s.time - 0.8)
         if s.style.name == "chorus" and before.style.name ~= "chorus" and s.time - from > 0.2 then
             seen = seen + 1
-            assert(
-                clock(s.time - 0.05) - clock(from + 0.05) < 1e-6 and clock(s.time + 0.4) > clock(s.time) + 0.1
-            )
+            local flown = clock(s.time) - clock(from)
+            assert(flown > 0 and flown < 0.6 * (s.time - from), "no slow motion before a chorus")
+            assert(clock(s.time + 0.4) > clock(s.time) + 0.1)
             assert(M.value(c, "hush", (from + s.time) / 2) > 0.5)
         end
     end

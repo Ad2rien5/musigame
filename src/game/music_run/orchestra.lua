@@ -73,10 +73,12 @@ local function stage(plan, list, least, most)
     return scenes
 end
 
---- Before the song opens up everything hangs in the air for one beat and does no
--- harm. On the first beat of the hot scene it all takes off together.
+--- Before the song opens up everything slows down for one beat and does no harm. On the
+-- first beat of the hot scene it all takes off together. It never stops completely, because
+-- a picture that stands still looks like a game that hangs.
 local function hang(c, plan, scenes)
     plan.hangs = {}
+    local pace = {}
     local still, clock = c.features.hush, c.features.flowClock
     for i = 2, #scenes do
         local s, before = scenes[i], scenes[i - 1]
@@ -87,16 +89,17 @@ local function hang(c, plan, scenes)
                 plan.hangs[#plan.hangs + 1] = { from = from, to = s.time }
                 for k = 1 + math.ceil(from * c.fps), math.floor(s.time * c.fps) do
                     still[k] = 1
+                    pace[k] = math.max(0.16, 1 - 4 * (k / c.fps - from) / (s.time - from))
                 end
             end
         end
     end
-    -- The world stops for good here. It never has to catch up.
+    -- What is lost here is lost for good. The world never has to catch up.
     local last, now = clock[1], clock[1]
     for k = 2, #clock do
         local gain = clock[k] - last
         last = clock[k]
-        now = now + (still[k] > 0 and 0 or gain)
+        now = now + gain * (pace[k] or still[k] > 0 and 0 or 1)
         clock[k] = now
     end
 end

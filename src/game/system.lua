@@ -109,7 +109,8 @@ function S.analyzer(kind)
 end
 
 --- A command that runs one analyzer script inside the save folder. `words` are
--- fixed options and validated file names, never something a person typed.
+-- fixed options and validated file names, never something a person typed. It gives way to
+-- the game, because the player may already be in a run.
 function S.command(env, script, words)
     local name = love.system.getOS()
     local home = homes[name]
@@ -123,6 +124,7 @@ function S.command(env, script, words)
         windows and "cd /d" or "cd",
         home.save:format(folder),
         "&&",
+        windows and 'start "" /b /wait /belownormal' or "nice -n 15",
         root .. python(env):gsub("/", slash) .. '"',
         root .. script .. '"',
         words,

@@ -9,6 +9,7 @@ local System = require("system")
 local Themes = require("music_run.themes")
 local Tour = require("music_run.tour")
 local Practice = require("music_run.practice")
+local Clock = require("music_run.clock")
 local Pad = require("front.pad")
 local begin
 local job
@@ -137,6 +138,7 @@ local function ready(s, c)
     c.personal = s.fitted.factor
     r.fitted = Habits.told(c.personal)
     r.chart = Runtime.compile(c, s.track.bossStage)
+    require("music_run.stage").warm(c)
     r.start = c.plan.start
     s.track.card = require("music_run.campaign").describe(c.plan)
     if not s.track.id then
@@ -503,7 +505,9 @@ function Run.update(s, dt)
         end
         -- The world waits for the sound: what is heard now is what happens now.
         local late = (s.delay or 0) / 1000
-        local t = source:tell("seconds") - late
+        r.clock = r.clock or Clock.new()
+        local t = Clock.step(r.clock, source:tell("seconds"), dt, source.getPitch and source:getPitch())
+            - late
         if not source:isPlaying() then
             if a.time + late + dt + 0.2 < s.track.duration then
                 r.mode = "interrupted"

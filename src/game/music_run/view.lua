@@ -351,7 +351,7 @@ return function(s)
     local score = a.score
     -- Lives and power are drawn around the ship. The rest of the picture belongs to the song.
     local pulse = sim.value(a.chart, "pulse", t)
-    local x1, y1, x2, y2 = Screen.bounds()
+    local _, y1, x2, y2 = Screen.bounds()
     if not r.guide and not r.practice then
         thread(a, r.start)
         -- The score is quiet and lights up when something gave points.

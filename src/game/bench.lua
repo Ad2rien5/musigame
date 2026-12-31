@@ -22,9 +22,9 @@ end
 
 --- Numbers of one song. `frames` holds one entry per picture.
 local function report(name, frames)
-    local whole, work, show, steps, calls, still, slow = {}, {}, {}, {}, 0, 0, 0
+    local whole, work, steps, calls, still, slow = {}, {}, {}, 0, 0, 0
     for i, f in ipairs(frames) do
-        whole[i], work[i], show[i] = f.whole, f.update + f.draw, f.show
+        whole[i], work[i] = f.whole, f.update + f.draw
         steps[i] = f.step
         still = still + (f.step < 1 and 1 or 0)
         slow = slow + (f.whole > 25 and 1 or 0)
@@ -95,7 +95,7 @@ function B.start(s, args)
     if #songs == 0 then
         songs = { "orbit", "complex", "nova" }
     end
-    local update, draw, present, down = love.update, love.draw, love.graphics.present, love.keyboard.isDown
+    local update, draw, present = love.update, love.draw, love.graphics.present
     local now, frames, last, arena, index = {}, nil, nil, nil, 0
     love.focus = nil
     love.errorhandler = function(text)

@@ -13,7 +13,7 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 - [ ] Playtest practice: is the right part chosen, does slowing down help?
 - [ ] Try the game with a real gamepad and show the colors to somebody who is color-blind.
 - [x] Try MuScriptor small for real notes. It did not beat today's analysis on real recordings, so it was not added. The numbers are in the history, section 36.
-- [ ] Try Basic Pitch for notes if the voice rules turn out too rough. A new model has to beat them on the same songs and stays optional.
+- [ ] Let Basic Pitch time the notes of the other instruments. It beat today's analysis there, see the history, section 37. It stays optional, and bass, drums and voice stay as they are.
 - [ ] Playtest the phrases: is the drum heard in the big waves, is a pattern known when it repeats, does dodging flow?
 - [ ] Playtest the ring that fills by itself: can the player only dodge now, and does pressing Space still feel earned?
 - [ ] Playtest the fitted modes with other people: are Relaxed and Normal right, is "Tuned to you" noticed and fair?

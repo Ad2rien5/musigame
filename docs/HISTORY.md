@@ -358,6 +358,19 @@ MuScriptor small writes down the notes of every instrument. It would have to bea
 - The measure favors today's analysis: both listen for sudden sound, and today's threshold was chosen per clip. The real notes of the recordings are not known, so pitches could only be checked on the synthetic pieces.
 - The gain for the other instruments is too small and uneven to ask every player for a second environment, a download of 412 MB and an account.
 
+### 37. A small model for one layer
+
+Basic Pitch is 0.2 MB, free to use (Apache 2.0) and needs no account. Tried on the same clips, on the separated stems. One setting for all songs, chosen each time without the song it is scored on.
+
+| Layer | Clips | Today | Model | Model better in |
+| --- | ---: | ---: | ---: | ---: |
+| Other instruments | 16 | 0.60 | 0.69 | 12 |
+| Bass | 11 | 0.57 | 0.43 | 3 |
+| Voice | 3 | 0.49 | 0.31 | 1 |
+| Melody, synthetic | 5 | 0.56 | 0.73 | 3 |
+
+It passes for the other instruments only and never came back empty or with thousands of notes. A clip of 25 seconds takes about a second. Its pitches are not reliable when several instruments share a stem (0.23 to 0.39 right on three of the five synthetic pieces), so only the moments of its notes are worth using. It is not in the game yet.
+
 ## Version 17
 
 ### Version 17 timing checks

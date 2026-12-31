@@ -616,8 +616,8 @@ function S.compose(c, plan, v, only)
                 -- Lines need air between them, or they melt into single dots.
                 wait = unit * max(wait / unit, ceil(S.pace / speed / unit - 0.3))
             end
-            local rests = act.wait * (scene.sung == "all" and balance.sung.wait or 1)
-            wait = unit * max(1, floor(rests * wait / unit / (c.personal or 1) + 0.5))
+            local slower = act.wait * (scene.sung == "all" and balance.sung.wait or 1)
+            wait = unit * max(1, floor(slower * wait / unit / (c.personal or 1) + 0.5))
             local key = scene.theme == "duet" and "chorus" or scene.theme or idea
             local lead = scene.theme and theme(plan, scene).lead or S.leads[idea]
             local phrase = Phrase.read(c, plan, kin[key], key, lead, wait, v)

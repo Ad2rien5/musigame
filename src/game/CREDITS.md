@@ -1,6 +1,6 @@
 # Musigame recording credits
 
-The maps of all bundled songs (`assets/mr-*.json`) were generated from the bundled audio with [Demucs](https://github.com/facebookresearch/demucs), [librosa](https://librosa.org/) and [Beat This!](https://github.com/CPJKU/beat_this). They hold timings and levels, no audio and no model weights.
+The maps of all bundled songs (`assets/mr-*.json`) were generated from the bundled audio with [Demucs](https://github.com/facebookresearch/demucs), [librosa](https://librosa.org/), [Beat This!](https://github.com/CPJKU/beat_this) and [Basic Pitch](https://github.com/spotify/basic-pitch). They hold timings and levels, no audio and no model weights.
 
 - [Pompeii](https://freemusicarchive.org/music/Josh_Woodward/Ashes/JoshWoodward-Ashes-09-Pompeii/) by Josh Woodward and [2012](https://freemusicarchive.org/music/Kellee_Maize/Owl_Time/02__Kellee_Maize__2012__Owl_TIme__FROSTWIRECOM_FROSTCLICKCOM__CREATIVE_COMMONS_1356) by Kellee Maize, via Free Music Archive. [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Converted from MP3 to OGG Vorbis.
 - [Monkeys Spinning Monkeys](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400011) and [Cloud Dancer](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2300007) by Kevin MacLeod (incompetech.com). [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Converted from MP3 to OGG Vorbis.

@@ -164,10 +164,16 @@ function G.lead(c, scene, key, v)
     return loud(key) > 0.05 and key or nil
 end
 
+--- The curve that tells best when an instrument plays a note.
+function G.curve(c, key)
+    return key == "other" and c.features.played and "played" or key
+end
+
 --- The notes of one instrument on the half steps of the song. A note that comes
 -- back in most bars counts more, because the ear already waits for it.
 function G.part(c, plan, scene, v, key)
     local steps, list, sums, count = plan.steps or {}, {}, {}, {}
+    key = G.curve(c, key)
     for i = 1, #steps - 1 do
         local long = steps[i + 1] - steps[i]
         for k = 0, long < 1.6 * plan.unit and 1 or -1 do

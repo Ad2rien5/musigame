@@ -1,7 +1,8 @@
 """Install the optional full song analysis on Windows, macOS or Linux.
 
-    python scripts/setup_analyzer.py               drums, bass, voice and beats
+    python scripts/setup_analyzer.py               drums, bass, voice, beats and notes
     python scripts/setup_analyzer.py --no-beats    without the beat model
+    python scripts/setup_analyzer.py --no-notes    without the note model
     python scripts/setup_analyzer.py --structure   experimental song sections
 
 The game never needs it. Without it, an unknown song starts from a quick estimate.
@@ -48,9 +49,19 @@ def extra(name, package):
     run(python(name), "-m", "pip", "install", "--no-cache-dir", package)
 
 
+def melody():
+    """The small model for notes. Only its weights are used, so its many packages stay away."""
+    try:
+        run(python(), "-m", "pip", "install", "--no-cache-dir", "onnxruntime==1.20.1")
+        run(python(), "-m", "pip", "install", "--no-cache-dir", "--no-deps", "basic-pitch==0.4.0")
+    except subprocess.CalledProcessError:
+        print("The note model could not be installed. Everything else works without it.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--no-beats", action="store_true")
+    parser.add_argument("--no-notes", action="store_true")
     parser.add_argument("--structure", action="store_true")
     args = parser.parse_args()
     if sys.version_info[:2] not in {(3, 11), (3, 12)}:
@@ -65,7 +76,9 @@ def main():
         install += ["--extra-index-url", "https://download.pytorch.org/whl/cpu"]
     run(*install)
     run(python(), "-c", "from demucs.pretrained import get_model; print(get_model('htdemucs').sources)")
-    for name in ("places.py", "analyze.py", "timeline.py"):
+    if not args.no_notes:
+        melody()
+    for name in ("places.py", "analyze.py", "notes.py", "timeline.py"):
         shutil.copyfile(ROOT / "analysis" / name, TOOLS / name)
     if not args.no_beats:
         extra("beat17", "beat-this==1.1.0")

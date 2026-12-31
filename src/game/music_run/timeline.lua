@@ -73,6 +73,14 @@ function T.attach(c, path)
         c.beats, c.downbeats, c.bpm = b.beats, b.downbeats, b.bpm
         c.beatModel, c.regularity = "Beat This!", b.regularity
     end)
+    -- When the melody instruments play their notes. Loudness stands in where nobody listened.
+    local heard, n = pcall(function()
+        local n = c.notes or layer("notes")
+        times(n.times, c.duration)
+        assert(#n.sure == #n.times)
+        return n
+    end)
+    c.notes = heard and n or nil
     pcall(function()
         local s = layer("structure")
         local sections, last = {}, 0

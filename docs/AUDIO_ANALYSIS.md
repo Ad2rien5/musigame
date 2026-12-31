@@ -5,10 +5,11 @@ A song map is a list of curves with 25 values per second, all from 0 to 1, plus 
 | Map | Made by | Knows |
 | --- | --- | --- |
 | Full | `analysis/analyze.py` with Demucs, optional | Drums, bass, voice and the rest separately, pitch of the voice |
+| Notes | `analysis/notes.py` with Basic Pitch, optional | When guitars, keys and strings play a note |
 | Beats | `analysis/timeline.py` with Beat This!, optional | Beats and bar starts |
 | Quick estimate | `audio/analyze.lua` and `audio/melody.lua`, always there | Three bands, onsets, tempo, a rough voice and melody |
 
-The 14 bundled songs carry their full map and beats, so nobody needs Python for them.
+The 14 bundled songs carry their full map, beats and notes, so nobody needs Python for them.
 
 ## Full map
 
@@ -17,6 +18,12 @@ The 14 bundled songs carry their full map and beats, so nobody needs Python for 
 3. Kick, snare and hi-hat from the change in three bands of the drum layer. This is an estimate by frequency, not a transcription.
 4. Pitch from the strongest peak of the voice, smoothed. Without a voice the brightness of the other instruments stands in.
 5. Phrases by similarity of harmony and rhythm. A phrase that returns keeps its number.
+
+## Notes
+
+Loudness misses a note that starts while others still sound, as in a chord on a piano. Basic Pitch by Spotify, a model of 0.2 MB under Apache 2.0, hears it. It listens to the layer of the other instruments only, and only the moments of the notes are used. On 25-second clips of 16 free songs the agreement with the attacks in that layer rose from 0.60 to 0.72, better in 13 of them. On bass and voice it was worse, so those stay with loudness. Its pitches are often wrong when several instruments share the layer. The [history](HISTORY.md) has the comparison.
+
+`runtime.lua` turns the notes into the curve `played`, which jumps up at every note as high as it is sure and loud. A song without notes uses the loudness as before. `voice.lua` also joins the notes to lines, which the machine plays where nobody sings.
 
 ## Beats
 

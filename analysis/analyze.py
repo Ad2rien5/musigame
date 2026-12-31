@@ -269,6 +269,17 @@ def arrange(chart):
     return chart
 
 
+def melody(stems):
+    """The notes of the melody instruments, if their model is installed. Never needed."""
+    try:
+        import notes
+
+        return notes.read(stems["other"], RATE)
+    except Exception as error:
+        print("No notes:", error, file=sys.stderr)
+        return None
+
+
 def main(source, target):
     progress(1)
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
@@ -277,6 +288,9 @@ def main(source, target):
     progress(93)
     result = compose(layers, chroma, len(stems["bass"]) / RATE)
     result.update(audioId=digest, device=device)
+    notes = melody(stems)
+    if notes:
+        result["notes"] = notes
     tmp = target.with_suffix(".tmp")
     tmp.write_text(json.dumps(result, allow_nan=False, separators=(",", ":")))
     os.replace(tmp, target)

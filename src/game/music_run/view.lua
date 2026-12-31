@@ -15,48 +15,37 @@ local Orchestra = require("music_run.orchestra")
 local MachineView = require("music_run.machine_view")
 local Glow = require("front.glow")
 local Sparks = require("front.sparks")
+local Making = require("front.making")
+local Tour = require("music_run.tour")
+local Practice = require("music_run.practice")
 local function card(x, y, w, h)
     g.setColor(0.075, 0.085, 0.16)
     g.rectangle("fill", x, y, w, h, 10)
 end
-local function selection(_, r)
+local function selection(s, r)
     -- Prepare every picture now, so the first bar never stutters.
     MachineView.warm()
     Glow.warm()
+    local name = s.track.name
     if r.mode == "design" then
         -- The AI at work: what it hears and how far it is.
-        local tried = r.tried or 0
-        label(36, "Designing the attacks of this song", 0, 257, mint, 1280)
-        label(
-            19,
-            r.heard == "balance" and "It fits the song to all three modes"
-                or r.heard and "It hears " .. r.heard
-                or "It listens to the song",
-            0,
-            317,
-            dim,
-            1280
+        local tried, fitting = r.tried or 0, r.heard == "balance"
+        Making.draw(
+            name,
+            fitting and 4 or 3,
+            fitting and 0.5 or tried / 240,
+            fitting and "Simulated players play the whole song on every mode"
+                or tried > 1 and string.format(
+                    "%s%d attacks tried so far",
+                    r.heard and "It hears " .. r.heard .. "   ·   " or "",
+                    tried
+                )
+                or "",
+            "Enter   Start now with known machines          Esc   Back"
         )
-        card(260, 363, 760, 8)
-        g.setColor(mint)
-        g.rectangle("fill", 260, 363, 760 * math.min(1, tried / 240), 8)
-        label(16, "Simulated players tried " .. tried .. " attacks", 0, 388, dim, 1280)
-        label(16, "Enter   Start now with known machines        Esc   Menu", 0, 440, dim, 1280)
         return
     end
-    label(36, "Preparing your run", 0, 257, mint, 1280)
-    label(
-        19,
-        r.mode == "busy" and "Waiting for analysis" or "Separating audio   /   " .. r.progress .. "%",
-        0,
-        317,
-        dim,
-        1280
-    )
-    card(260, 363, 760, 8)
-    g.setColor(mint)
-    g.rectangle("fill", 260, 363, 7.6 * r.progress, 8)
-    label(16, "Starting shortly with available analysis        Esc   Menu", 0, 420, dim, 1280)
+    Making.draw(name, 2, 1, "The full analysis goes on in the background", "Esc   Back")
 end
 
 --- The camera answers strong moments. It follows song time, so pausing holds it.
@@ -114,7 +103,7 @@ local function field(s, a)
     local since = r.hit and t - r.hit + (r.ending and r.ending.age or r.mode == "play" and 0 or 1) or 9
     if since < 0.38 then
         local u = since / 0.38
-        g.setColor(1, 0.1, 0.25, 0.3 * (1 - u))
+        g.setColor(1, 0.1, 0.25, 0.3 * require("front.comfort").flash * (1 - u))
         g.rectangle("fill", 64, 72, 1152, 576)
         g.setColor(1, 0.35, 0.4, 1 - u)
         g.setLineWidth(4)
@@ -168,9 +157,38 @@ local function lesson(r, pulse)
     label(14, "R   Again      Esc   Menu", 1040, 697, dim, 206, "right")
 end
 
+--- Practice: how many clean rounds in a row, how far this one is and how fast it goes.
+local function rounds(r, a)
+    local p = r.practice
+    g.setColor(0.024, 0.024, 0.079, 0.94)
+    g.rectangle("fill", 0, 664, 1280, 56)
+    label(24, "PRACTICE", 34, 671, mint)
+    label(
+        14,
+        Practice.speeds[p.speed] == 1 and "Full speed"
+            or math.floor(100 * Practice.speeds[p.speed]) .. "% speed",
+        34,
+        699,
+        dim
+    )
+    local text = p.hurt > 0
+            and "Hit " .. p.hurt .. (p.hurt == 1 and " time" or " times") .. ". The next round starts fresh"
+        or p.known and "You know this part. R plays the song from the start"
+        or "Get through it without a hit, " .. Practice.goal .. " times in a row"
+    label(19, text, 240, 671, p.hurt > 0 and pink or p.known and mint or nil, 780)
+    for i = 1, Practice.goal do
+        menu.tick(630 + 26 * (i - 1), 706, i <= p.clean and mint or nil)
+    end
+    g.setColor(mint[1], mint[2], mint[3], 0.8)
+    g.rectangle("fill", 0, 662, 1280 * math.max(0, math.min(1, (a.time - p.from) / (p.to - p.from))), 3)
+    label(14, "Q / E   Slower / faster", 1020, 674, dim, 226, "right")
+    label(14, "R   Song      Esc   Pause", 1020, 697, dim, 226, "right")
+end
+
 --- The three stars of the song, the run on one map, one sentence and the next goal.
 local function result(r, a)
     local m, score, plan = a.memory, a.score, a.chart.plan
+    local shown = r.shown or 9
     local Score, Power = require("music_run.score"), require("music_run.power")
     g.setColor(0.02, 0.02, 0.06, 0.62)
     g.rectangle("fill", 0, 0, 1280, 720)
@@ -184,7 +202,8 @@ local function result(r, a)
         )
     end
     label(24, title, 170, 106, r.mode == "won" and mint or pink, 940)
-    label(52, string.format("%d", math.floor(score.points)), 170, 138, nil, 940)
+    local rolled = 1 - (1 - math.min(1, shown / 1.2)) ^ 3
+    label(52, string.format("%d", math.floor(score.points * rolled)), 170, 138, nil, 940)
     local best = r.mode == "won" and score.points >= r.best and "New best" or "Best  " .. math.floor(r.best)
     best = (r.freshStar and "New star      " or "") .. best
     label(16, balance.modes[a.chart.mode or "normal"].name .. "      " .. best, 170, 204, dim, 940)
@@ -202,7 +221,15 @@ local function result(r, a)
     for i, x in ipairs(list) do
         local px = 640 + (i - 2) * 250
         -- A star of this run shines, one from an earlier run is kept, the others wait.
-        menu.star(px, 262, 27, all[x[1]] and gold or nil, now[x[1]])
+        -- They come one after the other.
+        local u = now[x[1]] and math.max(0, math.min(1, (shown - 0.35 * i) / 0.25)) or 1
+        menu.star(
+            px,
+            262,
+            27 * (1 + 0.6 * math.sin(math.pi * u)),
+            all[x[1]] and u > 0 and gold or nil,
+            now[x[1]] and u > 0
+        )
         label(16, x[2], px - 120, 297, all[x[1]] and nil or dim, 240)
         label(
             14,
@@ -252,12 +279,29 @@ local function result(r, a)
     -- What the AI learned about the player, or where the hits came from if there were many.
     local story = m.hits < 3 and require("music_run.mind").story(a) or require("music_run.report").comment(a)
     label(16, story, 190, 500, { 0.78, 0.7, 1 }, 900)
-    label(19, Score.next(a, all), 190, 536, gold, 900)
-    local keys = r.mode == "lost"
-            and #m.checkpoints > 1
-            and "Enter   Checkpoint      R   Restart      Esc   Menu"
-        or "R   Play again      Esc   Menu"
-    label(16, keys .. (r.unsaved and "      Score not saved" or ""), 170, 588, dim, 940)
+    label(19, Score.next(a, all), 190, 528, gold, 900)
+    local task = r.task
+    if task then
+        -- The boss of a city asks for one thing more.
+        local text = task.fresh and Tour.cities[task.city].name:upper() .. " PASSED"
+            or string.format("%s   ·   %d of %d", task.text, task.n, task.goal)
+        menu.tick(644 - 0.5 * menu.width(16, text) - 18, 567, task.passed and mint or nil)
+        label(16, text, 190, 558, task.passed and mint or nil, 900)
+    end
+    local keys = {}
+    keys[1] = r.mode == "won" and "Enter   Continue" or #m.checkpoints > 1 and "Enter   Checkpoint" or nil
+    keys[#keys + 1] = "R   Again"
+    keys[#keys + 1] = r.weak and "P   Practice the hard part" or nil
+    keys[#keys + 1] = "L   Next mode"
+    keys[#keys + 1] = "Esc   Back"
+    label(
+        16,
+        table.concat(keys, "        ") .. (r.unsaved and "      Score not saved" or ""),
+        170,
+        596,
+        dim,
+        940
+    )
 end
 
 return function(s)
@@ -312,7 +356,7 @@ return function(s)
             "left"
         )
     end
-    if not r.guide then
+    if not r.guide and not r.practice then
         thread(a, r.start)
     end
     label(24, string.format("%d", math.floor(score.points)), 990, 20, { 0.95, 0.97, 1, 0.85 }, 226, "right")
@@ -322,14 +366,14 @@ return function(s)
     if r.mode == "play" then
         if r.f2 then
             MachineView.rhythm(a)
-        elseif not r.guide then
+        elseif not r.guide and not r.practice then
             local title, text, color, alpha = MachineView.message(a)
             if title then
                 label(24, title, 240, 674, { color[1], color[2], color[3], alpha }, 800)
                 label(14, text, 240, 702, { 1, 1, 1, 0.85 * alpha }, 800)
             end
         end
-    elseif r.mode == "count" and not r.note then
+    elseif r.mode == "count" and not r.note and not r.practice then
         label(14, "Esc   Pause      /      R   Again      /      4   Music", 240, 686, dim, 800)
     end
     local scene = Orchestra.scene(a.chart.plan, t)
@@ -444,6 +488,8 @@ return function(s)
     end
     if r.guide and r.mode == "play" then
         lesson(r, pulse)
+    elseif r.practice then
+        rounds(r, a)
     end
     if r.mode == "count" then
         local bpm = math.max(1, a.chart.bpm or 120)
@@ -455,6 +501,18 @@ return function(s)
         g.setLineWidth(3)
         g.circle("line", 640, 360, 77 + 9 * k)
         label(74, tostring(math.ceil(r.count)), 520, 312, mint, 240)
+        if not r.practice then
+            label(24, menu.fit(24, s.track.name, 700), 0, 196, nil, 1280)
+            local _, goal, task = Tour.task(s.track.id, a)
+            label(
+                16,
+                goal and "Boss of the city   ·   " .. task or balance.modes[a.chart.mode or "normal"].name,
+                0,
+                230,
+                goal and gold or dim,
+                1280
+            )
+        end
         label(16, "WASD   Move          SPACE   Strike when your ring is full", 340, 466, mint, 600)
         if r.note then
             label(16, r.note, 0, 520, gold, 1280)
@@ -474,8 +532,8 @@ return function(s)
         label(36, r.mode == "interrupted" and "Audio interrupted" or "PAUSED", 356, 302, mint, 568)
         label(
             16,
-            r.mode == "interrupted" and "R   Again      Esc   Menu"
-                or "Enter   Resume      R   Again      Esc   Menu",
+            r.mode == "interrupted" and "R   Again      Esc   Back"
+                or "Enter   Resume      R   Again      Esc   Back",
             356,
             384,
             nil,

@@ -1,7 +1,7 @@
 local json=require("vendor.json")
 local Profile={}
 local defaults={level="Normal",mode="easy",effects=true,shake=true,adaptive=true,director=true,habits=true,aiVersion=18,
-    rhythmVolume=40,volume=70,sfx=50,delay=0,fullscreen=false,taught=false,tutorialVersion=0}
+    rhythmVolume=40,volume=70,sfx=50,delay=0,flashes=true,colors=false,fullscreen=false,taught=false,tutorialVersion=0}
 local function read(path)
     local ok,value=pcall(json.decode,love.filesystem.read(path) or "{}")
     return ok and type(value)=="table" and value or {}

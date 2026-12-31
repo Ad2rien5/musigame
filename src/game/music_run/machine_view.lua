@@ -9,6 +9,7 @@ local Orchestra = require("music_run.orchestra")
 local Coach = require("music_run.coach")
 local Palette = require("music_run.palette")
 local Signature = require("music_run.signature")
+local Comfort = require("front.comfort")
 local balance = require("music_run.balance")
 local leads = require("music_run.show").leads
 local label = require("front.menu").label
@@ -487,7 +488,7 @@ local function wreck(a)
     if t < 2.2 then
         local plan = a.chart.plan
         local h, u = Body.heart(a, Orchestra.scene(plan, a.broken) or plan.last), t / 2.2
-        g.setColor(1, 1, 1, 0.5 * math.max(0, 1 - t / 0.25))
+        g.setColor(1, 1, 1, 0.5 * Comfort.flash * math.max(0, 1 - t / 0.25))
         g.rectangle("fill", 64, 72, 1152, 576)
         for k = 0, 2 do
             g.setColor(1, 0.97, 1, 0.8 * math.max(0, 1 - 1.4 * u))
@@ -525,7 +526,7 @@ local function blast(a)
     local h, k = Body.heart(a, scene), b.power / 100
     if t < 0.5 then
         local u = t / 0.5
-        g.setColor(0.8, 1, 0.95, (0.08 + 0.18 * k) * (1 - u) ^ 2)
+        g.setColor(0.8, 1, 0.95, Comfort.flash * (0.08 + 0.18 * k) * (1 - u) ^ 2)
         g.rectangle("fill", 64, 72, 1152, 576)
         for i = 0, 2 do
             tint(mint, (0.35 + 0.6 * k) * (1 - u) * (1 - 0.3 * i))
@@ -781,7 +782,7 @@ function V.scene(a)
     end
     local before = a.chart.plan.scenes[scene.index - 1]
     if before and scene.heat - before.heat > 0.18 and t - scene.time < 0.35 then
-        g.setColor(0.75, 0.6, 1, 0.45 * (1 - (t - scene.time) / 0.35))
+        g.setColor(0.75, 0.6, 1, 0.45 * Comfort.flash * (1 - (t - scene.time) / 0.35))
         g.rectangle("fill", 64, 72, 1152, 576)
     end
     if off and t > scene.clear then
@@ -798,6 +799,11 @@ function V.scene(a)
     g.setLineWidth(2 + 2 * sim.value(a.chart, "bass", t))
     g.rectangle("line", 64, 72, 1152, 576, 6)
     local size = math.min(1, (t - scene.time) / 0.7, (scene.stop - t) / 0.4)
+    if a.entrance and scene.time <= a.from + 0.7 then
+        -- During the countdown it comes in from above its size and settles.
+        local u = math.min(1, a.entrance)
+        size = math.min(1 + 0.5 * (1 - u) ^ 2, 2.5 * u, (scene.stop - t) / 0.4)
+    end
     if size > 0 then
         Body.draw(a, scene, size, pulse)
     end

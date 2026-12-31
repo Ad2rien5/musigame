@@ -38,7 +38,12 @@ love = {
             if name == "collection.json" then
                 return json.encode(rows)
             end
-            return "invalid"
+            local f = name:find("^assets/") and io.open("src/game/" .. name, "rb")
+            local bytes = f and f:read("*a")
+            if f then
+                f:close()
+            end
+            return bytes or "invalid"
         end,
         getInfo = function()
             return nil
@@ -48,9 +53,13 @@ love = {
 local lib = require("library")
 local s = { popular = true, links = { missing = "no-such-file.mp3" }, favorites = {}, recent = {} }
 lib.refresh(s, 1)
-assert(#s.catalog == 0)
+-- Without own songs the bundled ones are there, and nothing else.
+assert(#s.catalog == 14 and not s.catalog[1].localFile)
 rows[1] = { artist = "A", name = "B", path = path, audioId = "abc" }
-s.links.extra = path
+s.links.extra, s.filter = path, 0
 lib.refresh(s, 1)
-assert(#s.catalog == 1 and s.catalog[1].name == "B")
+assert(#s.catalog == 15 and s.catalog[1].name == "B" and s.catalog[1].localFile)
+s.filter = 1
+lib.refresh(s, 1)
+assert(s.filterName == "My songs" and #s.catalog == 1)
 print("PASS: model files, habits of movement, local library and fallback")

@@ -26,7 +26,7 @@ local songs={
     {"Suspus","Ceza","Rap"},{"Dönence","Barış Manço","Rock"},
     {"Antidepresan","Mert Demir & Mabel Matiz","Pop"},{"Everyway That I Can","Sertab Erener","Pop"}
 }
-local filters={"All","Favorites","Recent","Classical","Rock","Metal","EDM","Pop","Rap","Latin","Ragtime"}
+local filters={"All","My songs","Favorites","Recent","Classical","Rock","Metal","EDM","Pop","Rap","Latin","Ragtime"}
 function Library.refresh(s,step)
     local entries={}
     if not s.popular then
@@ -59,6 +59,10 @@ function Library.refresh(s,step)
     for id,path in pairs(s.links) do
         if type(id)=="string" then add(id,id,"Local","Auto",path) end
     end
+    -- The own songs come first, the bundled ones after them.
+    if s.popular then
+        for _,e in ipairs(Tracks.catalog()) do entries[#entries+1]=e end
+    end
     require("music_run.campaign").order(s,entries)
     if #entries==0 then
         s.catalog,s.cursor,s.filterName={},1,"My music"
@@ -71,10 +75,10 @@ function Library.refresh(s,step)
         local recent={}
         for i,k in ipairs(s.recent) do recent[k]=i end
         for _,e in ipairs(entries) do
-            if s.filter==1 or (s.filter==2 and s.favorites[e.id]) or (s.filter==3 and recent[e.id])
+            if s.filter==1 or (s.filter==2 and e.localFile) or (s.filter==3 and s.favorites[e.id]) or (s.filter==4 and recent[e.id])
                 or s.filterName==e.genre then table.insert(s.catalog,e) end
         end
-        if s.filter==3 then table.sort(s.catalog,function(a,b) return recent[a.id]<recent[b.id] end) end
+        if s.filter==4 then table.sort(s.catalog,function(a,b) return recent[a.id]<recent[b.id] end) end
     until #s.catalog>0
     s.cursor=1
 end

@@ -41,6 +41,9 @@ local function script(s, full)
         end
     end
     local function picture(name)
+        wait(function()
+            return s.fade == 0
+        end, "a clear picture")
         love.graphics.captureScreenshot("smoke-" .. name .. ".png")
         coroutine.yield()
         coroutine.yield()
@@ -107,10 +110,61 @@ local function script(s, full)
         return s.state == "menu"
     end, "menu")
     s.effects, s.shake = true, true
+    local function press(...)
+        for _, key in ipairs({ ... }) do
+            love.keypressed(key)
+            coroutine.yield()
+        end
+    end
     picture("menu")
-    love.keypressed("return")
-    visit(s.track.id, true)
+    -- Through every screen and back, with the arrows only.
+    press("down", "return")
+    assert(s.state == "songs" and #s.catalog >= 14, "no songs")
+    press("down", "down", "right")
+    picture("songs")
+    press("escape", "down", "return")
+    assert(s.state == "tour", "no tour")
+    picture("tour")
+    press("right", "down", "escape", "down", "down", "return")
+    assert(s.state == "settings", "no settings")
+    local colors = s.colors
+    press("tab", "down", "down", "down", "down", "return")
+    assert(s.colors ~= colors, "the colors do not change")
+    picture("settings")
+    press("return", "escape", "down")
+    assert(s.state == "menu" and s.focus == 1, "lost in the menu")
+    s.mode = "easy"
+    press("return")
+    local first = visit(s.track.id, true)
+    -- One hit is enough to practice the bars around it.
+    local marks = first.arena.memory.marks or {}
+    marks[#marks + 1] = { kind = "hit", time = first.start + 20 }
+    first.arena.memory.marks = marks
+    press("p")
+    assert(first.practice and first.mode == "count", "no practice")
+    first.count = 0
+    wait(function()
+        return first.arena.time > first.practice.from + 2
+    end, "practice")
+    press("q")
+    picture("practice")
+    s.track.source:seek(first.practice.to - 0.2)
+    wait(function()
+        return first.practice.rounds == 1
+    end, "a round of practice")
     leave()
+    -- A stop of the tour leads back to the map.
+    press("b", "return")
+    wait(function()
+        return s.run and s.run.arena
+    end, "a stop of the tour")
+    wait(function()
+        return s.run.count < 1.6
+    end, "the entrance")
+    picture("count")
+    press("escape", "escape")
+    assert(s.state == "tour", "no way back to the tour")
+    press("escape")
     for _ = 2, #Tracks.catalog() do
         local before = s.track.id
         love.keypressed("d")

@@ -8,7 +8,7 @@ function Screen.point(x,y)
     local ox,oy,scale=Screen.transform()
     return (x-ox)/scale,(y-oy)/scale
 end
-function Screen.draw(render)
+local function frame(render)
     local g=love.graphics
     local x,y,k=Screen.transform()
     g.clear(0,0,0)
@@ -18,5 +18,9 @@ function Screen.draw(render)
     g.scale(k)
     render()
     g.pop()
+end
+--- One frame, letterboxed. `apart` turns the colors into ones that color-blind eyes tell apart.
+function Screen.draw(render,apart)
+    require("front.comfort").draw(apart,function() frame(render) end)
 end
 return Screen

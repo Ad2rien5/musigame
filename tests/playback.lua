@@ -18,6 +18,7 @@ package.loaded["audio.fx"]={load=noop,play=noop,motor=noop}
 package.loaded["front.screen"]={draw=function(render) render() end}
 package.loaded["front.menu"]={load=noop,draw=show,overlay=show}
 package.loaded["front.arena_view"]={draw=show}
+package.loaded["front.home"]={draw=show,key=function(_,key) return ({["return"]="run",escape="back"})[key] end}
 local ctrl=false
 love={system={getOS=function() return "Linux" end},window={setFullscreen=function() return true end,setMode=noop,setTitle=noop},keyboard={isDown=function(key) return ctrl and key=="lctrl" end},
     filesystem={setIdentity=noop,read=function(path) return saved[path] end,

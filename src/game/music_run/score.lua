@@ -72,6 +72,63 @@ function S.earn(ranks, mode, id, stars)
     end
     return all, fresh
 end
+S.modes = { "easy", "normal", "hell" }
+--- Everything earned in one song: the stars of every mode, how many there are, and
+-- whether it was ever finished.
+function S.total(ranks, id)
+    local sum = { count = 0, done = false }
+    for _, mode in ipairs(S.modes) do
+        local kept, n = S.earned(ranks, mode, id) or {}, 0
+        for _, goal in ipairs(S.goals) do
+            n = n + (kept[goal] and 1 or 0)
+        end
+        sum[mode], sum.count, sum.done = n, sum.count + n, sum.done or kept.done == true
+    end
+    return sum
+end
+local asks = {
+    done = "finish the song",
+    broke = "break the machine",
+    clean = "take at most " .. S.few .. " hits",
+}
+--- Where to go on with a song: a mode and what to do there. Two stars are enough for the
+-- next mode, and nobody is sent back below one they can play. What was left out comes last.
+function S.goal(ranks, id)
+    local sum, at = S.total(ranks, id), 1
+    for i, mode in ipairs(S.modes) do
+        at = sum[mode] >= 2 and i + 1 or sum[mode] > 0 and i or at
+    end
+    local order = { S.modes[at] }
+    for i = #S.modes, 1, -1 do
+        order[#order + 1] = S.modes[i]
+    end
+    for _, mode in ipairs(order) do
+        local kept = S.earned(ranks, mode, id) or {}
+        for _, goal in ipairs(S.goals) do
+            if not kept[goal] then
+                return mode, balance.modes[mode].name .. ": " .. asks[goal]
+            end
+        end
+    end
+    return nil, "All nine stars. This song is yours"
+end
+--- Keep the best run of a song in a mode: the most points, or how far it went.
+function S.keep(ranks, mode, id, run)
+    local key = "best18:" .. (mode or "normal") .. ":" .. id
+    local old = type(ranks[key]) == "table" and ranks[key] or nil
+    local better = not old
+        or run.share > (old.share or 0)
+        or run.share == old.share and run.points > (old.points or 0)
+    if better then
+        ranks[key] = { points = run.points, share = run.share, hits = run.hits }
+    end
+    return better
+end
+function S.best(ranks, mode, id)
+    local kept = ranks["best18:" .. (mode or "normal") .. ":" .. id]
+    return type(kept) == "table" and type(kept.share) == "number" and type(kept.points) == "number" and kept
+        or nil
+end
 --- What the next star asks for.
 function S.next(a, all)
     local n, need = require("music_run.power").cracks(a)

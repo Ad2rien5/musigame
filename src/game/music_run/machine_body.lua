@@ -399,6 +399,19 @@ function B.pose(a, x, y)
     return turn, dx, dy, light
 end
 
+--- How the fight stands. A machine that is close to breaking trembles with every beat, and
+-- a broken one hangs askew and has lost most of its light.
+function B.mood(a, turn, light, damage, pulse)
+    if a.broken then
+        local u = math.min(1, (a.time - a.broken) / 0.8)
+        return turn + 0.3 * u + 0.03 * u * math.sin(2 * a.time), light * (1 - 0.45 * u), 0
+    elseif damage >= 2 / 3 then
+        local wild = 0.35 + 0.65 * pulse
+        return turn + 0.02 * wild * math.sin(47 * a.time), light, 2.5 * wild * math.sin(61 * a.time)
+    end
+    return turn, light, 0
+end
+
 --- The whole face has to be seen. Only the drawing moves, the shots keep their source.
 function B.inside(x, y)
     return math.max(142, math.min(1138, x)), math.max(134, math.min(586, y))
@@ -474,8 +487,10 @@ function body.own(a, scene, size, pulse)
             rail(c.plan.signature, name, theme, slide, color, size, ring)
         end
         local x, y, turn, light = place(a, theme)
+        local shake
+        turn, light, shake = B.mood(a, turn, light, n / need, pulse)
         local s = {
-            x = x,
+            x = x + shake,
             y = y,
             angle = facing[theme.from] or 0,
             lean = 0.16 * lean(a) + turn,

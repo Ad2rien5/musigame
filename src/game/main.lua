@@ -11,7 +11,13 @@ local Sync=require("front.sync")
 local Profile=require("profile")
 local Run=require("music_run.controller")
 local System=require("system")
-local s={state="menu"}
+local Score=require("music_run.score")
+-- The screens around the game. Each one draws itself and turns keys and clicks into actions.
+local screens={menu=require("front.home"),songs=require("front.songs"),tour=require("front.map"),settings=require("front.settings")}
+local Making=require("front.making")
+local Pad=require("front.pad")
+local Comfort=require("front.comfort")
+local s={state="menu",focus=1,choice=1}
 local function stopPreview()
     if s.preview then s.preview:stop() end
     s.preview=nil
@@ -39,6 +45,7 @@ function love.load(args)
     local smoke=args and args[1]=="--smoke" and require("smoke")
     love.filesystem.setIdentity(smoke and "musigame-smoke" or "musigame")
     Profile.load(s)
+    Comfort.set(s)
     love.window.setMode(1280,720,{resizable=true,minwidth=640,minheight=360})
     love.window.setTitle("Musigame")
     if s.fullscreen then s.fullscreen=love.window.setFullscreen(true,"desktop") end
@@ -56,7 +63,7 @@ function love.load(args)
 end
 
 local function back()
-    s.practice=nil
+    s.practice,s.home=nil,nil
     Lesson.close(s)
     stopPreview()
     s.job=nil
@@ -124,7 +131,8 @@ local function poll()
         s.track.path=job.path
         if job.demo then
             local e=job.demo
-            s.track.bossStage=e.bossStage
+            local place=require("music_run.tour").place(e.id)
+            s.track.bossStage=place and place.boss
             s.track.id,s.track.name,s.track.tempo=e.id,e.name,e.tempo
             s.track.preview=s.track.preview or e.preview
             if not job.initial then Library.remember(s,e.id) end
@@ -148,7 +156,7 @@ function love.threaderror(_,err)
 end
 
 function love.filedropped(file)
-    if s.state=="menu" or (s.state=="library" and s.popular) then
+    if s.state=="menu" or s.state=="songs" then
         attempt(function() selectFile(file:getFilename()) end)
     end
 end
@@ -169,17 +177,44 @@ local function cues(a)
     end
 end
 
-local function action(name)
+--- Open one of the two lists of songs, or return to it after a run.
+local function list(name,played)
+    if s.popular~=(name=="songs") or not s.catalog then
+        s.popular,s.filter=name=="songs",0
+        Library.refresh(s,1)
+        local goal=not s.popular and require("music_run.tour").next(s.ranks,function(id)
+            return Tracks.catalog()[Tracks.index(id)].audioId
+        end)
+        for i,e in ipairs(s.catalog) do if e.id==goal or e.localFile and e.audioId==s.track.audioId then s.cursor=i end end
+    else
+        local cursor,filter=s.cursor,s.filter
+        s.filter=filter-1
+        Library.refresh(s,1)
+        s.cursor=math.max(1,math.min(#s.catalog,s.filter==filter and cursor or 1))
+        -- After a run the song that was played is chosen, also one that is new here.
+        for i,e in ipairs(played and s.catalog or {}) do if e.audioId==s.track.audioId then s.cursor=i end end
+    end
+    s.state,s.home,s.message=name,name,nil
+end
+
+-- What a key says about itself: up the scale for forward, down for back.
+local tones={back=0.8,move=1.12,listen=1.12,mode=1.2,modeback=1.05,setmode=1.2}
+local steps={volume=true,sfx=true,rhythmVolume=true}
+local cast
+
+local function action(name,value)
     if not name then return end
-    FX.play(s,"menu")
-    if s.preview and name~="difficulty" and name~="mode" then
+    FX.play(s,"menu",tones[name],(name=="move" or name=="listen") and 0.45 or 0.8)
+    if name=="move" then return end
+    if name=="listen" then attempt(function() preview(s.catalog[s.cursor]) end);return end
+    if s.preview and not ({difficulty=true,mode=true,modeback=true,setmode=true,favorite=true})[name] then
         stopPreview()
         if name=="preview" then return end
     end
     if name=="guide" then attempt(function() require("music_run.guide").open(s) end)
     elseif name=="run" then FX.motor(s);attempt(function() Run.open(s) end)
     elseif name=="preview" then
-        attempt(function() preview(s.state=="library" and s.catalog[s.cursor] or nil) end)
+        attempt(function() preview(s.state~="menu" and s.catalog[s.cursor] or nil) end)
     elseif name=="challenge" then
         local from=math.max(0,math.min(s.track.preview or 0,s.track.duration-30))
         s.practice={from=from,length=30,safe=true,static=false}
@@ -187,12 +222,12 @@ local function action(name)
     elseif name=="practice" then
         s.practice={from=0,length=15,safe=true,static=false}
         s.state="practice"
-    elseif name=="library" or name=="popular" then
-        s.popular,s.filter=name=="popular",0
-        Library.refresh(s,1)
-        if not s.popular then for i,e in ipairs(s.catalog) do if e.id==s.track.id then s.cursor=i end end end
-        s.state="library"
-        if s.catalog[s.cursor] then attempt(function() preview(s.catalog[s.cursor]) end) end
+    elseif name=="songs" or name=="tour" then list(name)
+    elseif name=="filter" then Library.refresh(s,1)
+    elseif name=="favorite" then
+        local id=s.catalog[s.cursor].id
+        s.favorites[id]=not s.favorites[id] or nil
+        Profile.save(s)
     elseif name=="credits" then s.state="credits"
     elseif name=="tutorial" or (name=="play" and s.tutorialVersion<9) then
         attempt(function() Lesson.open(s,name=="play") end)
@@ -218,13 +253,18 @@ local function action(name)
         s.level=({Normal="Hard",Hard=(s.badges.Normal or s.badges.Hard) and "Expert" or "Easy",Expert="Easy",Easy="Normal"})[s.level]
         Profile.refresh(s)
         Profile.save(s)
-    elseif name=="mode" then
-        s.mode=({easy="normal",normal="hell",hell="easy"})[s.mode]
+    elseif name=="mode" or name=="modeback" or name=="setmode" then
+        local way=name=="mode" and 1 or -1
+        for i,mode in ipairs(Score.modes) do
+            if name~="setmode" and mode==s.mode then value=Score.modes[(i-1+way)%3+1];break end
+        end
+        s.mode=value
         Profile.save(s)
-    elseif name=="settings" then s.state="settings"
+    elseif name=="settings" then s.state,s.home="settings",nil
     elseif name=="delay" then attempt(function() Sync.open(s) end)
-    elseif name=="adaptive" or name=="effects" or name=="shake" or name=="director" then
+    elseif name=="adaptive" or name=="effects" or name=="shake" or name=="director" or name=="flashes" or name=="colors" then
         s[name]=not s[name]
+        Comfort.set(s)
         Profile.save(s)
     elseif name=="habits" then
         -- Switching it off also forgets everything it learned.
@@ -232,8 +272,8 @@ local function action(name)
         local Habits=require("music_run.habits")
         if not s.habits then Habits.save(Habits.new()) end
         Profile.save(s)
-    elseif name=="volume" or name=="sfx" or name=="rhythmVolume" then
-        s[name]=(s[name]+10)%110
+    elseif steps[name] then
+        s[name]=(s[name]+10*(value or 1))%110
         Profile.save(s)
     elseif name=="fullscreen" then
         if love.window.setFullscreen(not s.fullscreen,"desktop") then
@@ -272,13 +312,10 @@ function love.keypressed(key,_,repeated)
         if s.state=="lab" then s.lab:key("v") else s.debug=not s.debug end
         return
     end
-    if s.state=="menu" then
-        -- Old controller is available only in the regression harness.
-        if s.legacyTest then
-            local old=({v="play",l="difficulty"})[key]
-            if old then action(old);return end
-        end
-        action(({["return"]="run",n="run",p="lab",b="library",h="popular",t="guide",c="credits",m="preview",q="quit",o="choose",d="demo",s="settings",l="mode"})[key])
+    -- The old arena game is only opened by its tests.
+    local old=s.legacyTest and s.state=="menu" and ({v="play",l="difficulty"})[key]
+    if old then action(old)
+    elseif screens[s.state] then action(screens[s.state].key(s,key))
     elseif s.state=="practice" then
         local p=s.practice
         if key=="escape" then back()
@@ -288,21 +325,6 @@ function love.keypressed(key,_,repeated)
         elseif key=="l" then p.length=45-p.length
         elseif key=="left" or key=="right" then p.from=p.from+(key=="left" and -5 or 5) end
         p.from=math.max(0,math.min(p.from,s.track.duration-p.length))
-    elseif s.state=="library" then
-        local entry=s.catalog[s.cursor]
-        if not entry then
-            if key=="escape" then back()
-            elseif key=="o" or key=="return" then action("choose") end
-            return
-        end
-        if key=="g" then stopPreview();Library.refresh(s,1);return end
-        if key=="f" then s.favorites[entry.id]=not s.favorites[entry.id];Profile.save(s);return end
-        if key=="o" and s.popular then attempt(function() selectFile(Tracks.choose()) end);return end
-        local move=({left=-1,right=1,up=-2,down=2})[key]
-        if move then
-            s.cursor=(s.cursor-1+move)%#s.catalog+1
-            attempt(function() preview(s.catalog[s.cursor]) end)
-        else action(({escape="back",["return"]="select",m="preview"})[key]) end
     elseif s.state=="tutorial" then
         if key=="escape" then attempt(finishLesson)
         elseif key=="return" then
@@ -321,10 +343,8 @@ function love.keypressed(key,_,repeated)
         if Sync.key(s,key) then Profile.save(s) end
     elseif s.state=="paused" then
         action(({escape="resume",["return"]="resume",m="back",r="retry"})[key])
-    elseif key=="escape" then back()
+    elseif key=="escape" then action("back")
     elseif s.state=="lab" then s.lab:key(key)
-    elseif s.state=="settings" then
-        action(({a="adaptive",v="volume",e="effects",s="shake",d="director",l="habits",x="sfx",h="rhythmVolume",b="delay"})[key])
     elseif (s.state=="won" or s.state=="lost") and (key=="return" or key=="r") then action("retry") end
 end
 
@@ -334,26 +354,42 @@ function love.focus(focused)
 end
 
 function love.wheelmoved(_,dy)
-    if s.state=="library" and dy~=0 then love.keypressed(dy>0 and "up" or "down") end
+    if s.state=="songs" and dy~=0 then love.keypressed(dy>0 and "up" or "down") end
 end
 
 function love.mousepressed(x,y,button)
     if button~=1 then return end
-    if s.state=="library" then
-        local index=Menu.cardAt(Screen.point(x,y))
-        if index then index=index+math.floor((s.cursor-1)/8)*8 end
-        if index and not s.catalog[index] then return end
-        if index then s.cursor=index;action("select") end
-
-    elseif s.state=="menu" or s.state=="settings" or s.state=="paused" or s.state=="won" or s.state=="lost" then
+    if screens[s.state] then action(screens[s.state].click(s,Screen.point(x,y)))
+    elseif s.state=="paused" or s.state=="won" or s.state=="lost" then
         action(Menu.hit(s,Screen.point(x,y)))
     end
 end
 
+--- Songs that were analysed before the menu could show machines get theirs in the background.
+local function castNext()
+    local campaign=require("music_run.campaign")
+    if not cast then
+        local e=s.state=="songs" and s.catalog[s.cursor]
+        if e and e.localFile then cast=campaign.cast(e) end
+    else
+        local card=cast.channel:pop()
+        if card==nil and cast.thread:isRunning() then return end
+        if type(card)=="string" then campaign.keep(s,cast.entry,card);Profile.save(s) end
+        cast=nil
+    end
+end
+
 function love.update(dt)
-    if s.state=='run' then Run.update(s,dt);return end
-    if s.last~=s.state then s.last,s.fade=s.state,0.16 end
+    Pad.update(s,dt)
+    -- Every change of the picture starts dark and opens up.
+    local picture=s.state=="run" and (s.run.arena and not s.run.practice and "arena" or s.run.practice and "practice" or "making") or s.state
+    if s.last~=picture then
+        if (s.last=="arena" or s.last=="making" or s.last=="practice") and s.home==s.state then list(s.state,true) end
+        s.last,s.fade=picture,0.22
+    end
     s.fade=math.max(0,s.fade-dt)
+    if s.state=='run' then Run.update(s,dt);return end
+    if screens[s.state] then castNext() end
     if s.preview and (not s.preview:isPlaying() or s.preview:tell("seconds")>=s.previewEnd) then stopPreview() end
     if FX.motor then FX.motor(s) end
     if s.state=="tutorial" then
@@ -410,24 +446,30 @@ end
 local function render()
     if s.state=='run' then require('music_run.view')(s);return end
     if s.state=="sync" then Sync.draw(s)
-    elseif s.state=="menu" or s.state=="settings" then Menu.draw(s)
+    elseif screens[s.state] then screens[s.state].draw(s)
     elseif s.state=="practice" then Menu.practice(s)
-    elseif s.state=="library" then Menu.library(s)
     elseif s.state=="credits" then Menu.credits()
     elseif s.state=="tutorial" then View.draw(s);Lesson.draw(s)
-    elseif s.state=="loading" then Menu.prompt(s)
+    elseif s.state=="loading" then Making.reading(s)
     elseif s.state=="lab" then s.lab:draw()
     else
         View.draw(s)
         if s.state=="countdown" then Menu.label(74,tostring(math.ceil(s.countdown)),0,235,nil,1280)
         elseif s.state=="paused" or s.state=="won" or s.state=="lost" then Menu.overlay(s) end
     end
-    if s.effects and (s.state=="menu" or s.state=="settings") and (s.fade or 0)>0 then
-        love.graphics.setColor(0,0,0,s.fade*3)
+end
+local function picture()
+    render()
+    if (s.fade or 0)>0 then
+        love.graphics.setColor(0,0,0,s.fade/0.22)
         love.graphics.rectangle("fill",0,0,1280,720)
     end
 end
 function love.draw()
     require("music_run.pacing").frame(s.state=="run" and s.run.mode=="play")
-    Screen.draw(render)
+    Screen.draw(picture,s.colors)
+end
+
+function love.gamepadpressed(pad,button)
+    Pad.pressed(s,pad,button)
 end

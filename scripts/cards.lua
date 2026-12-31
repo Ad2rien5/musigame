@@ -12,14 +12,28 @@ local function read(name)
 end
 local rows = {}
 for _, song in ipairs(J.decode(read("catalog.json"))) do
-    local plan = M.compile(J.decode(read("mr-" .. song.audioId .. "-htdemucs-1.json"))).plan
+    local c = M.compile(J.decode(read("mr-" .. song.audioId .. "-htdemucs-1.json")))
+    local card = require("music_run.campaign").describe(c.plan)
+    local face, parts = card.face, {}
+    for _, key in ipairs({ "contour", "line", "beam" }) do
+        local list = {}
+        for i, x in ipairs(face[key]) do
+            list[i] = string.format("%.2f", x)
+        end
+        parts[#parts + 1] = string.format('"%s": [%s]', key, table.concat(list, ", "))
+    end
     rows[#rows + 1] = string.format(
-        '    %s: { "boss": %s, "difficulty": %d, "id": %s, "length": %.2f }',
+        '    %s: { "boss": %s, "difficulty": %d, "id": %s, "length": %.2f,\n'
+            .. '        "face": { "family": %s, "second": %s, "arms": %d, %s } }',
         J.encode(song.id),
-        J.encode(plan.profile.boss),
-        plan.profile.difficulty,
+        J.encode(card.boss),
+        card.difficulty,
         J.encode(song.audioId),
-        plan.finish - plan.start
+        card.length,
+        J.encode(face.family),
+        J.encode(face.second),
+        face.arms,
+        table.concat(parts, ", ")
     )
 end
 table.sort(rows)

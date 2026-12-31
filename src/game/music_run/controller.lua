@@ -7,6 +7,9 @@ local Coach = require("music_run.coach")
 local Habits = require("music_run.habits")
 local System = require("system")
 local Themes = require("music_run.themes")
+local Tour = require("music_run.tour")
+local Practice = require("music_run.practice")
+local Pad = require("front.pad")
 local begin
 local job
 -- The song whose attacks are being designed in the background.
@@ -135,8 +138,7 @@ local function ready(s, c)
     r.fitted = Habits.told(c.personal)
     r.chart = Runtime.compile(c, s.track.bossStage)
     r.start = c.plan.start
-    local z = c.plan.profile
-    s.track.card = { difficulty = z.difficulty, boss = z.boss, length = c.plan.finish - r.start }
+    s.track.card = require("music_run.campaign").describe(c.plan)
     if not s.track.id then
         s.ranks = s.ranks or {}
         s.ranks["card17:" .. s.track.audioId] = s.track.card
@@ -322,6 +324,7 @@ begin = function(s, retry)
     r.best = s.records[r.key] or 0
     r.unsaved, r.stars, r.freshStar = nil, nil, nil
     r.mode, r.count, r.hit = "count", 3, nil
+    r.practice, r.task, r.shown, r.rung = nil, nil, nil, nil
     r.tick, r.rescues, r.dull, r.blasts, r.ending, r.misread = nil, nil, nil, nil, nil, nil
     muffle(s.track.source, 0)
     pitch(s.track.source, 1)
@@ -338,6 +341,14 @@ function Run.pause(s)
     end
 end
 
+--- Leave the run, back to where the song was chosen.
+local function leave(s)
+    FX.play(s, "menu", 0.8, 0.8)
+    stop(s)
+    s.run = nil
+    s.state = s.home or "menu"
+end
+
 function Run.key(s, key)
     if s.run.guide then
         return require("music_run.guide").key(s, key)
@@ -349,10 +360,19 @@ function Run.key(s, key)
         if r.mode == "play" or r.mode == "count" then
             Run.pause(s)
         else
-            stop(s)
-            s.run = nil
-            s.state = "menu"
+            leave(s)
         end
+    elseif r.practice and (key == "q" or key == "e") then
+        Practice.pace(s, key == "q" and 1 or -1)
+    elseif key == "p" and (r.mode == "won" or r.mode == "lost") then
+        Practice.open(s)
+    elseif key == "l" and (r.mode == "won" or r.mode == "lost") then
+        -- The same song on the next mode.
+        s.mode = ({ easy = "normal", normal = "hell", hell = "easy" })[r.chart.mode or "normal"]
+        require("profile").save(s)
+        Run.open(s)
+    elseif key == "return" and r.mode == "won" then
+        leave(s)
     elseif key == "f1" or key == "f2" or key == "f3" or key == "f4" then
         r[key] = not r[key]
     elseif key == "space" and r.mode == "play" then
@@ -391,8 +411,26 @@ local function finish(s, dt)
     end
 end
 
+-- The stars of the result come one after the other, each a little higher than the last.
+local function reveal(s, r, dt)
+    r.shown = (r.shown or 0) + dt
+    local now, n = Score.stars(r.arena, r.mode == "won"), 0
+    for i, goal in ipairs(Score.goals) do
+        if now[goal] then
+            n = n + 1
+            if r.shown >= 0.35 * i and (r.rung or 0) < i then
+                r.rung = i
+                FX.play(s, "chime", 0.9 + 0.15 * n)
+            end
+        end
+    end
+end
+
 function Run.update(s, dt)
     local r, source = s.run, s.track.source
+    if (r.mode == "won" or r.mode == "lost") and not r.guide then
+        return reveal(s, r, dt)
+    end
     if r.mode == "ending" then
         return finish(s, dt)
     end
@@ -443,6 +481,7 @@ function Run.update(s, dt)
             r.tick = tick
         end
         r.count = r.count - dt
+        r.arena.entrance = (r.arena.entrance or 0) + dt / 0.9
         if r.count <= 0 then
             source:play()
             r.mode = "play"
@@ -452,8 +491,12 @@ function Run.update(s, dt)
         local down = love.keyboard.isDown
         local x = (down("d", "right") and 1 or 0) - (down("a", "left") and 1 or 0)
         local y = (down("s", "down") and 1 or 0) - (down("w", "up") and 1 or 0)
+        local px, py, slow = Pad.stick()
+        if x == 0 and y == 0 then
+            x, y = px, py
+        end
         -- Holding Shift moves at half speed, for the narrow gaps.
-        a.focus = down("lshift", "rshift")
+        a.focus = slow or down("lshift", "rshift")
         if a.focus then
             local k = 0.5 / math.max(1, math.sqrt(x * x + y * y))
             x, y = x * k, y * k
@@ -478,6 +521,9 @@ function Run.update(s, dt)
         if r.guide then
             require("music_run.guide").follow(s)
             return
+        elseif r.practice then
+            Practice.follow(s)
+            return
         end
         if a.hp <= 0 or a.time >= a.finish then
             local won = a.hp > 0
@@ -487,7 +533,15 @@ function Run.update(s, dt)
             end
             local stars, fresh = Score.earn(s.ranks, r.chart.mode, s.track.audioId, Score.stars(a, won))
             r.stars, r.freshStar = stars, fresh
-            if fresh then
+            r.task = Tour.finish(s.ranks, s.track.id, a, won)
+            local plan = r.chart.plan
+            local kept = Score.keep(s.ranks, r.chart.mode, s.track.audioId, {
+                points = math.floor(a.score.points),
+                share = won and 1 or (a.time - plan.start) / (a.finish - plan.start),
+                hits = a.memory.hits,
+            })
+            r.weak = Practice.part(plan, a.memory.marks)
+            if fresh or kept or r.task and r.task.fresh then
                 require("profile").save(s)
             end
             local better = won and a.score.points > r.best

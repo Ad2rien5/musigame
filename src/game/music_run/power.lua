@@ -218,7 +218,7 @@ function P.blast(a, shape)
             a.score.flow = 0
             P.deal(a, worth(power))
             Report.mark(a, "blast")
-            a.blasts = (a.blasts or 0) + 1
+            a.blasts, a.full = (a.blasts or 0) + 1, (a.full or 0) + (power >= 100 and 1 or 0)
             a.blast = { time = a.time, x = p.x, y = p.y, power = power, shots = shots }
         end
         i = i + 1

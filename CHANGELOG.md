@@ -5,6 +5,7 @@
 - Every song is a fight against one machine. Its scenes are named bullet patterns that step on the beat: Spiral, Shockwave, Curtain, Weave and Crosslight. Gates, cover and a spotlight give a rest.
 - The loud drums send the waves. A pattern repeats a phrase exactly and adds one thing per part, and the way through swings with the melody. The machine is seen playing. The Drop fills up with notes between its gates.
 - Every song has three attacks of its own, designed by an evolutionary search, and a machine drawn by its melody. New songs are designed while they load. Songs are told in acts, with less noise at once. Every gate of the Drop asks for a move.
+- The machine sings along: syllables, held notes and breaths become lines of shots. The character of a song shapes its phrases and fronts, and tension rises to its end.
 - The melody steers the patterns, scenes grow in parts at bar lines, and a chorus is faster and fuller than a verse.
 - The music fills one ring, beat by beat, while the player is not hit. A close shot and a fooled machine add a little. Space strikes with a full one, twice as hard on the beat. Kept, it takes one hit or doubles at the next drop. Enough strikes break the machine.
 - Three stars per song and mode: finish it, break the machine, take at most two hits.

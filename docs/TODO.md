@@ -4,6 +4,10 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 
 ## Next
 
+- [ ] Playtest the voice: is it heard that the lines are the singing, do they read as one curve, do two kinds of music feel like different fights?
+- [ ] Playtest the harder Relaxed and Normal: is the last chorus the hardest part, is the personal factor quick enough?
+- [ ] Next version: a tour map for the campaign, goals per song and practice of the hardest part. Agree with Ad2rien5 on the menu first.
+- [ ] Try Basic Pitch for notes if the voice rules turn out too rough. A new model has to beat them on the same songs and stays optional.
 - [ ] Playtest the phrases: is the drum heard in the big waves, is a pattern known when it repeats, does dodging flow?
 - [ ] Playtest the ring that fills by itself: can the player only dodge now, and does pressing Space still feel earned?
 - [ ] Playtest the fitted modes with other people: are Relaxed and Normal right, is "Tuned to you" noticed and fair?

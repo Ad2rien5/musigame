@@ -26,6 +26,8 @@ A second model proposes beats and bar starts. `timeline.lua` accepts them only i
 
 `tempo.lua` adds four curves: `heat` (how hot the song is, compared with the rest of the level), `hush` (short gaps), `flowClock` (the clock of all shots, one step per beat) and `lead` (how far the melody has pushed). `groove.lua` finds the drum pattern that repeats bar by bar, and the notes of one instrument on half steps of the beat. Names such as chorus or drop are guesses from loudness and repetition, not labels from a musician.
 
+`voice.lua` finds where a syllable sets in, how long it is held and where the singer breathes, from the loudness of the voice layer. It knows no words. A synthesizer that leads like a voice can end up in this layer and is then sung as well.
+
 ## Quick estimate
 
 Two filters and a short Fourier transform find onsets in three bands, and autocorrelation over eight seconds estimates the tempo between 60 and 180 BPM. The game says that it is an estimate while it counts in.

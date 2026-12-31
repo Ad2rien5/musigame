@@ -24,7 +24,7 @@ Fourteen songs are included, with everything the game needs to know about them. 
 
 Pink hurts, amber warns, mint is on your side. You have six lives.
 
-- Fly through the gaps. The loud drums send the waves, and a pattern repeats its phrase, so you can learn it. The melody swings the ways through left and right.
+- Fly through the gaps. The loud drums send the waves, and a pattern repeats its phrase, so you can learn it. The melody swings the ways through left and right. Where somebody sings, the machine sings along, and a breath is a gap.
 - Watch the eye. The machine learns which way you flee and reaches there with an amber claw. Go another way, and a wrong guess gives you power.
 - The music fills the ring around your ship, beat by beat. Just dodge: a hit only pauses it. A shot that passes close is a small bonus.
 - A full ring is yours. Press **Space** to strike the machine. When the outer ring closes on yours, it is the beat, and the strike hits twice as hard.

@@ -39,8 +39,8 @@ return {
     -- Relaxed and Normal they are newcomers, because practised ones say little about people. The search starts at
     -- `first` and stays between `least` and `most`. One is the table below as it stands.
     fit = {
-        hits = { easy = 2.2, normal = 4.3, hell = 3.9 },
-        first = { easy = 0.5, normal = 0.55, hell = 1.1 },
+        hits = { easy = 2.2, normal = 5.4, hell = 3.9 },
+        first = { easy = 0.5, normal = 0.7, hell = 1.1 },
         least = 0.4,
         most = 1.9,
         tries = 4,

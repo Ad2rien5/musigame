@@ -21,6 +21,10 @@ We did not train the two audio networks. We use their published weights.
 
 `show.lua` compares the share of drums, bass, voice, harmony and cymbals in a scene with the usual share over 32 varied songs. The idea that stands out most wins, minus a penalty for ideas already used. No idea follows itself, a chorus keeps its own, and a rest is only allowed where nothing important happens. `signature.lua` turns the melody of the loudest scene into a figure and picks one of five families for it. All of this is deterministic: the same song always gives the same level.
 
+## The sheet of a song
+
+Before anything is composed, `sheet.lua` measures the character of the song and says who leads in which scene. `voice.lua` finds syllables, held notes and breaths in the voice layer. Both are plain signal rules that can be read and checked, not trained models. Quick estimates cannot hear a voice apart, so such a song plays by its drums and melody.
+
 ## Designing attacks
 
 `composer.lua` gives a song three attacks of its own: a main theme, a chorus theme and one for the parts in between. The 14 bundled songs bring theirs along. A new song gets its own when it is opened for the first time: a thread designs for a few minutes, the screen shows what it hears, and Enter starts at once with the known machines. The result stays in the save folder and is made once more when the full analysis is there.
@@ -67,7 +71,7 @@ It never touches the song: the moments of the shots, the order of the scenes and
 
 ## The next song fits the player
 
-`habits.lua` keeps one number between 0.8 and 1.2 across runs. After every run it compares the hits with what feels right on that mode, 1.6 per minute on Relaxed and 2.4 on Normal, and moves a small step. The number multiplies the fitted force of the next song, so its shots stand wider and fly slower, or the other way around. Gates and rests follow with its root. It is read once, before the level is written, and the count-in tells the player. Hell ignores it.
+`habits.lua` keeps one number between 0.9 and 1.35 for Relaxed and one for Normal. After every run it compares the hits with what feels right on that mode, 3.2 per minute on Relaxed and 4.5 on Normal. An easy run raises the number by up to 12 percent, a hard one lowers it by at most 4, because one bad song says little and a game that gives in too early gets boring. The number multiplies the fitted force of the next song, so its shots stand wider and fly slower, or the other way around. Gates and rests follow with its root. It is read once, before the level is written, and the count-in tells the player. Hell ignores it.
 
 This is a slow controller, not a trained model. It answers what the Director cannot: whether the whole game is too hard for this person.
 
@@ -107,6 +111,8 @@ What the Director changes on 18 songs the tree had not seen, runs finished:
 | Normal | Three practised players | 52 of 54 | 54 |
 | Hell | Newcomer | 1 of 18 | 0 |
 | Hell | Three practised players | 20 of 54 | 19 |
+
+These runs were made before the machine learned to sing. The model was trained again after that, but on songs it had not seen it scored 0.2017 and the older one 0.1979 (Brier, lower is better), so the older one stays. The comparison favours the old model a little, because its final version had seen those songs in their earlier levels.
 
 So the Director helps those who struggle on Normal and leaves the others about where they were. On Hell it never makes a scene calmer. The samples are small, and whether its answers are more fun only people can say.
 

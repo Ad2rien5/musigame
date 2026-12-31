@@ -34,6 +34,7 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | `tempo.lua` | Curves for the whole song: silence, heat, the clock that steps on beats, the way of the melody |
 | `orchestra.lua` | Cut the song into bars and scenes, mark the drops, hang everything before a chorus |
 | `groove.lua`, `signature.lua` | The repeating drum pattern and the figure of the melody |
+| `sheet.lua`, `voice.lua` | The character of a song, who leads in a scene, and the syllables, held notes and breaths of its voice |
 | `phrase.lua` | Find the phrase of an attack: the places of the bar that send waves and the way through that swings with the melody |
 | `show.lua` | Give every scene an idea, let it speak its phrase, and write the guesses of the machine, beams, strikes and the notes of the drop |
 | `themes.lua`, `composer.lua`, `designer.lua` | The language of a song's own attacks, the search that writes them and its thread |

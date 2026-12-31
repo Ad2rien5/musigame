@@ -27,8 +27,11 @@ How the song shows in the play:
 - **Beat:** all shots take one step per beat, most of it at once. So a note is seen first and jumps on the beat.
 - **The machine plays:** drums dent, strings swing, columns jump and the record lights up with every wave they send.
 - **Melody:** the way through swings out and back once per phrase, high with a high melody and low with a low one. It never asks for more than the easy speed of its mode, and the end of a phrase meets its beginning, so a good path flows like a dance. It is wide enough that nobody can stand still.
-- **Acts:** the song introduces its main theme alone, lets it grow and adds accents, opens up at the drop and the chorus, takes a breath after every peak, and plays both themes at once at its climax. One known machine visits, once.
-- **Form:** a scene has up to four parts at bar lines, and most phrases are heard at least twice before the next part. Every part adds exactly one thing: first plain, then turned around, then a second thing. A big strike ends the first half, and another one ends the scene. A verse that comes back starts one part further, a chorus starts with the phrase everybody knows. A chorus flies about 18 percent faster than a verse and stands a little closer.
+- **Voice:** where most of a scene is sung, the voice leads. The big waves come less often, and the machine sings the line: every syllable is a short stroke that points as high as it is sung, a held note is a long line that bends with it, and a breath is a gap. A thin harmless thread holds a line together. It reads no words, so every language works. In a chorus only the long notes ring out above the figure.
+- **Character:** no rule knows a genre. The song is measured for five things: how hard its drums hit, how much is sung, how quickly, how far the melody moves, and how much loud and quiet parts differ. Hard drums get short phrases and straight walls, soft songs long phrases and curved fronts, and a song with big contrasts gets a bigger step from verse to chorus.
+- **Tension:** a song gets denser from its first scene to its last.
+- **Acts:** the song introduces its main theme alone, lets it grow and adds accents, opens up at the drop and the chorus, takes a breath after every peak, and plays both themes at its climax. One known machine visits, once.
+- **Form:** a scene has up to four parts at bar lines, and most phrases are heard at least twice before the next part. Every part adds exactly one thing: first plain, then turned around, then a second thing. A big strike ends the first half, and another one ends the scene. A verse that comes back starts one part further, a chorus starts with the phrase everybody knows. The verse before it already plays one wave of it. At the climax the chorus keeps its places and rhythm, and the main theme adds one wave per phrase. A chorus flies about 18 percent faster than a verse and stands a little closer.
 - **Own attacks:** every song has three attacks: two take turns in the verses, one owns the chorus. They never come from the same side and never fly the same way. Their machine is drawn by the melody. The way out is never marked.
 - **Flights:** a wave flies straight, turns on a beat, comes back, stands still in the air for a moment, winds, or curls. A whole line does the same thing, so it stays a line.
 - **The great moment:** once per song, in its hottest long scene, the machine falls silent. The melody opens as a seal in the middle of the room and sends up to four figures drawn by it, one per bar. The seal itself is hot.
@@ -71,13 +74,13 @@ The song sets the rhythm and one to five stars. The mode sets how much flies.
 | Seconds the claw is visible before it closes | 1.3 | 1.15 | 0.85 |
 | Warning before a big strike, seconds | 1.5 | 1.3 | 0.95 |
 | Seconds without a hit that give a life back | 9 | 10 | 12, only at a peak |
-| Hits per minute the song is fitted to, three stars | 1.6, newcomers | 3.3, newcomers | 3.9, practised players |
+| Hits per minute the song is fitted to, three stars | 2.2, newcomers | 5.4, newcomers | 3.9, practised players |
 
 The table is where every song starts. Then the song is fitted to each mode: simulated players play all of it, and its shots get closer and faster, or wider and slower, until they are hit as often as the mode wants. Before that, Hell ranged from 0.9 to 8.1 hits per minute, and on some songs it was easier than Normal.
 
 Relaxed and Normal are fitted with newcomers, who look less far ahead and hold a direction too long. The practised simulated players were hit about four times less often than a real person, so a mode that was right for them was too hard.
 
-On these two modes the next song also fits itself to the player: up to a fifth calmer after many hits, up to a fifth fuller after few. The count-in says so. It never changes during a song, and the same song started again is the same level. "AI learns your play" and "Adaptive difficulty" in the settings switch it off. Hell is the same for everybody.
+On these two modes the next song also fits itself to the player: up to 10 percent calmer after many hits, up to 35 percent fuller after few. An easy run counts at once, a hard one only a little, and each mode has its own number. The count-in says so. It never changes during a song, and the same song started again is the same level. "AI learns your play" and "Adaptive difficulty" in the settings switch it off. Hell is the same for everybody.
 
 The player flies at 430 pixels per second, 215 with Shift. Relaxed is the default.
 

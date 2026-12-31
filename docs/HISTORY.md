@@ -308,6 +308,18 @@ After playing: gathering power meant taking hits, the drums could not be heard i
 - The first phrases left pauses of up to 17 seconds where bar lines of a song were lost. Such a bar now counts as several.
 - The songs were fitted and the Director was trained again. A newcomer now finishes 86 percent of the songs on Relaxed and 43 on Normal, instead of half and none.
 
+### 33. The machine sings
+
+After playing: too easy, on Relaxed and on Normal, and the question how the kind of music, its notes and its words should shape a level.
+
+- One personal factor for two modes had been pulled to its calmest limit by hits from an older, harder game. Every mode has its own now and starts in the middle.
+- Words are not needed. Open speech models get about every fourth word of a song wrong, and words on the screen distract. Syllables, held notes and breaths can be heard in the voice layer that was there all along.
+- The first sung lines leaned left and right by turns and looked random. Now the melody glides from stroke to stroke and a thin thread holds the line together.
+- Genres are not named. Five measured traits shape phrases, fronts and contrast.
+- At the climax the two themes took turns and the known chorus was lost. Now it keeps its rhythm and gains one wave.
+- The first fit left Normal as easy as before, 43 percent for a newcomer. It was fitted again to a higher target.
+- The Director was trained again and did not beat the old model on unseen songs, so the old one stayed.
+
 ## Version 17
 
 ### Version 17 timing checks

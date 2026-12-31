@@ -12,6 +12,22 @@
 
 Lua 5.4 or newer is needed for the first and the fourth line. `lua scripts/coach_runs.lua <map> <model>` prints what every simulated player reaches on one song, without and with the AI.
 
+## Version 18, the voice and harder modes
+
+Real lives, with the Director, without going back to a checkpoint. The newcomer plays 23 songs per mode, the three practised players 16 songs each, all with the personal factor at one:
+
+| Mode | Player | Runs finished | Machine broken | Hits per minute |
+| --- | --- | ---: | ---: | ---: |
+| Relaxed | Newcomer | 78% | 74% | 2.6 |
+| Relaxed | Practised | 100% | 94% | 1.3 |
+| Normal | Newcomer | 30% | 13% | 4.2 |
+| Normal | Practised | 92% | 67% | 1.9 |
+| Hell | Practised | 19% | 27% | 3.0 |
+
+- Syllables in sung verses of 31 songs that send a shot: 77 percent, where 8 percent had one by chance. The big waves went from 32 to 19 per minute there.
+- 288 levels searched for a way out, plain, fuller and with the largest personal factor: none closed.
+- A bot that waits in the corner finishes 5 of 46 songs on Relaxed and 2 on Normal, one that stands still 1 and none. This was measured before Normal became harder.
+
 ## Version 18, phrases and newcomers
 
 Simulated players with real lives and with the Director, without going back to a checkpoint. The newcomer plays 23 songs per mode, the three practised players 16 songs each:

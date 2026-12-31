@@ -180,11 +180,13 @@ local function script(s, full)
     System.analyzer = function()
         return false
     end
-    -- These two test files are new songs in every run, so an earlier design has to go.
+    -- These two test files are new songs in every run, so what an earlier run left has to go.
     local sounds = { ["Şarkı ğ.wav"] = wave(), ["other.wav"] = wave(1.5) }
     for name, bytes in pairs(sounds) do
         local id = love.data.encode("string", "hex", love.data.hash("sha256", bytes))
-        love.filesystem.remove("themes18-" .. id .. ".json")
+        for _, left in ipairs({ "themes18-%s", "mr-%s-htdemucs-1", "v3-beat-%s", "v3-notes-%s" }) do
+            love.filesystem.remove(left:format(id) .. ".json")
+        end
         assert(love.filesystem.write(name, bytes))
     end
     local path = love.filesystem.getSaveDirectory() .. "/Şarkı ğ.wav"

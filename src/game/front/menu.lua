@@ -7,7 +7,6 @@ local white={0.96,0.97,1}
 local violet={0.66,0.55,0.98}
 local bg={0.043,0.043,0.102}
 local pink={1,0.29,0.49}
-local gold={1,0.76,0.26}
 
 function Menu.load()
     for _,size in ipairs({14,16,19,24,36,52,74}) do

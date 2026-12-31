@@ -340,6 +340,24 @@ After playing: the game froze for a moment now and then, and the screen should l
 - The analysis of a new song ran next to the first run at full priority. It now gives way.
 - The panel, the frame and the black bars are gone. Lives and power are at the ship, where the eyes are.
 
+### 36. A model for real notes, tried and left out
+
+MuScriptor small writes down the notes of every instrument. It would have to beat today's analysis to be added. Tried outside the repository on five synthetic pieces with known notes and on 25-second clips of 16 free songs, among them metal, hip hop, funk, ska and rock.
+
+- On the synthetic pieces it was clearly better at melodies on separated stems (F1 0.65 to 0.95) and at snares and hi-hats in the full mix.
+- On real recordings it was not. The table shows the agreement with the sound attacks of each stem, as a mean over the clips where the stem is loud enough.
+
+| Layer | Clips | Today | Model | Model better in |
+| --- | ---: | ---: | ---: | ---: |
+| Drums | 11 | 0.89 | 0.74 | 2 |
+| Bass | 11 | 0.59 | 0.47 | 7 |
+| Other instruments | 16 | 0.62 | 0.70 | 9 |
+| Voice | 3 | 0.50 | 0.28 | 1 |
+
+- It sometimes finds nothing at all, such as the voice of a rap song or the bass of a hip-hop song, and sometimes writes thousands of notes for 25 seconds.
+- The measure favors today's analysis: both listen for sudden sound, and today's threshold was chosen per clip. The real notes of the recordings are not known, so pitches could only be checked on the synthetic pieces.
+- The gain for the other instruments is too small and uneven to ask every player for a second environment, a download of 412 MB and an account.
+
 ## Version 17
 
 ### Version 17 timing checks

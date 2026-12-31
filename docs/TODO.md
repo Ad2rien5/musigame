@@ -12,6 +12,7 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 - [ ] Playtest the tour: is the next step clear, are the tasks of the bosses fun, does anybody go for all nine stars?
 - [ ] Playtest practice: is the right part chosen, does slowing down help?
 - [ ] Try the game with a real gamepad and show the colors to somebody who is color-blind.
+- [x] Try MuScriptor small for real notes. It did not beat today's analysis on real recordings, so it was not added. The numbers are in the history, section 36.
 - [ ] Try Basic Pitch for notes if the voice rules turn out too rough. A new model has to beat them on the same songs and stays optional.
 - [ ] Playtest the phrases: is the drum heard in the big waves, is a pattern known when it repeats, does dodging flow?
 - [ ] Playtest the ring that fills by itself: can the player only dodge now, and does pressing Space still feel earned?

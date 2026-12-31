@@ -243,7 +243,8 @@ function Run.open(s)
     local saved = love.filesystem.read(cache) or love.filesystem.read("assets/" .. cache)
     if saved then
         accept(s, saved)
-        if s.run.chart then
+        -- A good map may still wait for the attacks of its song. Only a broken one goes.
+        if s.run.chart or s.run.mode == "design" then
             return
         end
         love.filesystem.remove(cache)
@@ -261,7 +262,7 @@ function Run.open(s)
     local provisional = love.filesystem.read("spectral-" .. id .. ".json")
     if provisional then
         accept(s, provisional, true)
-        if s.run.chart then
+        if s.run.chart or s.run.mode == "design" then
             return
         end
         s.run.mode = "loading"

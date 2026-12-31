@@ -25,6 +25,9 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | Module | Job |
 | --- | --- |
 | `main.lua`, `front/`, `profile.lua`, `library.lua` | Window, menus, settings, song lists |
+| `front/home.lua`, `songs.lua`, `map.lua`, `settings.lua` | The four screens of the menu. Each draws itself and turns keys and clicks into the name of an action for `main.lua` |
+| `front/face.lua`, `making.lua` | What they share: a song's machine, stars and modes. The screen while a new song is prepared |
+| `front/pad.lua`, `comfort.lua` | A gamepad as keys and a stick. Softer flashes and the shader for color-blind eyes |
 | `front/sync.lua` | The setting for sound that arrives late |
 | `system.lua` | The only file that knows Windows, macOS and Linux: file names, folders and commands |
 | `audio/tracks.lua`, `audio/analyze.lua` | Decode a file and make the quick estimate, in a thread |
@@ -47,6 +50,8 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | `director.lua`, `habits.lua` | Watch the player, in a run and across runs, and fit the next song |
 | `mind.lua` | Learn which way the player flees, bet on it and judge the bet |
 | `coach.lua`, `risk.lua` | Choose how a scene answers the player and why, see [AI](AI_SYSTEM.md) |
+| `tour.lua`, `campaign.lua`, `caster.lua` | Cities, tasks and the next stop. Cards of songs, and a thread that finds the machine of an analysed song for the menu |
+| `practice.lua` | Repeat the bars with the most hits |
 | `guide.lua` | The tutorial: five lessons that repeat a few bars of a bundled song until the player did what they are about |
 | `smoke.lua` | The self test, `love src/game --smoke` |
 

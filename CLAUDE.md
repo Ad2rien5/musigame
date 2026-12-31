@@ -1,6 +1,6 @@
 # Musigame: notes for Claude
 
-State: version 18, 27 December 2026. **Talk to Emre in Turkish.** Write code, comments, documents and commit messages in English.
+State: version 18, 31 December 2026. **Talk to Emre in Turkish.** Write code, comments, documents and commit messages in English.
 
 ## Before any work
 
@@ -45,7 +45,7 @@ The self test is `love src/game --smoke`. It plays every bundled song with its o
 
 ## Where to start in the code
 
-`level.lua` (which part, how hard), `tempo.lua` (curves of the song), `orchestra.lua` (scenes), `sheet.lua` and `voice.lua` (character and singing), `show.lua` and `phrase.lua` (patterns), `attacks.lua` (rests), `coach.lua` (what the AI changes and why), `runtime.lua` (simulation), `power.lua` (drops and damage), `machine_view.lua` and `machine_body.lua` (drawing), `balance.lua` (all numbers). They are in `src/game/music_run`. `system.lua` is the only place for differences between Windows, macOS and Linux.
+`level.lua` (which part, how hard), `tempo.lua` (curves of the song), `orchestra.lua` (scenes), `sheet.lua` and `voice.lua` (character and singing), `show.lua` and `phrase.lua` (patterns), `attacks.lua` (rests), `coach.lua` (what the AI changes and why), `runtime.lua` (simulation), `power.lua` (drops and damage), `machine_view.lua` and `machine_body.lua` (drawing), `balance.lua` (all numbers), `tour.lua` and `practice.lua` (what is around a run). The screens of the menu are in `src/game/front`. The modules named here without a folder are in `src/game/music_run`. `system.lua` is the only place for differences between Windows, macOS and Linux.
 
 ## Local data
 
@@ -69,7 +69,7 @@ When a change must not touch the gameplay, compare all events, shots and bot run
 ## Known gaps
 
 - The Director was only tested with simulated players.
-- The tutorial still shows attacks of version 17.
+- The gamepad and the colors for color-blind eyes were tested by rules and simulation, never by a person.
 - Sound and full analysis on Windows and Linux were never tried by hand.
 - Nobody has played version 18 without knowing the project. Bots cannot tell whether it is fun.
 

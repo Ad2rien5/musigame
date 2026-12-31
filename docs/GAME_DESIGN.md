@@ -123,4 +123,23 @@ The machine breaks on the last beat of its last hot scene after about 3 points p
 
 Every song has three stars in every mode: finish it, break the machine, take at most two hits. Each one is kept once it was earned. Songs that were finished before there were stars keep the first one. The result screen shows the stars, the heat of the song with every hit and strike, one sentence about the run and what the next star asks for.
 
-A hit costs half of the gauge. Each mode has its own records. Long songs have checkpoints. Enter continues from the last one, R starts over.
+Two stars open the way to the next mode: the goal of a song then moves on to Normal and Hell, and what was left out is asked for at the end. The best run is kept per song and mode, also when it was lost.
+
+## The tour
+
+| City | Idea | Task of its boss |
+| --- | --- | --- |
+| Old Town | Learn the pattern | 30 seconds without a hit |
+| Harbour | Strike on the beat | 3 strikes on the beat |
+| Old Theatre | Fool the machine | 4 wrong guesses of the machine |
+| Neon City | Save it for the drop | 2 drops with a full ring |
+
+A city is passed when its boss was finished and the task was done in the same run, on any mode. Nothing is locked: the map only marks the next stop.
+
+## Practice
+
+After a run with hits, P repeats about 16 seconds around most of them. A round starts and ends on a bar line. It never ends the game and never gives stars. Two rounds in a row without a hit are the goal. At 85 and 70 percent the song and the machine slow down together, and two clean rounds lead back to the next faster step.
+
+## A hit
+
+A hit costs a life and pauses the ring for a bar. Each mode has its own records. Long songs have checkpoints. Enter continues from the last one, R starts over.

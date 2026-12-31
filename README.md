@@ -18,7 +18,7 @@ A bullet hell that every song writes for itself. Open a recording and it becomes
 
 On Windows you can skip the installation: every successful run of [Musigame checks](https://github.com/Ad2rien5/musigame/actions/workflows/checks.yml?query=branch%3Aemre) carries a ready folder called `Musigame-18-Windows`. Downloading it needs a GitHub account. Unpack it and start `Musigame.exe`.
 
-Fourteen songs are included, with everything the game needs to know about them. **Enter** starts the selected one, **B** shows all of them.
+Fourteen songs are included, with everything the game needs to know about them. **Enter** starts the selected one, **B** opens the tour through all of them.
 
 ## Rules
 
@@ -31,7 +31,7 @@ Pink hurts, amber warns, mint is on your side. You have six lives.
 - Or keep it: a full ring takes one hit for you, and at a drop it hits twice as hard by itself.
 - Three stars wait in every song and mode: finish it, break the machine, take at most two hits.
 
-Do you hear the beat later than you see it, as with many Bluetooth headphones? Open the settings with **S**, press **B** and move the light until it blinks with the click.
+Do you hear the beat later than you see it, as with many Bluetooth headphones? Open the settings with **S**, choose **Sound delay** and move the light until it blinks with the click. The settings also have softer flashes and colors for red-green color blindness.
 
 | Key | Action |
 | --- | --- |
@@ -41,11 +41,18 @@ Do you hear the beat later than you see it, as with many Bluetooth headphones? O
 | Enter | Play, or resume from the last checkpoint after losing a long song |
 | Esc / R | Pause or back / start again |
 | L | Mode: Relaxed, Normal or Hell |
-| B / H / O | Campaign / my music / open a song |
+| B / H / O | Tour / all songs / open a song |
 | T / S | Tutorial / settings |
 | 1 / 2 / 3 / 4 | While playing: AI Director / beats / layers / timing |
 | Ctrl+Enter | Fullscreen |
+| P | After a run: practice the part that hit you most. Q and E change its speed |
 | P / C / Q | AI Lab / credits / quit, in the menu |
+
+The menus work with the arrows, the mouse or a **gamepad**: left stick to fly and to choose, A to confirm and to strike, a shoulder button to fly slowly, B to go back, Start to pause.
+
+## The tour
+
+The bundled songs form a tour of four cities. Each one is about one idea: learn the pattern, strike on the beat, fool the machine, save it for the drop. Its last song is the boss and asks you to show it. Nothing is locked, and your own songs collect the same nine stars.
 
 ## Your own songs
 

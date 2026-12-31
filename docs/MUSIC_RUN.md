@@ -15,7 +15,7 @@ A new song starts after 1.5 seconds at the latest. If its full analysis is still
 | 3 | Loudness of the four layers |
 | 4 | Source of the beats, current beat and pitch, next impact |
 
-The setting **AI learns your play** keeps a local estimate of which machines hit you. Switching it off deletes it. Version 18 collects it but does not use it yet, see [AI](AI_SYSTEM.md).
+The setting **AI remembers you** keeps a local estimate of what hits you and where you flee. Switching it off deletes it, see [AI](AI_SYSTEM.md).
 
 ## Full analysis
 
@@ -38,8 +38,9 @@ An Intel Mac needs another version of Torch than the one in `analysis/requiremen
 1. Check that its licence allows sharing and changes. Add it to `CREDITS.md`.
 2. Put it into `assets` as OGG and add its entry.
 3. `python scripts/map_songs.py` writes the missing map with the beats inside.
-4. `lua scripts/cards.lua > src/game/assets/campaign17.json` updates the stars and lengths in the campaign.
-5. `lua tests/songs.lua` checks all of it.
+4. `lua scripts/cards.lua > src/game/assets/campaign17.json` updates the stars, lengths and machines in the menu.
+5. Give it a stop in a city in `src/game/music_run/tour.lua`.
+6. `lua tests/songs.lua` checks all of it.
 
 Never add commercial recordings or their maps. The repository is public.
 

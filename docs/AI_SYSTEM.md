@@ -13,7 +13,7 @@ What decides something here, how, and what it does not do.
 | Mind game | Counts how the player flees and predicts the next move from the place and the move before | Every few bars, while playing | Yes |
 | Risk model | Decision tree trained on simulated players, plus the measured effect of every choice | Once in every scene | Yes |
 | Player memory | Running estimate per machine and the favourite ways to flee across runs, on the player's computer | Between runs | Yes |
-| Steering | Seek, flee, pursuit, flocking and others | AI Lab in the menu | Demonstration |
+| Steering | Seek, flee, pursuit, flocking and others | AI Lab in the settings | Demonstration |
 
 We did not train the two audio networks. We use their published weights.
 

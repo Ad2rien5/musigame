@@ -6,7 +6,10 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 
 - [ ] Playtest the voice: is it heard that the lines are the singing, do they read as one curve, do two kinds of music feel like different fights?
 - [ ] Playtest the harder Relaxed and Normal: is the last chorus the hardest part, is the personal factor quick enough?
-- [ ] Next version: a tour map for the campaign, goals per song and practice of the hardest part. Agree with Ad2rien5 on the menu first.
+- [x] A tour map, goals per song and practice of the hardest part.
+- [ ] Playtest the tour: is the next step clear, are the tasks of the bosses fun, does anybody go for all nine stars?
+- [ ] Playtest practice: is the right part chosen, does slowing down help?
+- [ ] Try the game with a real gamepad and show the colors to somebody who is color-blind.
 - [ ] Try Basic Pitch for notes if the voice rules turn out too rough. A new model has to beat them on the same songs and stays optional.
 - [ ] Playtest the phrases: is the drum heard in the big waves, is a pattern known when it repeats, does dodging flow?
 - [ ] Playtest the ring that fills by itself: can the player only dodge now, and does pressing Space still feel earned?
@@ -43,10 +46,6 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 - [ ] Try the full analysis by hand on Windows and Linux. The automatic run passes.
 - [ ] Publish version 18 on GitHub Releases.
 
-## Menu and result screen
+## With Ad2rien5
 
-Agree on the split with Ad2rien5 first. Issue #14 covers the menu, issue #15 the lives, and the `Adrien` branch has a game-over window.
-
-- [ ] Reduce the main menu to Play, Songs, Campaign, Tutorial and Settings. Move AI Lab into Settings.
-- [ ] Put the selected song, its stars and its machines at the center.
-- [ ] Show the campaign as a path of chapters.
+- [ ] Show the finished branch. The menu covers issue #14. Issue #15, the lives, and the game-over window on the `Adrien` branch still need a common decision.

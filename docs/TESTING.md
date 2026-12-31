@@ -10,6 +10,8 @@
 | Timing | `lua scripts/check_sync.lua src/game/assets/mr-*.json` | Every strike is announced and lands on a sound |
 | Style | `luacheck src/game` and `stylua --check` with the list in the workflow | |
 
+`tests/tour.lua` covers the tour, the nine stars, practice, the gamepad and the map. The self test also walks through every menu with the arrows only.
+
 Lua 5.4 or newer is needed for the first and the fourth line. `lua scripts/coach_runs.lua <map> <model>` prints what every simulated player reaches on one song, without and with the AI.
 
 ## Version 18, the voice and harder modes

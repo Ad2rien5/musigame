@@ -320,6 +320,15 @@ After playing: too easy, on Relaxed and on Normal, and the question how the kind
 - The first fit left Normal as easy as before, 43 percent for a newcomer. It was fitted again to a higher target.
 - The Director was trained again and did not beat the old model on unseen songs, so the old one stayed.
 
+### 34. A game around the songs
+
+The fights were there, but nothing around them said where to go next.
+
+- The campaign was a grid sorted by difficulty. Now it is a road through four cities, and every boss tests the idea of its city. Nothing is locked: a course demo and a player with one favourite song would both lose by that.
+- Simulated players tried the four tasks. Practised ones do all of them. The newcomer fails the one that asks for patience on Relaxed, because it strikes as soon as it can. That is what the city wants to teach.
+- Going back to a checkpoint also brings back the easy bars before the hard part. Practice repeats only the bars with the most hits.
+- To eyes that see red and green alike, danger and help looked almost the same: a distance of 38 (deuteranopia) and 50 (protanopia) in a simulation. One matrix for all colors washed out either the danger or the warnings. Moving the hues one by one brings them to 107 and 81. Danger and warning come a little closer in the first case, 43 to 36, so their shapes still have to tell them apart. For eyes that do not see blue the normal colors are the better choice.
+
 ## Version 17
 
 ### Version 17 timing checks

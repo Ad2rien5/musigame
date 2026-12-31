@@ -105,16 +105,16 @@ What the Director changes on 18 songs the tree had not seen, runs finished:
 
 | Mode | Player | Without | With |
 | --- | --- | ---: | ---: |
-| Relaxed | Newcomer | 17 of 18 | 17 |
-| Relaxed | Three practised players | 54 of 54 | 53 |
-| Normal | Newcomer | 9 of 18 | 13 |
-| Normal | Three practised players | 52 of 54 | 54 |
-| Hell | Newcomer | 1 of 18 | 0 |
-| Hell | Three practised players | 20 of 54 | 19 |
+| Relaxed | Newcomer | 14 of 18 | 15 |
+| Relaxed | Three practised players | 54 of 54 | 54 |
+| Normal | Newcomer | 7 of 18 | 7 |
+| Normal | Three practised players | 45 of 54 | 50 |
+| Hell | Newcomer | 1 of 18 | 1 |
+| Hell | Three practised players | 19 of 54 | 20 |
 
-These runs were made before the machine learned to sing. The model was trained again after that, but on songs it had not seen it scored 0.2017 and the older one 0.1979 (Brier, lower is better), so the older one stays. The comparison favours the old model a little, because its final version had seen those songs in their earlier levels.
+These runs use the tree of the game in the levels with rooms and lines of notes. The model was trained again twice since, the last time on 6,032 scenes of these levels. On songs it had not seen the new one scored 0.2020 and the older one 0.1944 (Brier, lower is better), so the older one stays. Both comparisons favour the old model a little, because its final version had seen those songs in their earlier levels.
 
-So the Director helps those who struggle on Normal and leaves the others about where they were. On Hell it never makes a scene calmer. The samples are small, and whether its answers are more fun only people can say.
+So the Director helps practised players on Normal a little and leaves the others about where they were. On Hell it never makes a scene calmer. The samples are small, and whether its answers are more fun only people can say.
 
 The tree sees all three choices mixed. So the plain scene has a number of its own, and the game multiplies the odds of the tree with the number of the choice. An earlier version took the mix for the plain scene. It believed every player was in trouble and almost never let a scene grow.
 

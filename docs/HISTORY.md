@@ -380,6 +380,7 @@ The arena and the notes of Basic Pitch went in as one step.
 - The notes alone hardly moved the big waves, 0 to 5% of them in most songs, because waves already follow the clearest sounds. Nobody would have heard that. So where nobody sings, the guitars, keys and strings now play their own lines of shots, as the voice does where somebody sings.
 - The game runs the model without the package around it, on the layer of the other instruments. On the same 16 clips that scored 0.72 against 0.60 of the earlier way, better in 13.
 - The first version of the training script did not find the beats and notes that lie next to a local map. It does now.
+- The Director was trained again on these levels and was worse on unseen songs, 0.2020 against 0.1944. The older one stays.
 
 ## Version 17
 

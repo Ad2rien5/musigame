@@ -145,3 +145,17 @@ Use three songs the player does not know, once with sound and once without, in c
 4. Do you want another run?
 
 Automatic runs play all songs and do one full analysis on all three systems. Nobody has listened to the game or installed the analysis by hand on Windows and Linux yet.
+
+## Version 18, rooms and notes
+
+- 414 levels searched for a way out, 46 songs in all modes with every answer of the Director: none closed. All 46 were fitted again for this.
+- Bots on 15 songs, runs finished without the Director. A corner, standing still and flying only up and down are no plan:
+
+| Mode | Corner | Still | Up and down | Newcomer | Usual | Good |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Relaxed | 1 | 1 | 0 | 7 | 14 | 15 |
+| Normal | 1 | 0 | 0 | 1 | 8 | 11 |
+| Hell | 1 | 0 | 0 | 0 | 1 | 4 |
+
+- `--bench` on an M1: 2 ms of Lua per picture, 3 ms at the 99th percentile, 16 to 19 draw calls. One picture of about 55 ms came in some runs about 15 seconds after the start of the program. It follows the program and not the song, and its time is spent outside the code of the game.
+- `--smoke full` passes, with a new file going through the analysis and its notes.

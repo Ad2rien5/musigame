@@ -336,6 +336,7 @@ After playing: the game froze for a moment now and then, and the screen should l
 - Measured first, in the real game: a picture costs about 3 ms, so the game was not too heavy. The clock was the fault. The sound card moves in steps of 10.7 ms and the world followed it. A clock of its own now runs evenly.
 - Everything stood still for up to 0.8 seconds before a chorus, on purpose. It looked like a hang. Now it slows down.
 - The search for a way out took up to 13 ms in one picture whenever the machine aimed. It now only follows the rim of the places that can be reached. All 745 answers stayed the same.
+- Letters were painted the first time a message showed, about 5 ms in the middle of a run. They are ready before the menu now.
 - The analysis of a new song ran next to the first run at full priority. It now gives way.
 - The panel, the frame and the black bars are gone. Lives and power are at the ship, where the eyes are.
 

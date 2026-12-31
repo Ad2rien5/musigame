@@ -14,6 +14,17 @@ function Menu.load()
         fonts[size]=g.newFont("assets/font/Rajdhani-SemiBold.ttf",math.floor(size*1.2+0.5))
         fonts[size]:setFallbacks(g.newFont(size))
     end
+    -- Letters are painted when they are first drawn, which would cost a picture during a run.
+    local signs={}
+    for i=32,126 do signs[#signs+1]=string.char(i) end
+    local canvas=g.newCanvas(8,8)
+    g.setCanvas(canvas)
+    for _,font in pairs(fonts) do
+        g.setFont(font)
+        g.print(table.concat(signs).."·")
+    end
+    g.setCanvas()
+    canvas:release()
 end
 
 local function label(size,title,x,y,color,width,align)

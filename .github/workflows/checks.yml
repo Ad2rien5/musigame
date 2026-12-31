@@ -83,6 +83,41 @@ jobs:
           path: pictures
           if-no-files-found: ignore
 
+  # A crash that comes once in many runs. Ask for this job by writing [stress] into
+  # the commit message. It plays the game again and again and names the place.
+  stress:
+    if: contains(github.event.head_commit.message, '[stress]')
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    runs-on: ubuntu-24.04
+    env:
+      ALSOFT_DRIVERS: "null"
+      GALLIUM_DRIVER: llvmpipe
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/ci_love.sh
+        env:
+          LOVE: https://github.com/love2d/love/releases/download/11.5
+      - run: sudo apt-get install -y gdb
+      - name: Play ten times
+        timeout-minutes: 25
+        run: |
+          ulimit -c unlimited
+          sudo sysctl -w kernel.core_pattern="$RUNNER_TEMP/core.%p"
+          bad=0
+          for i in $(seq 10); do
+            eval "$GAME src/game --smoke" > "$RUNNER_TEMP/log" 2>&1 && continue
+            bad=$((bad + 1)); echo "run $i failed"; tail -5 "$RUNNER_TEMP/log"
+            for core in "$RUNNER_TEMP"/core.*; do
+              [ -e "$core" ] || continue
+              gdb -batch -ex bt -ex 'info registers rip' -ex 'x/6i $rip' -ex 'info threads' "$RUNNER_TEMP/love/squashfs-root/bin/love" "$core" 2>/dev/null | tail -60
+              rm -f "$core"
+            done
+          done
+          echo "$bad of 10 failed"; [ $bad = 0 ]
+
   # The optional analysis takes long to install. Ask for this job by writing
   # [analyzer] into the commit message.
   analyzer:

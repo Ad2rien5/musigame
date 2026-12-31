@@ -185,8 +185,8 @@ function S.escape(a, e, v)
         end
         if #shapes > 0 then
             for i in pairs(alive) do
-                for _, h in ipairs(shapes) do
-                    if shut[i] ~= stamp and Machines.danger(h, middle.x[i], middle.y[i], S.pad) then
+                for _, shape in ipairs(shapes) do
+                    if shut[i] ~= stamp and Machines.danger(shape, middle.x[i], middle.y[i], S.pad) then
                         bar(i)
                     end
                 end

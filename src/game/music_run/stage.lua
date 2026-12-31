@@ -234,16 +234,16 @@ function S.edge(a, effects)
             )
         end
     end
-    local room, u = Chamber.coming(plan, t)
-    if room then
-        local open = room[1] >= w and room[2] >= h
+    local ahead, u = Chamber.coming(plan, t)
+    if ahead then
+        local open = ahead[1] >= w and ahead[2] >= h
         if open then
             g.setColor(0.85, 0.93, 1, 0.12 + 0.4 * u)
         else
             g.setColor(1, 0.72, 0.25, 0.2 + 0.6 * u)
         end
         g.setLineWidth(2)
-        dashes(Chamber.outline(room[1] - 1, room[2] - 1, room[3], soon), 16, 12)
+        dashes(Chamber.outline(ahead[1] - 1, ahead[2] - 1, ahead[3], soon), 16, 12)
     end
 end
 

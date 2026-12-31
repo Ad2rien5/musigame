@@ -331,16 +331,16 @@ function M.update(a, at, dx, dy)
                 end
                 table.remove(a.active, i)
             elseif not a.frozen and t >= e.time and t >= a.immune then
-                local h = M.shape(c, e, t, true)
-                local quick = e.shots and not h.waiting
+                local shape = M.shape(c, e, t, true)
+                local quick = e.shots and not shape.waiting
                 local touched
                 if e.gate and not e.passed then
-                    skim(a, e, h)
+                    skim(a, e, shape)
                 end
                 if quick then
-                    touched = Shots.graze(a, e, h)
+                    touched = Shots.graze(a, e, shape)
                 else
-                    touched = M.danger(e.kind, h, p.x, p.y, Steps.pad)
+                    touched = M.danger(e.kind, shape, p.x, p.y, Steps.pad)
                 end
                 if touched then
                     a.damage = a.damage or {}

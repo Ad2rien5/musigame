@@ -1,3 +1,8 @@
+-- The compiler of LuaJIT in LÖVE 11.5 crashed about once in 50 designs on Linux. On a Mac
+-- LÖVE keeps it off anyway, and the game is fast enough without it. Never turn it on.
+if jit then
+    jit.off()
+end
 local Tracks=require("audio.tracks")
 local FX=require("audio.fx")
 local Menu=require("front.menu")

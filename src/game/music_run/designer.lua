@@ -1,5 +1,7 @@
 require("love.filesystem")
 -- The thread in which the AI designs the attacks of a new song.
+-- Off as in main.lua. This thread has a Lua of its own, and here the crash was seen.
+require("jit").off()
 local bytes, channel, stop = ...
 local json = require("vendor.json")
 local Themes = require("music_run.themes")

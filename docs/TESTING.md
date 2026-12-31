@@ -159,3 +159,4 @@ Automatic runs play all songs and do one full analysis on all three systems. Nob
 
 - `--bench` on an M1: 2 ms of Lua per picture, 3 ms at the 99th percentile, 16 to 19 draw calls. One picture of about 55 ms came in some runs about 15 seconds after the start of the program. It follows the program and not the song, and its time is spent outside the code of the game.
 - `--smoke full` passes, with a new file going through the analysis and its notes.
+- `[stress]` in a commit message lets GitHub play the game 60 times on Linux and shows where it crashed, if it did.

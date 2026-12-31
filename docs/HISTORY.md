@@ -381,6 +381,7 @@ The arena and the notes of Basic Pitch went in as one step.
 - The game runs the model without the package around it, on the layer of the other instruments. On the same 16 clips that scored 0.72 against 0.60 of the earlier way, better in 13.
 - The first version of the training script did not find the beats and notes that lie next to a local map. It does now.
 - The Director was trained again on these levels and was worse on unseen songs, 0.2020 against 0.1944. The older one stays.
+- Linux crashed twice in about 70 automatic runs while the attacks of a new song were designed. The memory image showed the fault inside LuaJIT, called from code it had compiled itself. The game now runs without that compiler everywhere, as it always did on a Mac.
 
 ## Version 17
 

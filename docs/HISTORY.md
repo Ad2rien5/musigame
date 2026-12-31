@@ -329,6 +329,16 @@ The fights were there, but nothing around them said where to go next.
 - Going back to a checkpoint also brings back the easy bars before the hard part. Practice repeats only the bars with the most hits.
 - To eyes that see red and green alike, danger and help looked almost the same: a distance of 38 (deuteranopia) and 50 (protanopia) in a simulation. One matrix for all colors washed out either the danger or the warnings. Moving the hues one by one brings them to 107 and 81. Danger and warning come a little closer in the first case, 43 to 36, so their shapes still have to tell them apart. For eyes that do not see blue the normal colors are the better choice.
 
+### 35. Even motion and the whole window
+
+After playing: the game froze for a moment now and then, and the screen should look different.
+
+- Measured first, in the real game: a picture costs about 3 ms, so the game was not too heavy. The clock was the fault. The sound card moves in steps of 10.7 ms and the world followed it. A clock of its own now runs evenly.
+- Everything stood still for up to 0.8 seconds before a chorus, on purpose. It looked like a hang. Now it slows down.
+- The search for a way out took up to 13 ms in one picture whenever the machine aimed. It now only follows the rim of the places that can be reached. All 745 answers stayed the same.
+- The analysis of a new song ran next to the first run at full priority. It now gives way.
+- The panel, the frame and the black bars are gone. Lives and power are at the ship, where the eyes are.
+
 ## Version 17
 
 ### Version 17 timing checks

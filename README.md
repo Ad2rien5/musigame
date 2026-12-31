@@ -22,7 +22,7 @@ Fourteen songs are included, with everything the game needs to know about them. 
 
 ## Rules
 
-Pink hurts, amber warns, mint is on your side. You have six lives.
+Pink hurts, amber warns, mint is on your side. You have six lives, the small ring around your ship. The larger ring is your power.
 
 - Fly through the gaps. The loud drums send the waves, and a pattern repeats its phrase, so you can learn it. The melody swings the ways through left and right. Where somebody sings, the machine sings along, and a breath is a gap.
 - Watch the eye. The machine learns which way you flee and reaches there with an amber claw. Go another way, and a wrong guess gives you power.

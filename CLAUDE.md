@@ -29,6 +29,7 @@ Read [Game design](docs/GAME_DESIGN.md), [Architecture](docs/ARCHITECTURE.md) an
 
 - **It stays a bullet hell.** Change one thing per playtest. Earlier rounds failed because each one turned the whole game around.
 - One main mode. Movement with WASD or arrows, Shift for slow flight. No dash, no parry, no old Survival mode.
+- The world runs on `clock.lua`, never directly on `source:tell`, which moves in steps of 10 ms. After changes to motion or drawing run `love src/game --bench 10 orbit nova fullscreen`.
 - Bullets move on the beat, the melody steers the patterns, scenes stay for about 25 seconds. The loud drums send the waves, and a phrase repeats exactly before one thing changes. At most two things speak at once: the drums and one lead. Where a scene is sung, that is the voice.
 - Power comes from the music. Nobody has to take risks for it.
 - The way out is never shown. Nothing chases the player all song long.

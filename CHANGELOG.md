@@ -25,6 +25,8 @@
 - A new menu with the machine of every song, one list of all songs, and settings in three groups. Everything works with the arrows, the mouse or a gamepad.
 - Softer flashes and colors for color-blind eyes. A screen shows what the game does with a new song.
 - The machine enters during the countdown, trembles before it breaks and hangs askew after it. Stars ring in one after the other.
+- The stage fills the whole window, whatever its shape. Lives and power are drawn around the ship, only the line of the song and a quiet score are left above.
+- The world moves evenly: a clock of its own smooths the steps of the sound card. Before a chorus it slows down instead of standing still, and the full analysis gives way to a run.
 - Three modes, Relaxed, Normal and Hell, with their own records. Hold Shift to move slowly.
 - Each song gets its own colours, a figure drawn by its melody and a result screen with the map of the run.
 - All 14 bundled songs come with full maps. Nobody needs Python to play them.

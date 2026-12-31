@@ -131,7 +131,7 @@ local function room(a, effects, k)
             local foot = x + (i % 2 == 0 and swing or -swing) + 60 * math.sin(i * 1.7 + motion * 0.37)
             local beam = i % 2 == 0 and k.beam or k.line
             g.setColor(beam[1], beam[2], beam[3], 0.015 + 0.13 * tune)
-            g.polygon("fill", x - 3, 60, x + 3, 60, foot + 110, 432, foot - 110, 432)
+            g.polygon("fill", x - 3, 0, x + 3, 0, foot + 110, 432, foot - 110, 432)
         end
     end
     local radius = 84 + 30 * low + 8 * bass
@@ -165,26 +165,29 @@ local function room(a, effects, k)
     end
     g.setColor(floor[1], floor[2], floor[3], 0.2 + 0.3 * drums + 0.2 * pulse)
     g.line(0, 432, 1280, 432)
-    for _, x in ipairs({ 63, 1217 }) do
-        for j = 0, 31 do
-            local h = 3 + (4 + 26 * bass) * low * (0.6 + 0.4 * math.cos(j * 0.8 + motion * 3)) + 10 * pulse
-            g.setColor(k.line[1], k.line[2], k.line[3], 0.2 + 0.4 * low)
-            g.rectangle("fill", x < 640 and x - h - 7 or x + 7, 80 + 18 * j, h, 3)
-        end
-    end
-    g.setColor(0.38, 0.56, 1, 0.38 + 0.32 * pulse)
-    g.rectangle("line", 63, 71, 1154, 578, 7)
-    for _, x in ipairs({ 63, 1217 }) do
-        for _, y in ipairs({ 71, 649 }) do
-            g.setColor(mint)
-            g.setLineWidth(2)
-            g.line(x + (x < 640 and 23 or -23), y, x, y, x, y + (y < 360 and 23 or -23))
-        end
-    end
 end
 
---- A new room spreads from the machine like a wave when the song opens up.
-function S.background(a, effects)
+--- Where the room ends: one thin line that glows with the beat.
+function S.edge(a, effects)
+    local pulse = effects and sim.value(a.chart, "pulse", a.time) or 0
+    g.setLineWidth(1.5)
+    g.setColor(0.5, 0.66, 1, 0.24 + 0.3 * pulse)
+    g.rectangle("line", 63, 71, 1154, 578, 10)
+end
+
+--- A new room spreads from the machine like a wave when the song opens up. The room fills
+-- the window, whatever its shape is. `x1` to `y2` is what the window shows.
+function S.background(a, effects, x1, y1, x2, y2)
+    local cover = math.max((x2 - x1) / 1280, (y2 - y1) / 720)
+    g.push()
+    g.translate(640, 360)
+    g.scale(cover)
+    g.translate(-640, -360)
+    S.rooms(a, effects, cover)
+    g.pop()
+end
+
+function S.rooms(a, effects, cover)
     local plan = a.chart.plan
     local now
     for _, scene in ipairs(plan.scenes) do
@@ -201,6 +204,7 @@ function S.background(a, effects)
         local theme = plan.themes[now.theme == "duet" and "chorus" or now.theme]
         x, y = Themes.at(theme, Phrase.tune(a.chart, now, a.time, sim.value))
     end
+    x, y = 640 + (x - 640) / cover, 360 + (y - 360) / cover
     room(a, effects, Palette.room(plan, before))
     local r = 1400 * u * u
     g.stencil(function()
@@ -215,11 +219,13 @@ function S.background(a, effects)
 end
 
 --- Six lives circle the ship, so nobody looks away to count them. They are
--- quiet until one is lost or few are left.
+-- quiet until one is lost, comes back or few are left.
 local function lives(a, hitAt)
     local since = hitAt and a.time - hitAt or 9
     local pulse = sim.value(a.chart, "pulse", a.time)
-    local loud = a.hp <= 2 and 1 or math.max(0.38, 1 - math.max(0, since - 1) / 0.8)
+    local healed = a.healed and a.time - a.healed or 9
+    local loud = a.hp <= 2 and 1 or math.max(0.55, 1 - math.max(0, math.min(since, healed) - 1) / 0.8)
+    local r, wide = 24, 3
     local n = require("music_run.balance").lives
     for i = 1, n do
         local from = -math.pi / 2 + (i - 1) * 2 * math.pi / n + 0.13
@@ -230,13 +236,18 @@ local function lives(a, hitAt)
             else
                 g.setColor(mint[1], mint[2], mint[3], loud)
             end
-            g.setLineWidth(a.hp == 1 and 3 + 2 * pulse or 3)
-            g.arc("line", "open", 0, 0, 36, from, to, 8)
+            g.setLineWidth(a.hp == 1 and wide + 2 * pulse or wide)
+            local back = i == a.hp and math.max(0, 1 - healed / 0.7) or 0
+            g.arc("line", "open", 0, 0, r + 26 * back, from, to, 8)
         elseif i == a.hp + 1 and since < 0.7 then
             -- The lost piece breaks away.
             g.setColor(1, 0.3, 0.45, 1 - since / 0.7)
             g.setLineWidth(5)
-            g.arc("line", "open", 0, 0, 36 + 50 * since, from, to, 8)
+            g.arc("line", "open", 0, 0, r + 60 * since, from, to, 8)
+        else
+            g.setColor(1, 1, 1, 0.12 + (a.hp <= 2 and 0.12 or 0))
+            g.setLineWidth(1.5)
+            g.arc("line", "open", 0, 0, r, from, to, 8)
         end
     end
 end
@@ -317,12 +328,9 @@ function S.ship(a, effects, hitAt)
     S.halo(a)
     g.push()
     g.translate(p.x, p.y)
-    -- In levels made of strikes the ship is exactly what can be hit. Nothing
-    -- circles it, and it turns to glass while it cannot be hurt.
+    -- The hull is drawn smaller than its lives and turns to glass while it cannot be hurt.
     local safe = a.time < a.immune
-    if hitAt and a.time - hitAt < 1.2 then
-        lives(a, hitAt)
-    end
+    lives(a, hitAt)
     -- The hull eases into turns and stretches with speed. Control stays instant.
     local want = math.atan2(p.fy, p.fx)
     local blend = 1 - math.exp(-18 * math.min(0.1, math.max(0, a.time - (a.shipAt or a.time))))

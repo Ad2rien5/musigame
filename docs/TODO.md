@@ -4,6 +4,8 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 
 ## Next
 
+- [ ] Playtest the even motion and the wide stage: are the freezes gone, are lives and power seen without looking for them?
+- [ ] Rooms that change with the music: small in a verse, open in a chorus, round in the Drop.
 - [ ] Playtest the voice: is it heard that the lines are the singing, do they read as one curve, do two kinds of music feel like different fights?
 - [ ] Playtest the harder Relaxed and Normal: is the last chorus the hardest part, is the personal factor quick enough?
 - [x] A tour map, goals per song and practice of the hardest part.

@@ -1,6 +1,7 @@
--- Measures how smooth the real game is: love src/game --bench [seconds] [song ...] [fullscreen] [free] [plain]
+-- Measures how smooth the real game is: love src/game --bench [seconds] [song ...] [fullscreen] [free] [plain] [look]
 -- It plays the middle of some songs, cannot lose and uses its own save folder. Every slow
--- frame is written down with what the game was doing. Close other programs first.
+-- frame is written down with what the game was doing. Close other programs first. `look`
+-- also puts pictures of four window shapes into the save folder.
 local Tracks = require("audio.tracks")
 local B = {}
 local clock = love.timer.getTime
@@ -85,6 +86,8 @@ function B.start(s, args)
         elseif args[i] == "free" then
             -- Without waiting for the screen, to see what a picture really costs.
             love.window.setVSync(0)
+        elseif args[i] == "look" then
+            s.look = true
         elseif args[i] == "plain" then
             s.plain = true
         end
@@ -156,6 +159,19 @@ function B.start(s, args)
             arena.immune = math.huge
             for _ = 1, 30 do
                 coroutine.yield()
+            end
+            for i, size in
+                ipairs(s.look and { { 1280, 720 }, { 1280, 800 }, { 900, 680 }, { 1400, 600 } } or {})
+            do
+                love.window.setMode(size[1], size[2], { resizable = true })
+                arena.hp, arena.score.flow = 7 - i, 100
+                arena.immune = i % 2 == 0 and math.huge or 0
+                for _ = 1, 25 do
+                    coroutine.yield()
+                end
+                love.graphics.captureScreenshot(string.format("look-%s-%d.png", name, i))
+                coroutine.yield()
+                arena.immune = math.huge
             end
             frames, last, arena, index = {}, nil, s.run.arena, s.run.arena.index
             local stop = clock() + long

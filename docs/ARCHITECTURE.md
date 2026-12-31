@@ -35,7 +35,7 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | `timeline.lua` | Check and attach a better beat grid |
 | `level.lua` | Difficulty, the part of the song that is played, its phases |
 | `tempo.lua` | Curves for the whole song: silence, heat, the clock that steps on beats, the way of the melody |
-| `orchestra.lua` | Cut the song into bars and scenes, mark the drops, hang everything before a chorus |
+| `orchestra.lua` | Cut the song into bars and scenes, mark the drops, slow everything down before a chorus |
 | `groove.lua`, `signature.lua` | The repeating drum pattern and the figure of the melody |
 | `sheet.lua`, `voice.lua` | The character of a song, who leads in a scene, and the syllables, held notes and breaths of its voice |
 | `phrase.lua` | Find the phrase of an attack: the places of the bar that send waves and the way through that swings with the melody |
@@ -50,6 +50,7 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | `director.lua`, `habits.lua` | Watch the player, in a run and across runs, and fit the next song |
 | `mind.lua` | Learn which way the player flees, bet on it and judge the bet |
 | `coach.lua`, `risk.lua` | Choose how a scene answers the player and why, see [AI](AI_SYSTEM.md) |
+| `clock.lua` | The time of the world: even steps that lean toward the sound |
 | `tour.lua`, `campaign.lua`, `caster.lua` | Cities, tasks and the next stop. Cards of songs, and a thread that finds the machine of an analysed song for the menu |
 | `practice.lua` | Repeat the bars with the most hits |
 | `guide.lua` | The tutorial: five lessons that repeat a few bars of a bundled song until the player did what they are about |

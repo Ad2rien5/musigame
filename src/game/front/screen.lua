@@ -8,19 +8,25 @@ function Screen.point(x,y)
     local ox,oy,scale=Screen.transform()
     return (x-ox)/scale,(y-oy)/scale
 end
-local function frame(render)
+--- What the window shows, in the units of the 1280 x 720 picture: left, top, right, bottom.
+function Screen.bounds()
+    local x,y,k=Screen.transform()
+    return -x/k,-y/k,1280+x/k,720+y/k
+end
+local function frame(render,wide)
     local g=love.graphics
     local x,y,k=Screen.transform()
-    g.clear(0,0,0)
+    g.clear(0.02,0.022,0.06)
     g.push("all")
-    g.setScissor(x,y,1280*k,720*k)
+    if not wide then g.setScissor(x,y,1280*k,720*k) end
     g.translate(x,y)
     g.scale(k)
     render()
     g.pop()
 end
---- One frame, letterboxed. `apart` turns the colors into ones that color-blind eyes tell apart.
-function Screen.draw(render,apart)
-    require("front.comfort").draw(apart,function() frame(render) end)
+--- One frame. `apart` turns the colors into ones that color-blind eyes tell apart. A `wide`
+-- picture fills the whole window, the others stay inside their 16:9 frame.
+function Screen.draw(render,apart,wide)
+    require("front.comfort").draw(apart,function() frame(render,wide) end)
 end
 return Screen

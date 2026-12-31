@@ -464,12 +464,13 @@ local function picture()
     render()
     if (s.fade or 0)>0 then
         love.graphics.setColor(0,0,0,s.fade/0.22)
-        love.graphics.rectangle("fill",0,0,1280,720)
+        local x1,y1,x2,y2=Screen.bounds()
+        love.graphics.rectangle("fill",x1,y1,x2-x1,y2-y1)
     end
 end
 function love.draw()
     require("music_run.pacing").frame(s.state=="run" and s.run.mode=="play")
-    Screen.draw(picture,s.colors)
+    Screen.draw(picture,s.colors,s.state=="run")
 end
 
 function love.gamepadpressed(pad,button)

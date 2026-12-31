@@ -15,6 +15,7 @@ local Orchestra = require("music_run.orchestra")
 local MachineView = require("music_run.machine_view")
 local Glow = require("front.glow")
 local Sparks = require("front.sparks")
+local Screen = require("front.screen")
 local Making = require("front.making")
 local Tour = require("music_run.tour")
 local Practice = require("music_run.practice")
@@ -77,6 +78,14 @@ local function jolt(s, a)
     return x, y, punch
 end
 
+--- How much larger the arena is drawn. It fills the window up to a line for the song above
+-- and one for messages below. Lessons and practice need more room for theirs.
+local function size(r)
+    local x1, y1, x2, y2 = Screen.bounds()
+    local rim = (r.guide or r.practice) and 112 or 80
+    return math.min((x2 - x1) / 1152, (y2 - y1 - rim) / 576)
+end
+
 local function field(s, a)
     local r = s.run
     local t, p = a.time, a.player
@@ -85,13 +94,19 @@ local function field(s, a)
     -- Every kick punches the camera a little. Hits and controls stay unscaled.
     local kick = s.effects and sim.value(a.chart, "kick", t) or 0
     kick = kick * (1 - 0.6 * (a.crowd and a.crowd.level or 0))
-    local zoom = 1.052
+    local zoom = size(r)
     local jx, jy, punch = jolt(s, a)
     g.translate(640 + jx, 360 + jy)
     g.scale(zoom * (1 + 0.014 * kick + punch))
     g.translate(-640, -360)
-    Stage.background(a, s.effects)
-    local sx, sy, sc = require("front.screen").transform()
+    g.push()
+    g.translate(640, 360)
+    g.scale(1 / zoom)
+    g.translate(-640, -360)
+    Stage.background(a, s.effects, Screen.bounds())
+    g.pop()
+    Stage.edge(a, s.effects)
+    local sx, sy, sc = Screen.transform()
     g.intersectScissor(
         sx + (640 - 576 * zoom) * sc,
         sy + (360 - 288 * zoom) * sc,
@@ -99,6 +114,8 @@ local function field(s, a)
         576 * zoom * sc
     )
     MachineView.scene(a)
+    -- What belongs to the ship may reach over the edge of the room.
+    g.setScissor()
     -- The flash goes on fading while the picture of a lost run stands still.
     local since = r.hit and t - r.hit + (r.ending and r.ending.age or r.mode == "play" and 0 or 1) or 9
     if since < 0.38 then
@@ -119,31 +136,44 @@ local function field(s, a)
     g.pop()
 end
 
---- The song as one thin line on the ceiling of the arena.
+--- The song as one thin line along the top of the window.
 local function thread(a, start)
-    local width, t = 1152 * 1.052, a.time
-    local x0 = 640 - width / 2
+    local left, top, right = Screen.bounds()
+    local t, x0, y = a.time, left + 28, top + 14
+    local width = right - left - 56
     for _, x in ipairs(a.chart.plan.scenes) do
         local from = x0 + width * math.max(0, x.time - start) / (a.finish - start)
         local to = x0 + width * math.min(1, (x.stop - start) / (a.finish - start)) - 3
         g.setColor(0.75, 0.78, 1, 0.16)
-        g.rectangle("fill", from, 51, math.max(1, to - from), 3)
+        g.rectangle("fill", from, y, math.max(1, to - from), 3)
         if t > x.time then
             local u = math.min(1, (t - x.time) / (x.stop - x.time))
             local note = a.memory.scenes and a.memory.scenes[x.index]
             local tone = u >= 1 and note and note.clean and mint or { 0.75, 0.78, 1 }
             g.setColor(tone[1], tone[2], tone[3], 0.9)
-            g.rectangle("fill", from, 51, math.max(1, (to - from) * u), 3)
+            g.rectangle("fill", from, y, math.max(1, (to - from) * u), 3)
         end
     end
+end
+
+--- A dark strip along the bottom of the window.
+local function footer()
+    local x1, _, x2, y2 = Screen.bounds()
+    g.setColor(0.024, 0.024, 0.079, 0.94)
+    g.rectangle("fill", x1, 664, x2 - x1, y2 - 664)
+end
+
+local function shade(alpha)
+    local x1, y1, x2, y2 = Screen.bounds()
+    g.setColor(0.02, 0.02, 0.06, alpha)
+    g.rectangle("fill", x1, y1, x2 - x1, y2 - y1)
 end
 
 --- The lesson of the tutorial below the arena: what to do and how far it is.
 local function lesson(r, pulse)
     local Guide = require("music_run.guide")
     local l, n, goal = Guide.lessons[r.lesson], Guide.progress(r)
-    g.setColor(0.024, 0.024, 0.079, 0.94)
-    g.rectangle("fill", 0, 664, 1280, 56)
+    footer()
     label(24, l.title, 34, 671, mint)
     label(14, string.format("Lesson %d of %d", r.lesson, #Guide.lessons), 34, 699, dim)
     label(19, Guide.text(r), 260, 671, r.passed and mint or nil, 760)
@@ -160,8 +190,7 @@ end
 --- Practice: how many clean rounds in a row, how far this one is and how fast it goes.
 local function rounds(r, a)
     local p = r.practice
-    g.setColor(0.024, 0.024, 0.079, 0.94)
-    g.rectangle("fill", 0, 664, 1280, 56)
+    footer()
     label(24, "PRACTICE", 34, 671, mint)
     label(
         14,
@@ -190,8 +219,7 @@ local function result(r, a)
     local m, score, plan = a.memory, a.score, a.chart.plan
     local shown = r.shown or 9
     local Score, Power = require("music_run.score"), require("music_run.power")
-    g.setColor(0.02, 0.02, 0.06, 0.62)
-    g.rectangle("fill", 0, 0, 1280, 720)
+    shade(0.62)
     card(170, 84, 940, 548)
     local title = ({ won = a.broken and "MACHINE BROKEN" or "SONG SURVIVED", lost = "THE MACHINE WINS" })[r.mode]
     if r.mode == "lost" then
@@ -321,47 +349,61 @@ return function(s)
         field(s, a)
     end)
     local score = a.score
-    -- Lives. A lost one flashes. Below them the gauge of the ring.
+    -- Lives and power are drawn around the ship. The rest of the picture belongs to the song.
     local pulse = sim.value(a.chart, "pulse", t)
-    local full = score.flow >= 100
-    g.setColor(0.3, 0.34, 0.5, 0.5)
-    g.rectangle("fill", 34, 43, 186, 4, 2)
-    g.setColor(mint[1], mint[2], mint[3], full and 0.7 + 0.3 * pulse or 0.75)
-    g.rectangle("fill", 34, 43, 1.86 * score.flow, 4, 2)
-    if full then
-        label(14, "SPACE", 230, 34, mint)
-    end
-    for i = 1, balance.lives do
-        local x = 34 + (i - 1) * 32
-        local shape = { x + 8, 18, x + 28, 18, x + 20, 38, x, 38 }
-        local lost = i == a.hp + 1 and r.hit and math.max(0, 1 - (t - r.hit) / 0.6) or 0
-        if i <= a.hp then
-            g.setColor(a.hp == 1 and pink or mint)
-            g.polygon("fill", shape)
-        else
-            g.setColor(1, 0.3 + 0.2 * lost, 0.45, 0.22 + 0.78 * lost)
-            g.setLineWidth(2)
-            g.polygon(lost > 0 and "fill" or "line", shape)
-        end
-    end
-    local healed = a.healed and t - a.healed or 9
-    if healed < 1.6 then
-        label(
-            14,
-            "NO HIT   +1",
-            320,
-            24,
-            { mint[1], mint[2], mint[3], math.min(1, 3.2 - 2 * healed) },
-            220,
-            "left"
-        )
-    end
+    local x1, y1, x2, y2 = Screen.bounds()
     if not r.guide and not r.practice then
         thread(a, r.start)
+        -- The score is quiet and lights up when something gave points.
+        local seen = r.counted
+        if not seen or seen.arena ~= a then
+            seen = { arena = a, points = score.points, at = -9 }
+            r.counted = seen
+        elseif score.points - seen.points >= 20 then
+            seen.at = t
+        end
+        seen.points = score.points
+        local lit = math.max(0, 1 - (t - seen.at) / 0.5)
+        local text = string.format("%d", math.floor(score.points))
+        if r.mode == "count" then
+            text = ""
+        elseif score.mult > 1 then
+            text = string.format("x%.1f     %s", score.mult, text)
+        end
+        label(
+            19,
+            text,
+            x2 - 328,
+            y1 + 24,
+            { 1 - 0.7 * lit, 1, 1 - 0.16 * lit, 0.55 + 0.45 * lit },
+            300,
+            "right"
+        )
     end
-    label(24, string.format("%d", math.floor(score.points)), 990, 20, { 0.95, 0.97, 1, 0.85 }, 226, "right")
-    if score.mult > 1 then
-        label(19, string.format("x%.1f", score.mult), 1224, 23, mint, 80, "left")
+    if r.mode == "play" then
+        local zoom = size(r)
+        local px, py = 640 + zoom * (p.x - 640), 360 + zoom * (p.y - 360)
+        local healed = a.healed and t - a.healed or 9
+        if healed < 1.4 then
+            label(
+                16,
+                "+1",
+                px - 40,
+                py - 74 - 14 * healed,
+                { mint[1], mint[2], mint[3], math.min(1, 2.8 - 2 * healed) },
+                80
+            )
+        elseif score.flow >= 100 and (a.blows or 0) < 3 and not r.guide then
+            -- After three strikes everybody knows the key.
+            label(
+                14,
+                "SPACE",
+                px - 40,
+                p.y > 560 and py - 74 or py + 52,
+                { mint[1], mint[2], mint[3], 0.6 + 0.4 * pulse },
+                80
+            )
+        end
     end
     if r.mode == "play" then
         if r.f2 then
@@ -369,12 +411,15 @@ return function(s)
         elseif not r.guide and not r.practice then
             local title, text, color, alpha = MachineView.message(a)
             if title then
-                label(24, title, 240, 674, { color[1], color[2], color[3], alpha }, 800)
-                label(14, text, 240, 702, { 1, 1, 1, 0.85 * alpha }, 800)
+                -- One line below the arena.
+                local w = menu.width(19, title)
+                local x = 640 - (w + 18 + menu.width(16, text)) / 2
+                label(19, title, x, y2 - 33, { color[1], color[2], color[3], alpha }, w + 8, "left")
+                label(16, text, x + w + 18, y2 - 31, { 1, 1, 1, 0.85 * alpha }, 900, "left")
             end
         end
     elseif r.mode == "count" and not r.note and not r.practice then
-        label(14, "Esc   Pause      /      R   Again      /      4   Music", 240, 686, dim, 800)
+        label(14, "Esc   Pause      /      R   Again      /      4   Music", 240, y2 - 30, dim, 800)
     end
     local scene = Orchestra.scene(a.chart.plan, t)
     local pick = scene and a.coach and a.coach.picks[scene.index]
@@ -483,8 +528,7 @@ return function(s)
     end
     if r.mode == "ending" then
         local u = math.min(1, r.ending.age / r.ending.long)
-        g.setColor(0.02, 0.02, 0.06, 0.62 * u)
-        g.rectangle("fill", 0, 0, 1280, 720)
+        shade(0.62 * u)
     end
     if r.guide and r.mode == "play" then
         lesson(r, pulse)

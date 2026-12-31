@@ -71,6 +71,7 @@ end
 -- song without any, are on every place of the bar.
 local function listen(c, plan, scenes, lead, v)
     local drums, notes, seen, sizes, size = {}, {}, {}, {}, 0
+    local tone = lead and Groove.curve(c, lead)
     for _, scene in ipairs(scenes) do
         for _, bar in ipairs(scene.bars) do
             local n = max(1, floor((bar.stop - bar.time) / plan.unit + 0.5))
@@ -79,7 +80,7 @@ local function listen(c, plan, scenes, lead, v)
             for slot, t in pairs(slots(plan, bar)) do
                 seen[slot] = (seen[slot] or 0) + 1
                 drums[slot] = (drums[slot] or 0) + max(attack(c, v, "kick", t), attack(c, v, "snare", t))
-                notes[slot] = (notes[slot] or 0) + (lead and attack(c, v, lead, t) or 0)
+                notes[slot] = (notes[slot] or 0) + (tone and attack(c, v, tone, t) or 0)
             end
         end
     end
@@ -90,7 +91,9 @@ local function listen(c, plan, scenes, lead, v)
     end
     local power, source = {}, top > 0.12 and "drums" or high > 0.05 and lead or nil
     for slot = 0, size - 1 do
-        local x = source == "drums" and drums[slot] / top + 0.3 * (notes[slot] or 0)
+        -- A melody that is heard note by note has more to say next to the drums.
+        local x = source == "drums"
+                and drums[slot] / top + (tone == "played" and 0.5 or 0.3) * (notes[slot] or 0)
             or source and (notes[slot] or 0) / high
             or 0.5
         -- Equally loud places are told apart by the bar.

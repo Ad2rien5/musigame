@@ -1,4 +1,5 @@
 local Shots = require("music_run.shots")
+local Chamber = require("music_run.chamber")
 -- Proof that a level can be survived. A search through space and time keeps
 -- every place a player could have reached without being hit. Patterns are never
 -- cut around a hidden way, so this is what shows that ways exist everywhere.
@@ -72,15 +73,29 @@ function F.measure(a, sim, make)
                 end
             end
         end
+        -- What lies behind the walls does not belong to the room. A room that just opened
+        -- counts as large as it was, until somebody can have flown to its new corners.
+        local w, h, r = Chamber.at(plan, t)
+        local bw, bh, br = Chamber.least(plan, t - 0.9, t)
+        local whole, room = w >= 576 and h >= 288 and r <= 0, count
+        local behind = {}
+        if not whole or bw < 576 or bh < 288 or br > 0 then
+            room = 0
+            for cell = 0, count - 1 do
+                local x, y = 64 + (cell % wide + 0.5) * size, 72 + (floor(cell / wide) + 0.5) * size
+                behind[cell] = not Chamber.inside(w, h, r, x, y, 2)
+                room = room + ((not behind[cell] and Chamber.inside(bw, bh, br, x, y, 2)) and 1 or 0)
+            end
+        end
         for cell in pairs(blocked) do
-            if t >= (safe[cell] or 0) then
+            if not behind[cell] and t >= (safe[cell] or 0) then
                 stay[cell], safe[cell] = (stay[cell] or 0) + 1, t + 2
             end
         end
         -- One cell per tick is about the speed of the ship.
         local after, n = {}, 0
         for cell = 0, count - 1 do
-            if not blocked[cell] then
+            if not blocked[cell] and not behind[cell] then
                 local col = cell % wide
                 if
                     here[cell]
@@ -99,13 +114,14 @@ function F.measure(a, sim, make)
                 bar = t >= x.time and b or bar
             end
             local key = scene.index * 1000 + bar
-            worst[key] = min(worst[key] or 1, n / count)
-            average, steps = average + n / count, steps + 1
+            local share = min(1, n / max(1, room))
+            worst[key] = min(worst[key] or 1, share)
+            average, steps = average + share, steps + 1
         end
         if n == 0 then
             lost[#lost + 1] = t
             for i = 0, count - 1 do
-                after[i] = not blocked[i] or nil
+                after[i] = not blocked[i] and not behind[i] or nil
             end
         end
         here, t = after, t + tick

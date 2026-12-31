@@ -9,6 +9,7 @@ local Attacks = require("music_run.attacks")
 local Power = require("music_run.power")
 local Steps = require("music_run.steps")
 local Voices = require("music_run.voices")
+local Chamber = require("music_run.chamber")
 function M.compile(c, boss, path)
     require("music_run.timeline").attach(c, path)
     require("music_run.themes").attach(c)
@@ -106,9 +107,32 @@ local function pulse(c)
     end
 end
 
+--- The notes of the melody instruments as a curve that jumps up at every note, as high as
+-- the note is sure and loud. A note that starts while others still sound is in it, too.
+local function played(c)
+    local notes, f = c.notes, c.features
+    if not notes then
+        return
+    end
+    local list = {}
+    for i = 1, #f.energy do
+        list[i] = 0
+    end
+    for k, t in ipairs(notes.times) do
+        local at = 1 + math.floor(t * c.fps + 0.5)
+        local loud = math.max(M.value(c, "other", t + 0.04), M.value(c, "other", t + 0.1))
+        for i, part in ipairs({ 1, 0.5, 0.2 }) do
+            local j = at + i - 1
+            list[j] = list[j] and math.max(list[j], part * notes.sure[k] * loud)
+        end
+    end
+    f.played = list
+end
+
 --- The curves every level needs, whatever map it comes from.
 function M.prepare(c)
     pulse(c)
+    played(c)
     c.rest = {}
     local clock, beat, flow = { 0 }, 1, { 0.44 }
     for i = 2, #c.features.energy do
@@ -252,8 +276,8 @@ function M.update(a, at, dx, dy)
         a.time = a.time + dt
         local t, p = a.time, a.player
         local step = 430 * dt / math.max(1, math.sqrt(dx * dx + dy * dy))
-        p.x = limit(p.x + dx * step, 72, 1208)
-        p.y = limit(p.y + dy * step, 80, 640)
+        local w, h, r = Chamber.at(c.plan, t)
+        p.x, p.y = Chamber.hold(w, h, r, p.x + dx * step, p.y + dy * step, 8)
         if dx ~= 0 or dy ~= 0 then
             local k = math.max(1e-6, math.sqrt(dx * dx + dy * dy))
             p.fx, p.fy = dx / k, dy / k

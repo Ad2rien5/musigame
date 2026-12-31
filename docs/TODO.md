@@ -5,7 +5,9 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 ## Next
 
 - [ ] Playtest the even motion and the wide stage: are the freezes gone, are lives and power seen without looking for them?
-- [ ] Rooms that change with the music: small in a verse, open in a chorus, round in the Drop.
+- [x] Rooms that change with the music. Small at the opening, closer before a chorus, open in it, and one is round.
+- [ ] Playtest the rooms: is the opening of a chorus felt, are the walls seen in time?
+- [ ] Playtest the lines of the instruments: is it heard that the shots play the melody?
 - [ ] Playtest the voice: is it heard that the lines are the singing, do they read as one curve, do two kinds of music feel like different fights?
 - [ ] Playtest the harder Relaxed and Normal: is the last chorus the hardest part, is the personal factor quick enough?
 - [x] A tour map, goals per song and practice of the hardest part.
@@ -13,7 +15,7 @@ What is open. How version 18 got here is in the [history](HISTORY.md).
 - [ ] Playtest practice: is the right part chosen, does slowing down help?
 - [ ] Try the game with a real gamepad and show the colors to somebody who is color-blind.
 - [x] Try MuScriptor small for real notes. It did not beat today's analysis on real recordings, so it was not added. The numbers are in the history, section 36.
-- [ ] Let Basic Pitch time the notes of the other instruments. It beat today's analysis there, see the history, section 37. It stays optional, and bass, drums and voice stay as they are.
+- [x] Let Basic Pitch time the notes of the other instruments. It is optional, and bass, drums and voice stay as they are. See the history, sections 37 and 38.
 - [ ] Playtest the phrases: is the drum heard in the big waves, is a pattern known when it repeats, does dodging flow?
 - [ ] Playtest the ring that fills by itself: can the player only dodge now, and does pressing Space still feel earned?
 - [ ] Playtest the fitted modes with other people: are Relaxed and Normal right, is "Tuned to you" noticed and fair?

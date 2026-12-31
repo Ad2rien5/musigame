@@ -1,5 +1,6 @@
 local json = require("vendor.json")
 local Signature = require("music_run.signature")
+local Chamber = require("music_run.chamber")
 -- The language in which the AI writes attacks. A theme says where the shots come
 -- from, the shape of their front, where its ways through are and what changes when
 -- it returns. Shots stay straight rays on the shared clock like all others.
@@ -273,12 +274,19 @@ end
 
 --- Put the ways of one wave where its phrase wants them. They swing as far as the
 -- ship can follow with ease, so nobody stands still and nobody has to rush.
-function T.place(q, mode)
+function T.place(q, mode, plan)
     local far = mode.steer * 430 * q.long / (2 * pi)
     local theme = q.theme
     if theme and theme.ways ~= "comb" then
-        local wide = span(theme) - T.open(theme, q.gap)
-        q.door = 0.5 + min(0.5, far / wide) * q.sway
+        local long, open = span(theme), T.open(theme, q.gap)
+        local wide = long - open
+        local most = 0.5
+        if plan and (long == 1152 or long == 576) then
+            -- The way out never lies behind a wall of the room, as long as the wave flies.
+            local w, h = Chamber.least(plan, q.time, q.time + (long == 1152 and 576 or 1152) / q.speed)
+            most = min(0.5, max(0, (long == 1152 and w or h) - open / 2 - 8) / wide)
+        end
+        q.door = 0.5 + min(most, far / wide) * q.sway
     end
     q.slide = min(far, 0.55 * (q.gap + 2 * T.stroke)) * q.sway
 end

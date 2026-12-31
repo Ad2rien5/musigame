@@ -1,6 +1,7 @@
 local balance = require("music_run.balance")
 local Power = require("music_run.power")
 local Steps = require("music_run.steps")
+local Chamber = require("music_run.chamber")
 -- The mind game. The machine learns which way this player flees. It reaches for the
 -- place where they are and on into the way it expects them to take, and closes both
 -- on the snare. So there is always a reason to leave and always a way that is bet
@@ -72,7 +73,8 @@ end
 
 --- The chance of every move from here. Each finer context corrects the one before
 -- as far as it has seen enough.
-function M.chances(m, p, lead)
+function M.chances(m, p, lead, w, h)
+    w, h = w or 576, h or 288
     local list = {}
     for _, move in ipairs(M.moves) do
         list[move] = m.prior[move]
@@ -85,10 +87,10 @@ function M.chances(m, p, lead)
     end
     -- Nobody flees through a wall.
     local sum = 0
-    list.left = p.x < 64 + rule.wall and 0 or list.left
-    list.right = p.x > 1216 - rule.wall and 0 or list.right
-    list.up = p.y < 72 + rule.wall and 0 or list.up
-    list.down = p.y > 648 - rule.wall and 0 or list.down
+    list.left = p.x < 640 - w + rule.wall and 0 or list.left
+    list.right = p.x > 640 + w - rule.wall and 0 or list.right
+    list.up = p.y < 360 - h + rule.wall and 0 or list.up
+    list.down = p.y > 360 + h - rule.wall and 0 or list.down
     for _, move in ipairs(M.moves) do
         sum = sum + list[move]
     end
@@ -99,15 +101,16 @@ function M.chances(m, p, lead)
 end
 
 --- The likeliest move, how sure it is, and the place where it leads.
-function M.read(m, p, lead)
-    local chances, best = M.chances(m, p, lead), nil
+function M.read(m, p, lead, w, h)
+    w, h = w or 576, h or 288
+    local chances, best = M.chances(m, p, lead, w, h), nil
     for _, move in ipairs(M.moves) do
         best = (not best or chances[move] > chances[best] + 1e-9) and move or best
     end
     local far = clamp(m.far[best], rule.reach[1], rule.reach[2])
     local dx = best == "left" and -far or best == "right" and far or 0
     local dy = best == "up" and -far or best == "down" and far or 0
-    return best, chances[best], clamp(p.x + dx, 110, 1170), clamp(p.y + dy, 118, 602)
+    return best, chances[best], clamp(p.x + dx, 686 - w, 594 + w), clamp(p.y + dy, 406 - h, 314 + h)
 end
 
 -- Remember a move, and forget old ones slowly. So a player who changes is noticed,
@@ -138,7 +141,8 @@ function M.event(a, q, e, v)
     local m, p = a.coach and a.coach.mind, a.player
     local x, y, move, sure = p.x, p.y, nil, 0
     if m then
-        move, sure, x, y = M.read(m, { x = p.x, y = p.y, time = a.time }, M.lead(a.chart.plan))
+        local w, h = Chamber.at(a.chart.plan, q.time)
+        move, sure, x, y = M.read(m, { x = p.x, y = p.y, time = a.time }, M.lead(a.chart.plan), w, h)
     end
     e.claw, e.stop, e.life = { p.x, p.y, x, y, rule.size }, q.time + rule.hold, rule.hold
     -- First the machine only looks there, then the claw appears.

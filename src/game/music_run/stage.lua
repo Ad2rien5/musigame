@@ -6,6 +6,7 @@ local Phrase = require("music_run.phrase")
 local Themes = require("music_run.themes")
 local balance = require("music_run.balance")
 local Power = require("music_run.power")
+local Chamber = require("music_run.chamber")
 local mint = { 0.29, 1, 0.86 }
 local function line(x, y, r, angle)
     g.line(x, y, x + r * math.cos(angle), y + r * math.sin(angle))
@@ -167,12 +168,83 @@ local function room(a, effects, k)
     g.line(0, 432, 1280, 432)
 end
 
---- Where the room ends: one thin line that glows with the beat.
+-- Short strokes along a closed line of points.
+local function dashes(list, long, gap)
+    local left, on = long, true
+    for i = 1, #list, 2 do
+        local x, y = list[i], list[i + 1]
+        local u, v = list[i + 2] or list[1], list[i + 3] or list[2]
+        local far = math.sqrt((u - x) ^ 2 + (v - y) ^ 2)
+        local at = 0
+        while at < far do
+            local step = math.min(left, far - at)
+            if on then
+                local p, q = at / far, (at + step) / far
+                g.line(x + (u - x) * p, y + (v - y) * p, x + (u - x) * q, y + (v - y) * q)
+            end
+            at, left = at + step, left - step
+            if left <= 1e-6 then
+                on = not on
+                left = on and long or gap
+            end
+        end
+    end
+end
+
+local walls, soon = {}, {}
+--- Where the room ends: a line that glows with the beat. Behind it the stage lies in the
+-- dark. One bar before the walls move, strokes show where they will stand: amber when
+-- they come closer, white when they open.
 function S.edge(a, effects)
-    local pulse = effects and sim.value(a.chart, "pulse", a.time) or 0
-    g.setLineWidth(1.5)
-    g.setColor(0.5, 0.66, 1, 0.24 + 0.3 * pulse)
-    g.rectangle("line", 63, 71, 1154, 578, 10)
+    local plan, t = a.chart.plan, a.time
+    local pulse = effects and sim.value(a.chart, "pulse", t) or 0
+    local w, h, r = Chamber.at(plan, t)
+    Chamber.outline(w + 1, h + 1, r, walls)
+    if w < 576 or h < 288 or r > 0 then
+        g.stencil(function()
+            g.polygon("fill", walls)
+        end, "replace", 1)
+        g.setStencilTest("equal", 0)
+        g.setColor(0.008, 0.008, 0.03, 0.74)
+        g.rectangle("fill", -1400, -1000, 4080, 2720)
+        g.setStencilTest()
+    end
+    -- Walls that move shine, so the eye sees them come and go.
+    local fast = Chamber.moving(plan, t)
+    g.setLineWidth(9 + 6 * fast)
+    g.setColor(0.5, 0.66, 1, 0.1 + 0.16 * pulse + 0.25 * fast)
+    g.polygon("line", walls)
+    g.setLineWidth(3)
+    g.setColor(0.62 + 0.38 * fast, 0.76 + 0.24 * fast, 1, 0.55 + 0.35 * pulse)
+    g.polygon("line", walls)
+    if r > 0.9 then
+        -- The rim of the round room turns with the beat.
+        local turn = 0.35 * sim.value(a.chart, "flowClock", t)
+        g.setLineWidth(3)
+        g.setColor(0.6, 0.75, 1, 0.3 + 0.5 * pulse)
+        for i = 0, 35 do
+            local u = turn + i * math.pi / 18
+            local far = i % 3 == 0 and 16 or 8
+            local cos, sin = math.cos(u), math.sin(u)
+            g.line(
+                640 + (w + 5) * cos,
+                360 + (h + 5) * sin,
+                640 + (w + 5 + far) * cos,
+                360 + (h + 5 + far) * sin
+            )
+        end
+    end
+    local room, u = Chamber.coming(plan, t)
+    if room then
+        local open = room[1] >= w and room[2] >= h
+        if open then
+            g.setColor(0.85, 0.93, 1, 0.12 + 0.4 * u)
+        else
+            g.setColor(1, 0.72, 0.25, 0.2 + 0.6 * u)
+        end
+        g.setLineWidth(2)
+        dashes(Chamber.outline(room[1] - 1, room[2] - 1, room[3], soon), 16, 12)
+    end
 end
 
 --- A new room spreads from the machine like a wave when the song opens up. The room fills

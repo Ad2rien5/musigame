@@ -6,6 +6,7 @@ local balance = require("music_run.balance")
 local Voices = require("music_run.voices")
 local Show = require("music_run.show")
 local Tempo = require("music_run.tempo")
+local Chamber = require("music_run.chamber")
 -- Turns a song into scenes. One machine owns the stage at a time. Here the song is
 -- cut into bars and scenes, and the show decides what each of them plays.
 local O = {}
@@ -229,6 +230,7 @@ function O.compose(c, plan, v)
             or scene.stop
     end
     plan.route = Route.compose(c, scenes, star, v, balance.show[c.mode or "normal"].drift)
+    Chamber.compose(c, plan, v)
     local events = Show.compose(c, plan, v)
     -- The machine can only fall apart on the last beat of the last hot scene, so
     -- an early climax never empties the rest of the song.

@@ -2,6 +2,7 @@ local M = require("music_run.runtime")
 local Power = require("music_run.power")
 local Orchestra = require("music_run.orchestra")
 local Route = require("music_run.route")
+local Chamber = require("music_run.chamber")
 -- Simulated players: reaction delay, limited foresight and repeatable mistakes.
 return function(chart, bot, options)
     local game = M.new(chart, chart.selectedStart, chart.duration)
@@ -140,8 +141,8 @@ return function(chart, bot, options)
                 end
             end
             for j = 1, horizon do
-                local frame = {}
                 local t = game.time + j * 0.025
+                local frame = { room = { Chamber.at(chart.plan, t) } }
                 for _, e in ipairs(game.active) do
                     if
                         (t >= e.time or clumsy and e.kind == "trap")
@@ -179,11 +180,12 @@ return function(chart, bot, options)
                     end
                     local dt = j * 0.025
                     local u, v = p.x + x * 430 * dt, p.y + y * 430 * dt
-                    if u < 72 or u > 1208 or v < 80 or v > 640 then
+                    local room = frames[j].room
+                    local inU, inV = Chamber.hold(room[1], room[2], room[3], u, v, 8)
+                    if math.abs(inU - u) + math.abs(inV - v) > 0.001 then
                         score = score - 10
                     end
-                    u = math.max(72, math.min(1208, u))
-                    v = math.max(80, math.min(640, v))
+                    u, v = inU, inV
                     score = score - (math.abs(u - wantX) + math.abs(v - wantY)) * pull
                     local cell = frames[j].cells and frames[j].cells[floor(v / 48) * 64 + floor(u / 48)]
                     for n = 1, cell and #cell or 0, 3 do

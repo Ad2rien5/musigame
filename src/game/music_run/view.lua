@@ -10,6 +10,7 @@ local pink = { 1, 0.19, 0.4 }
 local dim = { 0.63, 0.69, 0.83 }
 local colors = { pink, violet, mint, gold }
 local layers = { "drums", "bass", "vocals", "other" }
+local Chamber = require("music_run.chamber")
 local Stage = require("music_run.stage")
 local Orchestra = require("music_run.orchestra")
 local MachineView = require("music_run.machine_view")
@@ -121,10 +122,12 @@ local function field(s, a)
     if since < 0.38 then
         local u = since / 0.38
         g.setColor(1, 0.1, 0.25, 0.3 * require("front.comfort").flash * (1 - u))
-        g.rectangle("fill", 64, 72, 1152, 576)
+        local w, h, round = Chamber.at(a.chart.plan, t)
+        local walls = Chamber.outline(w - 3, h - 3, round)
+        g.polygon("fill", walls)
         g.setColor(1, 0.35, 0.4, 1 - u)
         g.setLineWidth(4)
-        g.rectangle("line", 67, 75, 1146, 570, 8)
+        g.polygon("line", walls)
         g.circle("line", p.x, p.y, 16 + 58 * u)
         g.setLineWidth(1)
     end

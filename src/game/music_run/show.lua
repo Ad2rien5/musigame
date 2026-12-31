@@ -492,7 +492,7 @@ end
 -- `free`. In a chorus only long notes are left.
 local function lines(c, scene, from, stop, free)
     local list = {}
-    for _, line in ipairs(Voice.read(c).lines) do
+    for _, line in ipairs((scene.tune and Voice.tune(c) or Voice.read(c)).lines) do
         local piece
         for _, n in ipairs(line.time < stop and line.stop > from and line.notes or {}) do
             local long = n.stop - n.time >= Voice.held
@@ -703,7 +703,7 @@ function S.compose(c, plan, v, only)
                 end
             end
             for _, q in ipairs(scene.shapes) do
-                Themes.place(q, mode)
+                Themes.place(q, mode, plan)
             end
             local moment = scene == heart
                 and S.moment(scene, stop, balance.moment, function(t)

@@ -41,7 +41,8 @@ local rows, results, card = {}, {}, nil
 for _, mode in ipairs({ "easy", "normal", "hell" }) do
     local c = J.decode(raw)
     c.mode, c.themes = mode, themes
-    c = M.compile(c)
+    -- With its path, a local song also finds the layers that lie next to its map.
+    c = M.compile(c, nil, arg[1])
     local plan = c.plan
     card =
         { length = plan.finish - plan.start, difficulty = plan.profile.difficulty, boss = plan.profile.boss }

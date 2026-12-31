@@ -85,7 +85,7 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
         end
         if scene.lead and not scene.special then
             played = played + 1
-            local notes = starts(c, scene.lead, scene.time, scene.stop)
+            local notes = starts(c, Groove.curve(c, scene.lead), scene.time, scene.stop)
             local function near(t)
                 for _, n in ipairs(notes) do
                     if math.abs(n - t) <= 0.08 then
@@ -105,7 +105,7 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
     -- On Hell more waves fly than the instrument has notes. Beats fill the space between.
     assert(
         played >= 5 and on / waves > (mode == "hell" and 0.45 or 0.5) and on / waves > 1.4 * chance / moments,
-        on / waves
+        mode .. " " .. on / waves .. " " .. chance / moments
     )
 end
 
@@ -117,7 +117,8 @@ do
         end
     end)
     for _, scene in ipairs(c.plan.scenes) do
-        assert(scene.special or #scene.shapes > 3)
+        -- Where the melody has the line, the big waves leave it more room.
+        assert(scene.special or #scene.shapes > (scene.sung and 2 or 3))
         assert(scene.lead ~= "bass")
     end
 end

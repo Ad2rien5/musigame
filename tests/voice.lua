@@ -1,5 +1,5 @@
 -- The machine sings along: strokes leave with the syllables, long notes become long lines,
--- breaths stay empty, and a song without a voice has none of it.
+-- breaths stay empty, and without a voice the melody instruments have the line.
 package.path = "./src/game/?.lua;" .. package.path
 local M = require("music_run.runtime")
 local J = require("vendor.json")
@@ -91,7 +91,31 @@ for _, mode in ipairs({ "easy", "normal", "hell" }) do
     end
     assert(hints > 0)
 end
-for _, s in ipairs(load("2d3b46", "normal").plan.scenes) do
-    assert(not s.sung, "a song without a voice sings")
+-- Where nobody sings, the instruments have the line, as far as their notes were heard.
+do
+    local song, played, near, n = load("2d3b46", "normal"), 0, 0, 0
+    assert(#Voice.tune(song).lines > 10)
+    local last
+    for _, line in ipairs(Voice.tune(song).lines) do
+        assert(line.stop - line.time <= Voice.phrase + 2.1 and (not last or line.time - last >= Voice.breath - 1e-6))
+        last = line.stop
+    end
+    for _, s in ipairs(song.plan.scenes) do
+        assert(not s.sung or s.tune, "a song without a voice sings")
+        played = played + (s.tune and 1 or 0)
+    end
+    for _, q in ipairs(song.plan.events) do
+        for k, x in ipairs(q.shot == "sung" and q.notes or {}) do
+            assert(k == 1 or x.time - q.notes[k - 1].time >= Voice.space - 1e-6, "the line is a blur")
+            local best = 9
+            for _, t in ipairs(song.notes.times) do
+                best = math.min(best, math.abs(t - x.time))
+            end
+            n, near = n + 1, near + (best < 0.001 and 1 or 0)
+        end
+    end
+    assert(played >= 3 and n > 30 and near == n, "the line does not follow the notes")
+    song.notes, song.tuned = nil, nil
+    assert(#Voice.tune(song).lines == 0)
 end
 print("PASS voice: the machine sings the song")

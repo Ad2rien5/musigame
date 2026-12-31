@@ -23,8 +23,9 @@ The setting **AI remembers you** keeps a local estimate of what hits you and whe
 
 | Option | Effect |
 | --- | --- |
-| none | Separation with Demucs and beats with Beat This! |
-| `--no-beats` | Separation only |
+| none | Separation with Demucs, beats with Beat This! and notes with Basic Pitch |
+| `--no-beats` | Without the beats |
+| `--no-notes` | Without the notes |
 | `--structure` | Adds All-In-One for song sections. Experimental and heavy, not used by the game by default |
 
 The game writes the song into its save folder under its hash, starts the helper there and deletes the copy afterwards. The helper prints progress and writes one JSON file. Delete that file to analyse the song again. Four minutes of music take about one to six minutes. Run one analysis at a time and keep 2 GB free.
@@ -37,7 +38,7 @@ An Intel Mac needs another version of Torch than the one in `analysis/requiremen
 
 1. Check that its licence allows sharing and changes. Add it to `CREDITS.md`.
 2. Put it into `assets` as OGG and add its entry.
-3. `python scripts/map_songs.py` writes the missing map with the beats inside.
+3. `python scripts/map_songs.py` writes the missing map with the beats and notes inside.
 4. `lua scripts/cards.lua > src/game/assets/campaign17.json` updates the stars, lengths and machines in the menu.
 5. Give it a stop in a city in `src/game/music_run/tour.lua`.
 6. `lua tests/songs.lua` checks all of it.
@@ -50,6 +51,7 @@ Never add commercial recordings or their maps. The repository is public.
 | --- | --- |
 | `scripts/setup_analyzer.py` | Install the full analysis |
 | `scripts/map_songs.py`, `scripts/cards.lua` | Maps and cards of the bundled songs |
+| `scripts/map_notes.py` | Add notes to maps made before version 18 knew them, `--bundled` for the songs of the game. Run it with the Python of the analyzer |
 | `scripts/check_sync.lua` | Are all strikes announced and on a sound? |
 | `scripts/coach_runs.lua`, `scripts/report.lua` | Simulated players on one map. The first compares playing with and without the AI when it gets a model |
 | `src/game/music_run/pilot.lua`, `src/game/music_run/fair.lua` | The simulated players and the proof of a way out, used by tests |

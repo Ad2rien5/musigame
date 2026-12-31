@@ -48,6 +48,22 @@ return {
     -- How long an attack stays: at least `least` seconds unless the music leaves no room, `most` when pieces
     -- are put together, `stretch` when a leftover joins them.
     scene = { least = 19, most = 34, stretch = 38 },
+    -- The rooms. `soft` is how much wider a mode keeps them. Walls that come closer take steps of `step` pixels,
+    -- each `move` seconds long, one per beat, which is slower than the ship. Before a chorus they come `close`
+    -- pixels closer in each of the last `bars` bars, down to `least`. A verse whose share of bass and drums is above
+    -- `low` is wide, below `high` it is tall.
+    chamber = {
+        soft = { easy = 0.3, normal = 0, hell = 0 },
+        step = 34,
+        move = 0.18,
+        intro = { 370, 214, 0.35 },
+        breathe = { 480, 244, 0.6 },
+        close = { 34, 12 },
+        bars = 3,
+        least = { 300, 186 },
+        low = 0.5,
+        high = 0.4,
+    },
     -- The great moment: how many figures, the seconds between two and what has to be left of the scene.
     moment = { count = 4, space = 1.8, after = 2 },
     -- A song gets denser from its first scene to its last, by the two shares in `rise`. The more its loud and quiet

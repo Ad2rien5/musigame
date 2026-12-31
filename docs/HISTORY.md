@@ -369,7 +369,17 @@ Basic Pitch is 0.2 MB, free to use (Apache 2.0) and needs no account. Tried on t
 | Voice | 3 | 0.49 | 0.31 | 1 |
 | Melody, synthetic | 5 | 0.56 | 0.73 | 3 |
 
-It passes for the other instruments only and never came back empty or with thousands of notes. A clip of 25 seconds takes about a second. Its pitches are not reliable when several instruments share a stem (0.23 to 0.39 right on three of the five synthetic pieces), so only the moments of its notes are worth using. It is not in the game yet.
+It passes for the other instruments only and never came back empty or with thousands of notes. A clip of 25 seconds takes about a second. Its pitches are not reliable when several instruments share a stem (0.23 to 0.39 right on three of the five synthetic pieces), so only the moments of its notes are worth using.
+
+### 38. Rooms and notes together
+
+The arena and the notes of Basic Pitch went in as one step.
+
+- The rooms were first too large and too faint to be felt. They are smaller now, dark outside, with a bright wall.
+- Rooms did not make standing in a corner a plan. Bots in a corner took more hits than before, 10.6 instead of 8.6 per minute on Normal. A good player took slightly fewer.
+- The notes alone hardly moved the big waves, 0 to 5% of them in most songs, because waves already follow the clearest sounds. Nobody would have heard that. So where nobody sings, the guitars, keys and strings now play their own lines of shots, as the voice does where somebody sings.
+- The game runs the model without the package around it, on the layer of the other instruments. On the same 16 clips that scored 0.72 against 0.60 of the earlier way, better in 13.
+- The first version of the training script did not find the beats and notes that lie next to a local map. It does now.
 
 ## Version 17
 

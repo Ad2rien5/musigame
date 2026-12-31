@@ -1,5 +1,6 @@
 local Impact = require("music_run.impact")
 local Machines = require("music_run.machines")
+local Chamber = require("music_run.chamber")
 -- What all strikes share: they land on a sound, hurt exactly where they are drawn
 -- and never close the last way out.
 local S = {}
@@ -10,7 +11,7 @@ S.rise = 0.05
 
 --- Is there really a new sound here? Nothing may land on silence.
 function S.heard(c, t, v)
-    for _, key in ipairs({ "kick", "snare", "drums", "bass", "other", "vocals" }) do
+    for _, key in ipairs({ "kick", "snare", "drums", "bass", "other", "vocals", "played" }) do
         for k = -1, 1 do
             local x = v(c, key, t + 0.04 * k)
             if x > 0.2 and x - v(c, key, t + 0.04 * k - 0.1) > 0.05 then
@@ -24,6 +25,9 @@ end
 -- The room as squares. The tables are used again for every search, so a search leaves no
 -- garbage behind and never costs a picture.
 local cell, wide, high = 24, 48, 24
+local inside = Chamber.inside
+-- A square counts when the ship can reach its middle, give or take a few pixels.
+S.rim = 2
 local middle, near, shut, closed, stamp = { x = {}, y = {} }, {}, {}, {}, 0
 for i = 0, wide * high - 1 do
     middle.x[i] = left + (i % wide + 0.5) * cell
@@ -127,6 +131,8 @@ function S.escape(a, e, v)
     local far = 0
     while t < stop do
         t, stamp, closed, far = t + tick, stamp + 1, {}, far + 1
+        local w, h, r = Chamber.at(a.chart.plan, t)
+        local whole = w >= 576 and h >= 288 and r <= 0
         local shapes = {}
         for _, o in ipairs(list) do
             if t > o.time - tick and t < o.stop + tick then
@@ -149,7 +155,7 @@ function S.escape(a, e, v)
         local born, kept = {}, 0
         for k = 1, #rim do
             local i = rim[k]
-            local open = shut[i] ~= stamp
+            local open = shut[i] ~= stamp and (whole or inside(w, h, r, middle.x[i], middle.y[i], S.rim))
             if open then
                 open = false
                 for _, j in ipairs(near[i]) do
@@ -168,6 +174,14 @@ function S.escape(a, e, v)
         end
         for k = #rim, kept + 1, -1 do
             rim[k] = nil
+        end
+        if not whole then
+            -- Walls that come closer push everybody along, so the places behind them are gone.
+            for i in pairs(alive) do
+                if shut[i] ~= stamp and not inside(w, h, r, middle.x[i], middle.y[i], S.rim) then
+                    bar(i)
+                end
+            end
         end
         if #shapes > 0 then
             for i in pairs(alive) do

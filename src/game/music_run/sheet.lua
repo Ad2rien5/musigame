@@ -14,6 +14,8 @@ S.range = {
 }
 -- From this part of a scene on that is sung, the voice may lead.
 S.sung = 0.42
+-- Without a singer the instruments lead: from so many notes a second on, as loud as this.
+S.play = { 0.7, 0.3 }
 
 local function strength(c, t, v)
     local most = 0
@@ -62,11 +64,17 @@ function S.read(c, plan, scenes, v)
     end
     for _, scene in ipairs(scenes) do
         local share = Voice.share(c, scene.time, scene.stop)
-        scene.sung = nil
+        scene.sung, scene.tune = nil, nil
         if scene.theme and share >= S.sung then
             -- In a verse the voice tells the story. The chorus belongs to the figure of the
             -- song, and only the long notes ring out above it.
             scene.sung = scene.style.name == "chorus" and "held" or "all"
+        elseif scene.theme and c.notes then
+            -- Nobody sings, so the melody instruments have the line, if they play one.
+            local rate, loud = Voice.playing(c, scene.time, scene.stop)
+            if rate >= S.play[1] and loud >= S.play[2] then
+                scene.sung, scene.tune = scene.style.name == "chorus" and "held" or "all", true
+            end
         end
     end
     return plan.sheet

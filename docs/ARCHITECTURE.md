@@ -5,7 +5,7 @@ One rule holds everything together: the sound card owns the time. The simulation
 ```mermaid
 flowchart LR
     Song[Audio file] --> Quick[Quick estimate in Lua]
-    Song --> Full[Optional: Demucs and Beat This! in Python]
+    Song --> Full[Optional: Demucs, Beat This! and Basic Pitch in Python]
     Quick --> Map[Song map, 25 values per second]
     Full --> Map
     Map --> Level[level: which part, how hard]
@@ -32,10 +32,11 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | `system.lua` | The only file that knows Windows, macOS and Linux: file names, folders and commands |
 | `audio/tracks.lua`, `audio/analyze.lua` | Decode a file and make the quick estimate, in a thread |
 | `controller.lua`, `worker.lua` | Choose the best map, run the optional analysis in the background, count in, play, pause, retry |
-| `timeline.lua` | Check and attach a better beat grid |
+| `timeline.lua` | Check and attach a better beat grid and the notes of the melody instruments |
 | `level.lua` | Difficulty, the part of the song that is played, its phases |
 | `tempo.lua` | Curves for the whole song: silence, heat, the clock that steps on beats, the way of the melody |
 | `orchestra.lua` | Cut the song into bars and scenes, mark the drops, slow everything down before a chorus |
+| `chamber.lua` | The room of every moment: its size and shape, when the walls move, what is inside |
 | `groove.lua`, `signature.lua` | The repeating drum pattern and the figure of the melody |
 | `sheet.lua`, `voice.lua` | The character of a song, who leads in a scene, and the syllables, held notes and breaths of its voice |
 | `phrase.lua` | Find the phrase of an attack: the places of the bar that send waves and the way through that swings with the melody |
@@ -66,6 +67,7 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 - `controller.lua` runs the game `delay` milliseconds behind the sound. Everything that is seen or hit follows the game, only the filter before a drop follows the sound.
 - Only the main thread makes sound sources. Workers send progress numbers and one result.
 - A map never changes during a run. A better one is used the next time the song is opened.
+- Only `chamber.lua` knows where the walls are. The ship, the simulated players, the guesses, the proof of a way out and the drawing all ask it.
 - Constants for balancing are in `balance.lua`.
 
 ## Files on the player's computer
@@ -76,4 +78,4 @@ All paths are below `src/game`. Modules of the current game live in `music_run`.
 | macOS | `~/Library/Application Support/LOVE/musigame` | `~/Library/Application Support/MusigameAnalyzer` |
 | Linux | `~/.local/share/love/musigame` | `~/.local/share/MusigameAnalyzer` |
 
-The ready Windows package saves in `%APPDATA%\musigame`. Maps are stored as `mr-<sha256 of the audio>-htdemucs-1.json`, beats as `v3-beat-<sha256>.json`. Bundled songs keep both in one file below `src/game/assets`.
+The ready Windows package saves in `%APPDATA%\musigame`. Maps are stored as `mr-<sha256 of the audio>-htdemucs-1.json`, beats as `v3-beat-<sha256>.json`, notes in the map or as `v3-notes-<sha256>.json`. Bundled songs keep all in one file below `src/game/assets`.

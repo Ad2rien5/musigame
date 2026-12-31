@@ -46,7 +46,7 @@ The self test is `love src/game --smoke`. It plays every bundled song with its o
 
 ## Where to start in the code
 
-`level.lua` (which part, how hard), `tempo.lua` (curves of the song), `orchestra.lua` (scenes), `sheet.lua` and `voice.lua` (character and singing), `show.lua` and `phrase.lua` (patterns), `attacks.lua` (rests), `coach.lua` (what the AI changes and why), `runtime.lua` (simulation), `power.lua` (drops and damage), `machine_view.lua` and `machine_body.lua` (drawing), `balance.lua` (all numbers), `tour.lua` and `practice.lua` (what is around a run). The screens of the menu are in `src/game/front`. The modules named here without a folder are in `src/game/music_run`. `system.lua` is the only place for differences between Windows, macOS and Linux.
+`level.lua` (which part, how hard), `tempo.lua` (curves of the song), `orchestra.lua` (scenes), `chamber.lua` (the room and its walls), `sheet.lua` and `voice.lua` (character and singing), `show.lua` and `phrase.lua` (patterns), `attacks.lua` (rests), `coach.lua` (what the AI changes and why), `runtime.lua` (simulation), `power.lua` (drops and damage), `machine_view.lua` and `machine_body.lua` (drawing), `balance.lua` (all numbers), `tour.lua` and `practice.lua` (what is around a run). The screens of the menu are in `src/game/front`. The modules named here without a folder are in `src/game/music_run`. `system.lua` is the only place for differences between Windows, macOS and Linux.
 
 ## Local data
 

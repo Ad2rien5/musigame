@@ -108,7 +108,10 @@ do
     M.update(a, from + 0.1, 0, 0)
     local hits, clock = a.memory.hits, M.value(c, "flowClock", from + 0.5)
     M.update(a, to - 0.2, 1, 1)
-    assert(a.silent and a.frozen and a.memory.hits == hits and a.player.x == 1208 and a.player.y == 640)
+    assert(a.silent and a.frozen and a.memory.hits == hits)
+    -- The player may still move, as far as the walls of the room.
+    local w, h = require("music_run.chamber").at(c.plan, a.time)
+    assert(a.player.x > 640 + w - 60 and a.player.y > 360 + h - 60)
     assert(clock)
 end
 

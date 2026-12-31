@@ -174,7 +174,7 @@ local clear = { easy = 120, normal = 85, hell = 60 }
 for mode, wide in pairs(clear) do
     local c = level(mode)
     local a = M.new(c, c.plan.start, c.duration)
-    local seen = { shape = 0, guess = 0, sign = 0 }
+    local seen = { shape = 0, guess = 0, sign = 0, sung = 0 }
     a.player.x, a.player.y = 300, 560
     for _, q in ipairs(c.plan.events) do
         if q.shot then

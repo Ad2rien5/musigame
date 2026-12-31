@@ -135,7 +135,11 @@ function Guide.open(s)
     local name = "assets/mr-" .. track.audioId .. "-htdemucs-1.json"
     local c = json.decode(assert(love.filesystem.read(name), "The tutorial song is missing"))
     c.mode = "easy"
+    -- The lessons count on a few guesses and waves, so the machine only keeps the rhythm here.
+    c.notes = nil
     Runtime.compile(c)
+    -- Lessons are easier in a room that stays as it is.
+    c.plan.chamber = nil
     s.track, s.state = track, "run"
     s.run = {
         mode = "play",

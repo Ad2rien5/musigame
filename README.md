@@ -58,7 +58,7 @@ The bundled songs form a tour of four cities. Each one is about one idea: learn 
 
 Press **O**, or drop an MP3, WAV or OGG on the menu (up to 10 minutes and 64 MB). It becomes a level right away, on every system. Songs stay on your computer.
 
-That first level comes from a quick estimate of the drums and the loudness. For levels that follow the real drums, bass and voice, install the **full analysis** once. It needs Python 3.11 or 3.12 and about 6 GB of free space:
+That first level comes from a quick estimate of the drums and the loudness. For levels that follow the real drums, bass, voice and notes, install the **full analysis** once. It needs Python 3.11 or 3.12 and about 6 GB of free space:
 
 ```sh
 python scripts/setup_analyzer.py
